@@ -59,6 +59,7 @@ export type AL_AnimeCollection_MediaListCollection_Lists = {
  */
 export type AL_AnimeCollection_MediaListCollection_Lists_Entries = {
     completedAt?: AL_AnimeCollection_MediaListCollection_Lists_Entries_CompletedAt
+    createdAt?: number
     hiddenFromStatusLists?: boolean
     id: number
     media?: AL_BaseAnime
@@ -69,6 +70,7 @@ export type AL_AnimeCollection_MediaListCollection_Lists_Entries = {
     score?: number
     startedAt?: AL_AnimeCollection_MediaListCollection_Lists_Entries_StartedAt
     status?: AL_MediaListStatus
+    updatedAt?: number
 }
 
 /**
@@ -825,6 +827,7 @@ export type AL_MangaCollection_MediaListCollection_Lists = {
  */
 export type AL_MangaCollection_MediaListCollection_Lists_Entries = {
     completedAt?: AL_MangaCollection_MediaListCollection_Lists_Entries_CompletedAt
+    createdAt?: number
     hiddenFromStatusLists?: boolean
     id: number
     media?: AL_BaseManga
@@ -835,6 +838,7 @@ export type AL_MangaCollection_MediaListCollection_Lists_Entries = {
     score?: number
     startedAt?: AL_MangaCollection_MediaListCollection_Lists_Entries_StartedAt
     status?: AL_MediaListStatus
+    updatedAt?: number
 }
 
 /**
@@ -1565,6 +1569,8 @@ export type Anime_EntryListData = {
     completedAt?: string
     private?: boolean
     hiddenFromStatusLists?: boolean
+    createdAt?: number
+    updatedAt?: number
 }
 
 /**
@@ -3512,6 +3518,8 @@ export type Manga_EntryListData = {
     completedAt?: string
     private?: boolean
     hiddenFromStatusLists?: boolean
+    createdAt?: number
+    updatedAt?: number
 }
 
 /**

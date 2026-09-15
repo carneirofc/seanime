@@ -2093,6 +2093,7 @@ declare namespace $app {
      */
     interface AL_AnimeCollection_MediaListCollection_Lists_Entries {
         completedAt?: AL_AnimeCollection_MediaListCollection_Lists_Entries_CompletedAt;
+        createdAt?: number;
         hiddenFromStatusLists?: boolean;
         id: number;
         media?: AL_BaseAnime;
@@ -2103,6 +2104,7 @@ declare namespace $app {
         score?: number;
         startedAt?: AL_AnimeCollection_MediaListCollection_Lists_Entries_StartedAt;
         status?: AL_MediaListStatus;
+        updatedAt?: number;
     }
 
     /**
@@ -2789,6 +2791,7 @@ declare namespace $app {
      */
     interface AL_MangaCollection_MediaListCollection_Lists_Entries {
         completedAt?: AL_MangaCollection_MediaListCollection_Lists_Entries_CompletedAt;
+        createdAt?: number;
         hiddenFromStatusLists?: boolean;
         id: number;
         media?: AL_BaseManga;
@@ -2799,6 +2802,7 @@ declare namespace $app {
         score?: number;
         startedAt?: AL_MangaCollection_MediaListCollection_Lists_Entries_StartedAt;
         status?: AL_MediaListStatus;
+        updatedAt?: number;
     }
 
     /**
@@ -3327,6 +3331,8 @@ declare namespace $app {
         completedAt?: string;
         private?: boolean;
         hiddenFromStatusLists?: boolean;
+        createdAt?: number;
+        updatedAt?: number;
     }
 
     /**
@@ -3994,6 +4000,8 @@ declare namespace $app {
         completedAt?: string;
         private?: boolean;
         hiddenFromStatusLists?: boolean;
+        createdAt?: number;
+        updatedAt?: number;
     }
 
     /**

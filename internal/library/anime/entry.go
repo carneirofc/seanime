@@ -44,6 +44,8 @@ type (
 		CompletedAt           string                   `json:"completedAt,omitempty"`
 		Private               bool                     `json:"private,omitempty"`
 		HiddenFromStatusLists bool                     `json:"hiddenFromStatusLists,omitempty"`
+		CreatedAt             *int                     `json:"createdAt,omitempty"`
+		UpdatedAt             *int                     `json:"updatedAt,omitempty"`
 	}
 )
 
@@ -337,6 +339,8 @@ func NewEntryListData(anilistEntry *anilist.AnimeListEntry) *EntryListData {
 		CompletedAt:           anilist.FuzzyDateToString(anilistEntry.CompletedAt),
 		Private:               anilistEntry.GetPrivate() != nil && *anilistEntry.GetPrivate(),
 		HiddenFromStatusLists: anilistEntry.GetHiddenFromStatusLists() != nil && *anilistEntry.GetHiddenFromStatusLists(),
+		CreatedAt:             anilistEntry.CreatedAt,
+		UpdatedAt:             anilistEntry.UpdatedAt,
 	}
 }
 
