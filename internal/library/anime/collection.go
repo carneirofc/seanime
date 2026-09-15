@@ -229,6 +229,8 @@ func (lc *LibraryCollection) hydrateCollectionLists(
 								CompletedAt:           anilist.ToEntryCompletionDate(entry.CompletedAt),
 								Private:               entry.GetPrivate() != nil && *entry.GetPrivate(),
 								HiddenFromStatusLists: entry.GetHiddenFromStatusLists() != nil && *entry.GetHiddenFromStatusLists(),
+								CreatedAt:             entry.CreatedAt,
+								UpdatedAt:             entry.UpdatedAt,
 							},
 						}
 					} else {

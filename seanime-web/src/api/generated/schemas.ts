@@ -119,6 +119,7 @@ export const AL_MediaListStatusSchema = z.enum(AL_MediaListStatusValues)
 /** anilist.AnimeCollection_MediaListCollection_Lists_Entries — client_gen.go */
 export const AL_AnimeCollection_MediaListCollection_Lists_EntriesSchema = z.looseObject({
     completedAt: AL_AnimeCollection_MediaListCollection_Lists_Entries_CompletedAtSchema.nullish(),
+    createdAt: z.number().nullish(),
     hiddenFromStatusLists: z.boolean().nullish(),
     id: z.number(),
     media: AL_BaseAnimeSchema.nullish(),
@@ -129,6 +130,7 @@ export const AL_AnimeCollection_MediaListCollection_Lists_EntriesSchema = z.loos
     score: z.number().nullish(),
     startedAt: AL_AnimeCollection_MediaListCollection_Lists_Entries_StartedAtSchema.nullish(),
     status: AL_MediaListStatusSchema.nullish(),
+    updatedAt: z.number().nullish(),
 })
 
 /** anilist.AnimeCollection_MediaListCollection_Lists — client_gen.go */
@@ -644,6 +646,7 @@ export const AL_MangaCollection_MediaListCollection_Lists_Entries_StartedAtSchem
 /** anilist.MangaCollection_MediaListCollection_Lists_Entries — client_gen.go */
 export const AL_MangaCollection_MediaListCollection_Lists_EntriesSchema = z.looseObject({
     completedAt: AL_MangaCollection_MediaListCollection_Lists_Entries_CompletedAtSchema.nullish(),
+    createdAt: z.number().nullish(),
     hiddenFromStatusLists: z.boolean().nullish(),
     id: z.number(),
     media: AL_BaseMangaSchema.nullish(),
@@ -654,6 +657,7 @@ export const AL_MangaCollection_MediaListCollection_Lists_EntriesSchema = z.loos
     score: z.number().nullish(),
     startedAt: AL_MangaCollection_MediaListCollection_Lists_Entries_StartedAtSchema.nullish(),
     status: AL_MediaListStatusSchema.nullish(),
+    updatedAt: z.number().nullish(),
 })
 
 /** anilist.MangaCollection_MediaListCollection_Lists — client_gen.go */
@@ -1033,6 +1037,8 @@ export const Anime_EntryListDataSchema = z.looseObject({
     completedAt: z.string().nullish(),
     private: z.boolean().nullish(),
     hiddenFromStatusLists: z.boolean().nullish(),
+    createdAt: z.number().nullish(),
+    updatedAt: z.number().nullish(),
 })
 
 /** anime.NakamaEntryLibraryData — entry_library_data.go */
@@ -2325,6 +2331,8 @@ export const Manga_EntryListDataSchema = z.looseObject({
     completedAt: z.string().nullish(),
     private: z.boolean().nullish(),
     hiddenFromStatusLists: z.boolean().nullish(),
+    createdAt: z.number().nullish(),
+    updatedAt: z.number().nullish(),
 })
 
 /** manga.CollectionEntry — collection.go */
