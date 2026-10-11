@@ -19,8 +19,8 @@ import (
 	"github.com/rs/zerolog"
 )
 
-// jikanClient goes through the stealth gateway when official APIs are opted in.
-var jikanClient = stealth.WrapReq(req.C(), stealth.CategoryOfficialAPI)
+// characterClient goes through the stealth gateway when official APIs are opted in.
+var characterClient = stealth.WrapReq(req.C(), stealth.CategoryOfficialAPI)
 
 // InSight returns the characters for any given anime.
 // TODO: map specific characters to a window of time where they appear in the subtitles (ASS character) or are mentioned by other characters.
@@ -91,15 +91,15 @@ type InSightCharacterDetails struct {
 	About     string   `json:"about"`
 }
 
-type jikanCharacterFullResponse struct {
+type characterFullResponse struct {
 	Data InSightCharacterDetails `json:"data"`
 }
 
 var (
-	JikanSeriesCharactersUrl = "https://api.jikan.moe/v4/anime/%d/characters"
-	JikanCharacterUrl        = "https://api.jikan.moe/v4/characters/%d/full"
-	reBraces                 = regexp.MustCompile(`\{.*?\}`)
-	reTags                   = regexp.MustCompile(`<.*?>`)
+	seriesCharactersURL = "https://api.tenrai.org/v1/anime/%d/characters"
+	characterURL        = "https://api.tenrai.org/v1/characters/%d/full"
+	reBraces            = regexp.MustCompile(`\{.*?\}`)
+	reTags              = regexp.MustCompile(`<.*?>`)
 )
 
 func NewInSight(logger *zerolog.Logger, vc *VideoCore) *InSight {
@@ -238,7 +238,7 @@ func (is *InSight) checkStreamingEvents() bool {
 	return foundNew
 }
 
-type jikanAnimeCharactersResponse struct {
+type animeCharactersResponse struct {
 	Data []*struct {
 		Character struct {
 			MalID  int    `json:"mal_id"`
@@ -266,7 +266,7 @@ func (is *InSight) fetchCharacters(malId int) {
 	is.logger.Debug().Int("malId", malId).Msg("insight: Fetching characters")
 
 	is.rateLimiter.Wait()
-	resp, err := jikanClient.R().Get(fmt.Sprintf(JikanSeriesCharactersUrl, malId))
+	resp, err := characterClient.R().Get(fmt.Sprintf(seriesCharactersURL, malId))
 	if err != nil {
 		is.logger.Error().Err(err).Msg("insight: Failed to fetch characters")
 		return
@@ -277,7 +277,7 @@ func (is *InSight) fetchCharacters(malId int) {
 		return
 	}
 
-	var data jikanAnimeCharactersResponse
+	var data animeCharactersResponse
 	if err := resp.UnmarshalJson(&data); err != nil {
 		is.logger.Error().Err(err).Msg("insight: Failed to parse characters response")
 		return
@@ -550,7 +550,7 @@ func (is *InSight) GetCharacterInfo(malId int) (*InSightCharacterDetails, error)
 
 	is.rateLimiter.Wait()
 
-	resp, err := jikanClient.R().Get(fmt.Sprintf(JikanCharacterUrl, malId))
+	resp, err := characterClient.R().Get(fmt.Sprintf(characterURL, malId))
 	if err != nil {
 		return nil, err
 	}
@@ -559,7 +559,7 @@ func (is *InSight) GetCharacterInfo(malId int) (*InSightCharacterDetails, error)
 		return nil, fmt.Errorf("failed to fetch character info: %s", resp.Status)
 	}
 
-	var data jikanCharacterFullResponse
+	var data characterFullResponse
 	if err := resp.UnmarshalJson(&data); err != nil {
 		return nil, err
 	}
