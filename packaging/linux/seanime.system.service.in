@@ -1,4 +1,4 @@
-# Seanime as a system service. Installed by install-linux.sh --system.
+# Seanime as a system service. Installed by packaging/linux/install.sh --system.
 #
 # The lockdown below mirrors the posture server.Dockerfile already sets for a
 # server deployment: non-root, no ambient capabilities, a read-only system with
