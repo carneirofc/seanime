@@ -9,6 +9,7 @@ dev-datadir/
 .junie
 .run/
 .venv/
+.todo
 
 # Logs
 *.log
