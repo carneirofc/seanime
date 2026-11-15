@@ -860,74 +860,6 @@
     }
   },
   {
-    "name": "decodeTagMapResponse",
-    "trimmedName": "decodeTagMapResponse",
-    "comments": [
-      "decodeTagMapResponse reads the MediaTagMap out of the SeaResponse envelope.",
-      ""
-    ],
-    "filepath": "internal/handlers/anilist_tags_test.go",
-    "filename": "anilist_tags_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestRespondWithCollectionTagsServesAnEmptyMapWhenSignedOut",
-    "trimmedName": "TestRespondWithCollectionTagsServesAnEmptyMapWhenSignedOut",
-    "comments": [
-      "TestRespondWithCollectionTagsServesAnEmptyMapWhenSignedOut pins the short-circuit: a",
-      "simulated (offline) user has no AniList collection, so neither the collection read nor",
-      "the tags query may run. The response is still a map rather than an error, because the",
-      "filter UI renders it unconditionally.",
-      ""
-    ],
-    "filepath": "internal/handlers/anilist_tags_test.go",
-    "filename": "anilist_tags_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestRespondWithCollectionTagsDoesNotCacheTheSignedOutMap",
-    "trimmedName": "TestRespondWithCollectionTagsDoesNotCacheTheSignedOutMap",
-    "comments": [
-      "TestRespondWithCollectionTagsDoesNotCacheTheSignedOutMap guards against the empty map",
-      "being written under a cache key: the key would be built from an empty username, and the",
-      "next signed-in request would be served an empty tag map.",
-      ""
-    ],
-    "filepath": "internal/handlers/anilist_tags_test.go",
-    "filename": "anilist_tags_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetAnimeEpisodeCollection",
     "trimmedName": "GetAnimeEpisodeCollection",
     "comments": [
@@ -6085,51 +6017,6 @@
     }
   },
   {
-    "name": "withCapabilities",
-    "trimmedName": "withCapabilities",
-    "comments": [
-      "withCapabilities installs a capability set for the duration of a test.",
-      ""
-    ],
-    "filepath": "internal/handlers/local_security_test.go",
-    "filename": "local_security_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "forgedLocalRequest",
-    "trimmedName": "forgedLocalRequest",
-    "comments": [
-      "forgedLocalRequest is the shape an attacker uses to look like a local admin: a",
-      "private source address (every in-cluster peer has one), a loopback Host, a",
-      "matching Origin, and no forwarding headers. Every input here is chosen by the",
-      "caller, which is exactly why none of them may grant anything.",
-      ""
-    ],
-    "filepath": "internal/handlers/local_security_test.go",
-    "filename": "local_security_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetLocalFiles",
     "trimmedName": "GetLocalFiles",
     "comments": [
@@ -10021,30 +9908,6 @@
           "descriptions": []
         }
       ],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestTryNakamaAuth",
-    "trimmedName": "TestTryNakamaAuth",
-    "comments": [
-      "Nakama host endpoints authenticate with a shared static password instead of the",
-      "session, and tryNakamaAuth runs before the 401 in both password and OIDC modes.",
-      "Everything it opens — library listings, file streams, debrid URLs — is therefore",
-      "reachable without a session, so an empty password must never authenticate.",
-      ""
-    ],
-    "filepath": "internal/handlers/nakama_auth_test.go",
-    "filename": "nakama_auth_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
       "returns": "bool",
       "returnGoType": "bool",
       "returnTypescriptType": "boolean"
