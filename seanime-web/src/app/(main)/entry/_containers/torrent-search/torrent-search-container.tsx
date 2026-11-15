@@ -394,7 +394,7 @@ export function TorrentSearchContainer({ type, entry }: { type: TorrentSelection
                                         size="sm"
                                         fieldClass={cn(
                                             "flex flex-none w-fit md:justify-end gap-3 space-y-0",
-                                            { "opacity-50 cursor-not-allowed pointer-events-none": searchType != Torrent_SearchType.SMART },
+                                            { "opacity-50 cursor-not-allowed pointer-events-none": searchType !== Torrent_SearchType.SMART },
                                         )}
                                         fieldLabelClass={cn(
                                             "flex-none self-center font-normal !text-md sm:text-md lg:text-md",
@@ -420,7 +420,7 @@ export function TorrentSearchContainer({ type, entry }: { type: TorrentSelection
                                         data-torrent-search-smart-search-resolution-select
                                         label="Resolution"
                                         value={smartSearchResolution || "-"}
-                                        onValueChange={v => setSmartSearchResolution(v != "-" ? v : "")}
+                                        onValueChange={v => setSmartSearchResolution(v !== "-" ? v : "")}
                                         options={[
                                             { value: "-", label: "Any" },
                                             { value: "1080", label: "1080p" },
@@ -429,11 +429,11 @@ export function TorrentSearchContainer({ type, entry }: { type: TorrentSelection
                                             { value: "480", label: "480p" },
                                             { value: "2160", label: "2160p" },
                                         ]}
-                                        disabled={smartSearchBest || searchType != Torrent_SearchType.SMART}
+                                        disabled={smartSearchBest || searchType !== Torrent_SearchType.SMART}
                                         size="sm"
                                         fieldClass={cn(
                                             "flex flex-none w-fit md:justify-center gap-3 space-y-0",
-                                            { "opacity-50 cursor-not-allowed pointer-events-none": searchType != Torrent_SearchType.SMART || smartSearchBest },
+                                            { "opacity-50 cursor-not-allowed pointer-events-none": searchType !== Torrent_SearchType.SMART || smartSearchBest },
                                         )}
                                         fieldLabelClass="flex-none self-center font-normal !text-md sm:text-md lg:text-md"
                                         className="w-24"

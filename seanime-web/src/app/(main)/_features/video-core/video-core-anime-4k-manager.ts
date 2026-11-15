@@ -614,7 +614,7 @@ export class VideoCoreAnime4KManager extends EventTarget {
         const containerRatio = containerWidth / containerHeight
         const videoRatio = videoWidth / videoHeight
 
-        let displayedWidth, displayedHeight
+        let displayedWidth: number, displayedHeight: number
 
         if (videoRatio > containerRatio) {
             displayedWidth = containerWidth
@@ -783,7 +783,7 @@ export class VideoCoreAnime4KManager extends EventTarget {
                 }
 
                 const encoder = device.createCommandEncoder()
-                pipelines.forEach(pipeline => pipeline.pass(encoder))
+                for (const pipeline of pipelines) pipeline.pass(encoder)
 
                 const pass = encoder.beginRenderPass({
                     colorAttachments: [{

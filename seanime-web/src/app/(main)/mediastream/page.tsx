@@ -383,11 +383,11 @@ function MediastreamPage() {
                                 transition={{ duration: 0.3 }}
                                 className="space-y-3"
                             >
-                                {episodes?.map((episode, idx) => {
+                                {episodes?.map(episode => {
                                     const isSelected = episode.localFile?.path === filePath
                                     return (
                                         <EpisodeGridItem
-                                            key={idx + (episode.episodeTitle || "") + episode.episodeNumber}
+                                            key={episode.localFile?.path || `${episode.episodeNumber}-${episode.episodeTitle || ""}`}
                                             media={media!}
                                             onClick={() => {
                                                 if (episode.localFile?.path) {

@@ -51,7 +51,7 @@ export function DebridStreamFileSelectionModal(props: DebridStreamFileSelectionM
     const { handleStreamSelection } = useHandleStartDebridStream()
 
     function onStream(selectedFileId: string) {
-        if (selectedFileId == "" || !selectedTorrent || !torrentSearchStreamEpisode || !torrentSearchStreamEpisode.aniDBEpisode) return
+        if (selectedFileId === "" || !selectedTorrent || !torrentSearchStreamEpisode || !torrentSearchStreamEpisode.aniDBEpisode) return
 
         // save to autoplay
         // autoplay will increment selectedFileIdx by 1 to play the next file

@@ -112,7 +112,7 @@ export const TorrentTable = memo((
                                     }
                                 }
 
-                                const isBatch = torrent.isBatch ?? (!anilist_animeIsSingleEpisode(entry?.media) && (metadata?.metadata?.episode_number?.length ?? 0) > 1 || (metadata?.metadata?.episode_number?.length ?? 0) == 0)
+                                const isBatch = torrent.isBatch ?? (!anilist_animeIsSingleEpisode(entry?.media) && (metadata?.metadata?.episode_number?.length ?? 0) > 1 || (metadata?.metadata?.episode_number?.length ?? 0) === 0)
 
                                 let episodeImage: string | undefined
                                 if (!!animeMetadata && (episodeNumber ?? -1) >= 0) {

@@ -9,7 +9,7 @@ vi.mock("react", () => ({ default: { useEffect: (fn: () => void | (() => void)) 
 vi.mock("@/lib/helpers/debug", () => ({ logger: () => ({ info: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/app/(main)/_features/media-core/media-core-volume-boost", () => import("../media-core/media-core-volume-boost"))
 
-function cleanup() { effects.splice(0).forEach(fn => fn()) }
+function cleanup() { for (const fn of effects.splice(0)) fn() }
 
 describe("VideoCore volume boost", () => {
     let source: any, gain: any, limiter: any, context: any
@@ -22,7 +22,7 @@ describe("VideoCore volume boost", () => {
             createMediaElementSource: vi.fn(() => source), createGain: () => gain, createDynamicsCompressor: () => limiter,
         }
         gain.context = context
-        vi.stubGlobal("window", Object.assign(new EventTarget(), { AudioContext: class { constructor() { return context } } }))
+        vi.stubGlobal("window", Object.assign(new EventTarget(), { AudioContext: vi.fn(function () { return context }) }))
     })
     afterEach(() => { cleanup(); context.state = "closed"; vi.unstubAllGlobals() })
 
