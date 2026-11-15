@@ -58,7 +58,9 @@ func GenerateHandlers(dir string, outDir string) (err error) {
 		if info.IsDir() {
 			return nil
 		}
-		if !strings.HasSuffix(info.Name(), ".go") || strings.HasPrefix(info.Name(), "_") {
+		// Test files are not routes: a documented Test* function would otherwise be
+		// emitted as an endpoint.
+		if !strings.HasSuffix(info.Name(), ".go") || strings.HasPrefix(info.Name(), "_") || strings.HasSuffix(info.Name(), "_test.go") {
 			return nil
 		}
 
