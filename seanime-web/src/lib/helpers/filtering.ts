@@ -250,19 +250,19 @@ export function filterListEntries<T extends AL_MangaCollection_MediaListCollecti
     // Sort by title
     if (getParamValue(params.sorting) === "TITLE")
         // arr = sortBy(arr, n => n?.media?.title?.userPreferred)
-        arr.sort((a, b) => a?.media?.title?.userPreferred?.localeCompare(b?.media?.title?.userPreferred!) || 0)
+        arr.sort((a, b) => a?.media?.title?.userPreferred?.localeCompare(b?.media?.title?.userPreferred as string) || 0)
     if (getParamValue(params.sorting) === "TITLE_DESC")
         // arr = sortBy(arr, n => n?.media?.title?.userPreferred).reverse()
-        arr.sort((a, b) => b?.media?.title?.userPreferred?.localeCompare(a?.media?.title?.userPreferred!) || 0).reverse()
+        arr.sort((a, b) => b?.media?.title?.userPreferred?.localeCompare(a?.media?.title?.userPreferred as string) || 0).reverse()
 
     // Sort by release date
     if (getParamValue(params.sorting) === "RELEASE_DATE" || getParamValue(params.sorting) === "RELEASE_DATE_DESC") {
         arr = arr?.filter(n => n.media?.startDate && !!n.media.startDate.year && !!n.media.startDate.month)
     }
     if (getParamValue(params.sorting) === "RELEASE_DATE")
-        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year!, n?.media?.startDate?.month! - 1))
+        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year as number, (n?.media?.startDate?.month as number) - 1))
     if (getParamValue(params.sorting) === "RELEASE_DATE_DESC")
-        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year!, n?.media?.startDate?.month! - 1)).reverse()
+        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year as number, (n?.media?.startDate?.month as number) - 1)).reverse()
 
     // Sort by list dates
     if (getParamValue(params.sorting) === "CREATED_AT_DESC")
@@ -295,9 +295,9 @@ export function filterListEntries<T extends AL_MangaCollection_MediaListCollecti
         arr = arr?.filter(n => n.completedAt && !!n.completedAt.year && !!n.completedAt.month && !!n.completedAt.day)
     }
     if (getParamValue(params.sorting) === "END_DATE")
-        arr = sortBy(arr, n => new Date(n?.completedAt?.year!, n?.completedAt?.month! - 1, n?.completedAt?.day))
+        arr = sortBy(arr, n => new Date(n?.completedAt?.year as number, (n?.completedAt?.month as number) - 1, n?.completedAt?.day))
     if (getParamValue(params.sorting) === "END_DATE_DESC")
-        arr = sortBy(arr, n => new Date(n?.completedAt?.year!, n?.completedAt?.month! - 1, n?.completedAt?.day)).reverse()
+        arr = sortBy(arr, n => new Date(n?.completedAt?.year as number, (n?.completedAt?.month as number) - 1, n?.completedAt?.day)).reverse()
 
     // Sort by progress
     if (getParamValue(params.sorting) === "PROGRESS")
@@ -361,19 +361,19 @@ export function filterCollectionEntries<T extends Anime_LibraryCollectionEntry[]
     // Sort by title
     if (getParamValue(params.sorting) === "TITLE")
         // arr = sortBy(arr, n => n?.media?.title?.userPreferred)
-        arr.sort((a, b) => a?.media?.title?.userPreferred?.localeCompare(b?.media?.title?.userPreferred!) || 0)
+        arr.sort((a, b) => a?.media?.title?.userPreferred?.localeCompare(b?.media?.title?.userPreferred as string) || 0)
     if (getParamValue(params.sorting) === "TITLE_DESC")
         // arr = sortBy(arr, n => n?.media?.title?.userPreferred).reverse()
-        arr.sort((a, b) => b?.media?.title?.userPreferred?.localeCompare(a?.media?.title?.userPreferred!) || 0).reverse()
+        arr.sort((a, b) => b?.media?.title?.userPreferred?.localeCompare(a?.media?.title?.userPreferred as string) || 0).reverse()
 
     // Sort by release date
     if (getParamValue(params.sorting) === "RELEASE_DATE" || getParamValue(params.sorting) === "RELEASE_DATE_DESC") {
         arr = arr?.filter(n => n.media?.startDate && !!n.media.startDate.year && !!n.media.startDate.month)
     }
     if (getParamValue(params.sorting) === "RELEASE_DATE")
-        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year!, n?.media?.startDate?.month! - 1))
+        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year as number, (n?.media?.startDate?.month as number) - 1))
     if (getParamValue(params.sorting) === "RELEASE_DATE_DESC")
-        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year!, n?.media?.startDate?.month! - 1)).reverse()
+        arr = sortBy(arr, n => new Date(n?.media?.startDate?.year as number, (n?.media?.startDate?.month as number) - 1)).reverse()
 
     // Sort by list dates
     if (getParamValue(params.sorting) === "CREATED_AT_DESC")
@@ -403,9 +403,9 @@ export function filterCollectionEntries<T extends Anime_LibraryCollectionEntry[]
         arr = arr?.filter(n => !!n.listData?.completedAt)
     }
     if (getParamValue(params.sorting) === "END_DATE")
-        arr = sortBy(arr, n => new Date(n?.listData?.completedAt!))
+        arr = sortBy(arr, n => new Date(n?.listData?.completedAt as string))
     if (getParamValue(params.sorting) === "END_DATE_DESC")
-        arr = sortBy(arr, n => new Date(n?.listData?.completedAt!)).reverse()
+        arr = sortBy(arr, n => new Date(n?.listData?.completedAt as string)).reverse()
 
     // Sort by progress
     if (getParamValue(params.sorting) === "PROGRESS")
@@ -468,10 +468,10 @@ export function filterAnimeCollectionEntries<T extends Anime_LibraryCollectionEn
 
     // Sort by last watched
     if (getParamValue(params.sorting) === "LAST_WATCHED") {
-        arr = sortBy(arr, n => watchHistory?.[n.media?.id!]?.timeUpdated || new Date(9999, 1, 1).toISOString())
+        arr = sortBy(arr, n => watchHistory?.[n.media?.id as number]?.timeUpdated || new Date(9999, 1, 1).toISOString())
     }
     if (getParamValue(params.sorting) === "LAST_WATCHED_DESC") {
-        arr = sortBy(arr, n => watchHistory?.[n.media?.id!]?.timeUpdated || new Date(1000, 1, 1).toISOString()).reverse()
+        arr = sortBy(arr, n => watchHistory?.[n.media?.id as number]?.timeUpdated || new Date(1000, 1, 1).toISOString()).reverse()
     }
 
     return arr
@@ -494,7 +494,7 @@ export function filterMangaCollectionEntries<T extends Anime_LibraryCollectionEn
 
     if (params.unreadOnly) {
         arr = arr.filter(n => {
-            const state = getMangaEntryUnreadState(n.media?.id!, n.listData?.progress || 0,
+            const state = getMangaEntryUnreadState(n.media?.id as number, n.listData?.progress || 0,
                 latestChapterNumbers, storedProviders, storedProviderFilters)
             return state.known && state.unread > 0
         })
@@ -503,14 +503,14 @@ export function filterMangaCollectionEntries<T extends Anime_LibraryCollectionEn
     // Sort by unwatched chapters
     if (getParamValue(params.sorting) === "UNREAD_CHAPTERS") {
         arr = sortBy(arr, n => {
-            const state = getMangaEntryUnreadState(n.media?.id!, n.listData?.progress || 0,
+            const state = getMangaEntryUnreadState(n.media?.id as number, n.listData?.progress || 0,
                 latestChapterNumbers, storedProviders, storedProviderFilters)
             return state.known ? state.unread : Number.POSITIVE_INFINITY
         })
     }
     if (getParamValue(params.sorting) === "UNREAD_CHAPTERS_DESC") {
         arr = sortBy(arr, n => {
-            const state = getMangaEntryUnreadState(n.media?.id!, n.listData?.progress || 0,
+            const state = getMangaEntryUnreadState(n.media?.id as number, n.listData?.progress || 0,
                 latestChapterNumbers, storedProviders, storedProviderFilters)
             return state.known ? state.unread : -1
         }).reverse()
@@ -576,9 +576,9 @@ export function sortContinueWatchingEntries(
 
     // Sort by last watched
     if (sorting === "LAST_WATCHED")
-        arr = sortBy(arr, n => watchHistory?.[n.baseAnime?.id!]?.timeUpdated || new Date(9999, 1, 1).toISOString())
+        arr = sortBy(arr, n => watchHistory?.[n.baseAnime?.id as number]?.timeUpdated || new Date(9999, 1, 1).toISOString())
     if (sorting === "LAST_WATCHED_DESC")
-        arr = sortBy(arr, n => watchHistory?.[n.baseAnime?.id!]?.timeUpdated || new Date(1000, 1, 1).toISOString())
+        arr = sortBy(arr, n => watchHistory?.[n.baseAnime?.id as number]?.timeUpdated || new Date(1000, 1, 1).toISOString())
             .reverse()
 
     return arr

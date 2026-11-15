@@ -1,3 +1,4 @@
+import type { Models_MediaPlayerSettings } from "@/api/generated/types"
 import { useSaveMediaPlayerSettings } from "@/api/hooks/settings.hooks"
 import { getSkipPatternError } from "@/app/(main)/_features/media-core/media-core-chapters"
 import { mediaCoreDefaultPreferences, mediaCorePreferencesAtom } from "@/app/(main)/_features/media-core/media-core-preferences"
@@ -300,7 +301,7 @@ export function VideoCorePreferencesModal({ isWebPlayer }: { isWebPlayer: boolea
     }
 
     function handleSaveTranslationSettings(data: z.infer<typeof translationSettingsSchema>) {
-        const currentMediaPlayer = serverStatus?.settings?.mediaPlayer!
+        const currentMediaPlayer = serverStatus?.settings?.mediaPlayer as Models_MediaPlayerSettings
         const translateModel = data.vcTranslateProvider === "openai" && (!data.vcTranslateModel || data.vcTranslateModel === "local-model")
             ? "gpt-4o-mini"
             : data.vcTranslateModel
