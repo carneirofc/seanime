@@ -1,8 +1,8 @@
 # Seanime as a system service. Installed by install-linux.sh --system.
 #
-# The lockdown below mirrors the posture deploy/k8s/deployment.yaml and
-# server.Dockerfile already set for a server deployment: non-root, no ambient
-# capabilities, a read-only system with the data directory as the only writable path.
+# The lockdown below mirrors the posture server.Dockerfile already sets for a
+# server deployment: non-root, no ambient capabilities, a read-only system with
+# the data directory as the only writable path.
 #
 # It is coherent ONLY because --system also seeds `capabilities = []` into
 # <datadir>/config.toml. If you later grant "exec" or "filesystem" there, this unit

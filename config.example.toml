@@ -91,7 +91,4 @@ allowedusernames = ["your-username"]
 # logged-in browser, bound to that login session — signing out revokes them.
 # These tokens end up in player logs and proxy access logs, so the window is
 # deliberately short.
-#
-# For a Kubernetes deployment, see deploy/k8s/ — the pod securityContext and
-# NetworkPolicy there are what actually contain what this process cannot.
 # ---------------------------------------------------------------------------
