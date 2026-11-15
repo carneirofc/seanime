@@ -168,9 +168,9 @@ failure would surface as "the media player does nothing" with no error anywhere.
 ### System-wide (`--system`)
 
 Installed at `/etc/systemd/system/seanime.service`, running as a dedicated `seanime`
-system user, and hardened to match the posture `deploy/k8s/deployment.yaml` and
-`server.Dockerfile` already set: non-root, no ambient capabilities, a read-only system
-with the data directory as the only writable path.
+system user, and hardened to match the posture `server.Dockerfile` already sets:
+non-root, no ambient capabilities, a read-only system with the data directory as the
+only writable path.
 
 That lockdown is coherent **because** `--system` also seeds
 `/var/lib/seanime/config.toml` with `capabilities = []`. Without that line, a
