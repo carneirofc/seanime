@@ -120,6 +120,21 @@ package_arch() {
     (cd "$ROOT" && tar --null --files-from=- -cf -) |
     tar -C "$stage" --strip-components=2 -xf -
 
+  # makepkg ignores ~/.gitconfig (GIT_CONFIG_GLOBAL=/dev/null), so private GitHub
+  # sources would ask for a password. Give its git the GitHub CLI's login instead.
+  if command -v gh >/dev/null 2>&1 && gh auth token --hostname github.com >/dev/null 2>&1; then
+    local git_config=$stage/makepkg.gitconfig
+    # The include keeps makepkg's own git config; git skips it when the file is missing.
+    cat >"$git_config" <<EOF
+[include]
+	path = ${MAKEPKG_GIT_CONFIG:-/etc/makepkg.d/gitconfig}
+[credential "https://github.com"]
+	helper =
+	helper = !'$(command -v gh)' auth git-credential
+EOF
+    export MAKEPKG_GIT_CONFIG=$git_config
+  fi
+
   local flags=(--noprogressbar)
   interactive || flags+=(--noconfirm)
   local status=0
