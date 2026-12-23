@@ -3,7 +3,6 @@ package plugin
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +17,7 @@ import (
 	"seanime/internal/security"
 	"seanime/internal/util"
 	gojautil "seanime/internal/util/goja"
+	"slices"
 	"strings"
 	"sync"
 
@@ -43,7 +43,7 @@ func openFileMode(flag int) (int, string) {
 }
 
 type AsyncCmd struct {
-	cmd *exec.Cmd
+	cmd *Cmd
 
 	appContext *AppContextImpl
 	scheduler  *gojautil.Scheduler
@@ -51,7 +51,7 @@ type AsyncCmd struct {
 }
 
 type CmdHelper struct {
-	cmd *exec.Cmd
+	cmd *Cmd
 
 	stdout io.ReadCloser
 	stderr io.ReadCloser
@@ -85,7 +85,7 @@ func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ex
 	// e.g. $os.arch // "amd64"
 	_ = osObj.Set("arch", runtime.GOARCH)
 
-	_ = osObj.Set("cmd", func(name string, arg ...string) (*exec.Cmd, error) {
+	_ = osObj.Set("cmd", func(name string, arg ...string) (*Cmd, error) {
 		if !a.isAllowedCommand(ext, name, arg...) {
 			return nil, fmt.Errorf("command (%s) not authorized", fmt.Sprintf("%s %s", name, strings.Join(arg, " ")))
 		}
@@ -93,14 +93,7 @@ func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ex
 			return nil, err
 		}
 
-		// The command name comes from the extension manifest, so it must not be
-		// something the extension could have written to disk itself.
-		resolved, err := security.ValidateExecutablePath(name)
-		if err != nil {
-			return nil, fmt.Errorf("command (%s) refused: %w", name, err)
-		}
-
-		return util.NewCmdCtx(context.Background(), resolved, arg...), nil
+		return newCmd(name, arg...)
 	})
 
 	_ = osObj.Set("Interrupt", os.Interrupt)
@@ -427,7 +420,7 @@ func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ex
 	filepathObj.Set("fromSlash", filepath.FromSlash)
 
 	filepathObj.Set("glob", func(basePath string, pattern string) ([]string, error) {
-		if !a.isAllowedPath(ext, basePath, AllowPathRead) {
+		if !a.isAllowedTree(ext, basePath) {
 			return nil, fmt.Errorf("$filepath.glob: path (%s) not authorized for read", basePath)
 		}
 		if err := a.securePath(ext, secureCache, "system", "list", basePath); err != nil {
@@ -443,7 +436,7 @@ func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ex
 	filepathObj.Set("splitList", filepath.SplitList)
 	filepathObj.Set("toSlash", filepath.ToSlash)
 	filepathObj.Set("walk", func(root string, walkFn filepath.WalkFunc) error {
-		if !a.isAllowedPath(ext, root, AllowPathRead) {
+		if !a.isAllowedTree(ext, root) {
 			return fmt.Errorf("$filepath.walk: path (%s) not authorized for read", root)
 		}
 		if err := a.securePath(ext, secureCache, "system", "read", root); err != nil {
@@ -452,7 +445,7 @@ func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ex
 		return filepath.Walk(root, walkFn)
 	})
 	filepathObj.Set("walkDir", func(root string, walkFn fs.WalkDirFunc) error {
-		if !a.isAllowedPath(ext, root, AllowPathRead) {
+		if !a.isAllowedTree(ext, root) {
 			return fmt.Errorf("$filepath.walkDir: path (%s) not authorized for read", root)
 		}
 		if err := a.securePath(ext, secureCache, "system", "read", root); err != nil {
@@ -572,8 +565,12 @@ func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ex
 		if err := a.secureCmd(ext, secureCache, name, arg...); err != nil {
 			return nil, err
 		}
+		cmd, err := newCmd(name, arg...)
+		if err != nil {
+			return nil, err
+		}
 		return &AsyncCmd{
-			cmd:        util.NewCmdCtx(context.Background(), name, arg...),
+			cmd:        cmd,
 			appContext: a,
 			scheduler:  scheduler,
 			vm:         vm,
@@ -663,9 +660,23 @@ func (a *AppContextImpl) resolveEnvironmentPaths(name string) []string {
 }
 
 func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mode int) bool {
+	allowed, _ := a.matchAllowedPath(ext, path, mode)
+	return allowed
+}
+
+// isAllowedTree reports whether the extension may enumerate everything below path.
+// Unlike isAllowedPath it does not accept a directory that merely contains an allowed one.
+func (a *AppContextImpl) isAllowedTree(ext *extension.Extension, path string) bool {
+	allowed, ancestorOnly := a.matchAllowedPath(ext, path, AllowPathRead)
+	return allowed && !ancestorOnly
+}
+
+// matchAllowedPath checks path against the extension's allowlist. ancestorOnly is set when
+// path is allowed only because an allowed directory lies somewhere below it.
+func (a *AppContextImpl) matchAllowedPath(ext *extension.Extension, path string, mode int) (allowed bool, ancestorOnly bool) {
 	// If the extension doesn't have a plugin manifest or system allowlist, deny access
 	if ext == nil || ext.Plugin == nil {
-		return false
+		return false, false
 	}
 
 	// The manifest allowlist below is written by whoever authored the extension, so
@@ -674,7 +685,7 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 	// manifest allowlist alone: extensions have to read their own data to work, and
 	// installing one already needs CapabilityExtensions.
 	if mode == AllowPathWrite && !security.Allows(security.CapabilityFilesystem) {
-		return false
+		return false, false
 	}
 
 	// Get the appropriate patterns based on the mode
@@ -685,12 +696,18 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 		patterns = ext.Plugin.Permissions.Allow.WritePaths
 	} else {
 		// Unknown mode
-		return false
+		return false, false
 	}
 
 	// If no patterns are defined, deny access
 	if len(patterns) == 0 {
-		return false
+		return false, false
+	}
+
+	// The patterns are matched as text while the OS resolves "..", so
+	// "/allowed/../secret" would match "/allowed/**" and open "/secret".
+	if slices.Contains(strings.Split(filepath.ToSlash(path), "/"), "..") {
+		return false, false
 	}
 
 	// Normalize the path to use forward slashes and absolute path
@@ -698,11 +715,11 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 	if !filepath.IsAbs(normalizedPath) {
 		absPath, err := filepath.Abs(normalizedPath)
 		if err != nil {
-			return false
+			return false, false
 		}
 		normalizedPath = absPath
 	}
-	normalizedPath = filepath.ToSlash(normalizedPath)
+	normalizedPath = filepath.ToSlash(filepath.Clean(normalizedPath))
 
 	// Check if the path is a directory
 	isDir := false
@@ -728,7 +745,7 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 			// Direct match attempt
 			matched, err := doublestar.Match(resolvedPattern, normalizedPath)
 			if err == nil && matched {
-				return true
+				return true, false
 			}
 
 			// For directories, we need special handling
@@ -741,7 +758,7 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 					}
 					matched, err = doublestar.Match(dirPattern, normalizedPath)
 					if err == nil && matched {
-						return true
+						return true, false
 					}
 				}
 
@@ -763,17 +780,18 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 					(strings.HasSuffix(resolvedPattern, "/**") ||
 						strings.HasSuffix(resolvedPattern, "/**/*") ||
 						strings.HasSuffix(resolvedPattern, "/*")) {
-					return true
+					return true, false
 				}
 
 				// Case 3: Check if the pattern is for a subdirectory of this directory
 				// This handles the case where we're checking access to a parent directory
-				// when a subdirectory is explicitly allowed
-				if strings.HasPrefix(basePattern, normalizedPath) &&
+				// when a subdirectory is explicitly allowed. It is limited to reads: deleting or
+				// renaming the parent would act on everything next to the allowed directory.
+				if mode == AllowPathRead && strings.HasPrefix(basePattern, normalizedPath) &&
 					(strings.HasSuffix(resolvedPattern, "/**") ||
 						strings.HasSuffix(resolvedPattern, "/**/*") ||
 						strings.HasSuffix(resolvedPattern, "/*")) {
-					return true
+					ancestorOnly = true
 				}
 			} else {
 				// For files, check if any parent directory is allowed with wildcards
@@ -791,7 +809,7 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 						}
 
 						if strings.HasPrefix(parentDir, basePattern) {
-							return true
+							return true, false
 						}
 					}
 				}
@@ -799,8 +817,8 @@ func (a *AppContextImpl) isAllowedPath(ext *extension.Extension, path string, mo
 		}
 	}
 
-	// No matching pattern found, deny access
-	return false
+	// An ancestor of an allowed directory can be looked at, anything else is denied
+	return ancestorOnly, ancestorOnly
 }
 
 // resolvePattern resolves environment variables and special placeholders in a pattern
@@ -852,9 +870,24 @@ func (a *AppContextImpl) resolvePattern(pattern string) []string {
 	}
 
 	// Replace environment variables in all patterns
-	for i := range patterns {
-		patterns[i] = os.ExpandEnv(patterns[i])
+	//
+	// A variable without a value drops its pattern. Expanded to nothing, "$MUSIC_DIR/**"
+	// would become "/**" and allow the whole filesystem.
+	expanded := patterns[:0]
+	for _, p := range patterns {
+		resolved := true
+		value := os.Expand(p, func(name string) string {
+			v := os.Getenv(name)
+			if v == "" {
+				resolved = false
+			}
+			return v
+		})
+		if resolved {
+			expanded = append(expanded, value)
+		}
 	}
+	patterns = expanded
 
 	// Clean up any potential double slashes that might have been introduced
 	for i := range patterns {
@@ -914,10 +947,11 @@ func (a *AppContextImpl) isAllowedCommand(ext *extension.Extension, name string,
 func (a *AppContextImpl) validateCommandArgs(ext *extension.Extension, allowedArgs []extension.CommandArg, providedArgs []string) bool {
 	// If more args are provided than allowed, deny access
 	if len(providedArgs) > len(allowedArgs) {
-		if len(allowedArgs) > 0 && allowedArgs[len(allowedArgs)-1].Validator == "$ARGS" {
-			return true
+		// $ARGS takes any number of trailing arguments. The ones before it still have to
+		// match, or adding an argument would switch off every other rule.
+		if len(allowedArgs) == 0 || allowedArgs[len(allowedArgs)-1].Validator != "$ARGS" {
+			return false
 		}
-		return false
 	}
 
 	// Check each argument
@@ -981,8 +1015,8 @@ func (a *AppContextImpl) validateCommandArgs(ext *extension.Extension, allowedAr
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// GetCommand returns the underlying exec.Cmd
-func (c *AsyncCmd) GetCommand() *exec.Cmd {
+// GetCommand returns the underlying command
+func (c *AsyncCmd) GetCommand() *Cmd {
 	return c.cmd
 }
 
