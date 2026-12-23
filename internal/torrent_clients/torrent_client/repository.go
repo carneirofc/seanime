@@ -3,6 +3,7 @@ package torrent_client
 import (
 	"context"
 	"errors"
+	"fmt"
 	"seanime/internal/api/metadata_provider"
 	"seanime/internal/events"
 	"seanime/internal/torrent_clients/builtin_client"
@@ -516,10 +517,13 @@ func (r *Repository) DeselectFiles(hash string, indices []int) error {
 		}
 		err = r.qBittorrentClient.Torrent.SetFilePriorities(hash, strIndices, 0)
 	case TransmissionClient:
-		torrents, err := r.transmission.Client.TorrentGetAllForHashes(context.Background(), []string{hash})
-		if err != nil || torrents[0].ID == nil {
-			r.logger.Err(err).Msg("torrent client: Error while deselecting files (Transmission)")
-			return err
+		torrents, getErr := r.transmission.Client.TorrentGetAllForHashes(context.Background(), []string{hash})
+		if getErr == nil && (len(torrents) == 0 || torrents[0].ID == nil) {
+			getErr = fmt.Errorf("torrent client: torrent %s not found", hash)
+		}
+		if getErr != nil {
+			r.logger.Err(getErr).Msg("torrent client: Error while deselecting files (Transmission)")
+			return getErr
 		}
 		id := *torrents[0].ID
 		ind := make([]int64, len(indices), len(indices))
