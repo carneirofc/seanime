@@ -44,7 +44,7 @@ const (
 	// CategoryExtension is goja fetch() from extensions and plugins.
 	CategoryExtension Category = iota
 	// CategoryOfficialAPI is first-party metadata APIs: AniList, MyAnimeList, animap,
-	// Jikan, the filler list and the image proxy.
+	// Tenrai, the filler list and the image proxy.
 	CategoryOfficialAPI
 )
 

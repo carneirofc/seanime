@@ -162,7 +162,7 @@ enabled = true
 url = "http://127.0.0.1:47541"   # or SEANIME_STEALTH_URL
 # token = ""                     # or SEANIME_STEALTH_TOKEN; required when the gateway is not on loopback
 extensionMode = "fallback"       # off | fallback | always
-officialAPIs = false             # also route AniList, MAL, Jikan, animap, filler, image proxy
+officialAPIs = false             # also route AniList, MAL, Tenrai, animap, filler, image proxy
 ```
 
 The gateway refuses a non-loopback bind without `CLOAK_AUTH_TOKEN`. In a compose stack,

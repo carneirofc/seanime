@@ -53,7 +53,7 @@ entrypoints, and how backend changes flow to the frontend.
     `fallback` (direct first, one gateway retry when `stealth.IsChallenge` matches and the
     body can be resent) or `always`. A per-call `fetch(url, {stealth})` overrides it.
   - `CategoryOfficialAPI` (opt-in `officialAPIs`): AniList (`officialHTTPClient` in
-    `api/anilist/request_provider.go`), MAL, animap, Jikan (`jikanClient` in
+    `api/anilist/request_provider.go`), MAL, animap, Tenrai (`characterClient` in
     `mediacore`/`mpvcore`/`videocore` insight), filler, and the image proxy.
 - Wire a new first-party client with `stealth.Client(base, cat)` (net/http) or
   `stealth.WrapReq(c, cat)` (req). Debrid, torrent clients, media players, the updater,

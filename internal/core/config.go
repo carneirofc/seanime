@@ -96,7 +96,7 @@ type Config struct {
 		URL           string // gateway base URL, defaults to http://127.0.0.1:47541
 		Token         string // X-Cloak-Token; can be supplied via SEANIME_STEALTH_TOKEN
 		ExtensionMode string // "off", "fallback" (default) or "always"
-		OfficialAPIs  bool   // also route AniList, MAL, Jikan, animap, filler and the image proxy
+		OfficialAPIs  bool   // also route AniList, MAL, Tenrai, animap, filler and the image proxy
 	}
 	Experimental struct {
 		BuiltinTorrentClient bool
