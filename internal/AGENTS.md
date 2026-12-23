@@ -112,6 +112,16 @@ entrypoints, and how backend changes flow to the frontend.
   `/manga-downloads` → `app.Config.Manga.DownloadDir`, `/offline-assets` → `app.Config.Offline.AssetDir`.
 - Don't edit `web/` by hand; it is a build artifact from `seanime-web/`, written by `npm run build` (or `build:embed`) at the repo root.
 
+## Database
+
+- SQLite through `glebarez/sqlite`. Connection settings must be written as
+  `_pragma=name(value)`; the driver ignores the `_name=value` form of `mattn/go-sqlite3` without
+  an error. Check a new setting with `PRAGMA name` in a test.
+- The journal mode is SQLite's default, so every write is an fsync and blocks readers while it
+  commits. Avoid writes in loops and on request paths that only read.
+- What `db` and `db_bridge` return from memory (local files, media fillers) is shared and
+  read-only. Change it through `MutateLocalFiles` or `SaveMediaFillerItems`, with copies.
+
 ## Backend → Frontend Codegen
 
 Generated frontend files come from this Go backend. Regenerate after any backend contract change.
@@ -164,10 +174,12 @@ Three separate causes:
   Affects: `api/anilist`, `library/anime`, `library/autodownloader`, `library/scanner`, `local`.
 - **Missing local config.** `testutil` needs `test/config.toml`, which is gitignored; copy
   `test/config.example.toml` to create it.
-- **Failing on main for their own reasons** — genuine pre-existing failures, not
-  environmental: `notifier`, `goja/goja_bindings`, `handlers`,
-  `platforms/shared_platform` (nil-logger panic in `CacheLayer.checkAndUpdateWorkingState`),
-  `platforms/simulated_platform`.
+- **Failing for their own reasons**, not environmental: `notifier` and
+  `platforms/simulated_platform` (its refresh tests expect paused and planned entries to be
+  refreshed, which `shouldRefreshSimulatedMedia` skips on purpose).
+
+`goja/goja_bindings`, `handlers` and `platforms/shared_platform` pass, but are still in the CI
+exclusion list. Run them locally when you touch them.
 
 Note that `playlist` passes in isolation but fails in a full `./...` run — the excluded
 packages above pollute shared state. Fixing any of these should come with removing it from
