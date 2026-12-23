@@ -1,7 +1,6 @@
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import { useGetStatus } from "@/api/hooks/status.hooks"
 import { serverAuthTokenAtom } from "@/app/(main)/_atoms/server-status.atoms"
-import { GettingStartedPage } from "@/app/(main)/_features/getting-started/getting-started-page"
 import { useServerStatus, useSetServerStatus } from "@/app/(main)/_hooks/use-server-status"
 import { LoadingOverlayWithLogo } from "@/components/shared/loading-overlay-with-logo"
 import { LuffyError } from "@/components/shared/luffy-error"
@@ -17,6 +16,10 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import React from "react"
 import { useWebsocketMessageListener } from "./_hooks/handle-websockets"
+
+// Only shown until the server is set up
+const GettingStartedPage = React.lazy(() => import("@/app/(main)/_features/getting-started/getting-started-page")
+    .then(m => ({ default: m.GettingStartedPage })))
 
 type ServerDataWrapperProps = {
     host: string
@@ -109,7 +112,9 @@ export function ServerDataWrapper(props: ServerDataWrapperProps) {
      * If the server status doesn't have settings, show the getting started page
      */
     if (!currentServerStatus.settings) {
-        return <GettingStartedPage status={currentServerStatus} />
+        return <React.Suspense fallback={<LoadingOverlayWithLogo />}>
+            <GettingStartedPage status={currentServerStatus} />
+        </React.Suspense>
     }
 
     /**

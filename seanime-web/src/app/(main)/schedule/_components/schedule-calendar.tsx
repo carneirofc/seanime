@@ -21,6 +21,7 @@ import { AiOutlineArrowLeft, AiOutlineArrowRight } from "react-icons/ai"
 import { BiCog } from "react-icons/bi"
 import { FaCheck, FaFlag } from "react-icons/fa6"
 import { useServerStatus } from "@/app/(main)/_hooks/use-server-status"
+import { weekStartsOnAtom } from "@/app/(main)/schedule/_lib/schedule-calendar.atoms"
 import { __anilist_userAnimeListDataAtom, __anilist_userAnimeMediaAtom } from "../../_atoms/anilist.atoms"
 import { TbRating18Plus } from "react-icons/tb"
 import { RiEyeCloseLine } from "react-icons/ri"
@@ -33,7 +34,6 @@ type CalendarParams = {
 
 const MAX_EVENT_COUNT = 4
 
-export const weekStartsOnAtom = atomWithStorage("sea-calendar-week-starts-on", 1)
 export const calendarDisableAnimations = atomWithStorage("sea-calendar-disable-animations", false)
 export const calendarParamsAtom = atomWithStorage("sea-release-calendar-params", {
     indicateWatchedEpisodes: true,
@@ -288,7 +288,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
                         <div className="w-full grid grid-cols-7 grid-rows-6 gap-2 p-2" data-schedule-calendar-desktop-grid>
                             {days.map((day, index) => (
                                 <CalendarDay
-                                    key={index}
+                                    key={day.date}
                                     day={day}
                                     index={index}
                                 />
