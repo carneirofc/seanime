@@ -12,6 +12,7 @@ version=${1:?usage: checksums.sh VERSION DIR}
 dir=${2:?usage: checksums.sh VERSION DIR}
 
 expected=(
+	PKGBUILD
 	"seanime-${version}.spdx.json"
 	"seanime-${version}_Linux_arm64.AppImage"
 	"seanime-${version}_Linux_arm64.tar.gz"
