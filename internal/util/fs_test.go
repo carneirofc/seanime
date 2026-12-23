@@ -143,3 +143,27 @@ func TestUnzipFileRejectsArchiveTraversal(t *testing.T) {
 	require.Error(t, statErr)
 	require.True(t, os.IsNotExist(statErr))
 }
+
+func TestResolvePathWithin(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(outside, "secret"), []byte("x"), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "sub"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "sub", "a..b.ass"), []byte("x"), 0o600))
+
+	for _, rel := range []string{"sub/a..b.ass", "sub/../sub/a..b.ass", "missing/file.txt", "/sub/a..b.ass"} {
+		_, err := ResolvePathWithin(root, rel)
+		require.NoError(t, err, rel)
+	}
+
+	for _, rel := range []string{"", ".", "..", "../" + filepath.Base(outside) + "/secret", "sub/../../x", "sub/..", "a\x00b"} {
+		_, err := ResolvePathWithin(root, rel)
+		require.ErrorIs(t, err, ErrPathOutsideRoot, rel)
+	}
+
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	_, err := ResolvePathWithin(root, "link/secret")
+	require.ErrorIs(t, err, ErrPathOutsideRoot)
+}
