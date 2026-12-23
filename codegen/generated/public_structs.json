@@ -31202,7 +31202,7 @@
         "required": true,
         "public": true,
         "comments": [
-          " also route AniList, MAL, Jikan, animap, filler and the image proxy"
+          " also route AniList, MAL, Tenrai, animap, filler and the image proxy"
         ]
       }
     ],
@@ -39842,49 +39842,6 @@
         "typescriptType": "number",
         "required": true,
         "public": true,
-        "comments": []
-      }
-    ],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/directstream/stream_helpers.go",
-    "filename": "stream_helpers.go",
-    "name": "StreamCacheReadSeekCloser",
-    "formattedName": "Directstream_StreamCacheReadSeekCloser",
-    "package": "directstream",
-    "fields": [
-      {
-        "name": "stream",
-        "jsonName": "stream",
-        "goType": "streamcache.Stream",
-        "typescriptType": "Stream",
-        "usedTypescriptType": "Stream",
-        "usedStructName": "streamcache.Stream",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "streamReader",
-        "jsonName": "streamReader",
-        "goType": "streamcache.Reader",
-        "typescriptType": "Reader",
-        "usedTypescriptType": "Reader",
-        "usedStructName": "streamcache.Reader",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "originalReader",
-        "jsonName": "originalReader",
-        "goType": "io.ReadSeekCloser",
-        "typescriptType": "ReadSeekCloser",
-        "usedTypescriptType": "ReadSeekCloser",
-        "usedStructName": "io.ReadSeekCloser",
-        "required": false,
-        "public": false,
         "comments": []
       }
     ],
