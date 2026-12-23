@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"seanime/internal/api/anilist"
+	"seanime/internal/security"
 	"seanime/internal/updater"
 	"seanime/internal/util"
 	"strings"
@@ -139,12 +140,15 @@ func (h *Handler) HandleDownloadTorrentFile(c echo.Context) error {
 	return h.RespondWithData(c, true)
 }
 
+// torrentFileTimeout bounds the download of a .torrent file.
+const torrentFileTimeout = time.Minute
+
 func downloadTorrentFile(url string, dest string) (err error) {
 
 	defer util.HandlePanicInModuleWithError("handlers/download/downloadTorrentFile", &err)
 
 	// Get the data
-	resp, err := http.Get(url)
+	resp, err := security.HardenedClient(torrentFileTimeout).Get(url)
 	if err != nil {
 		return err
 	}
