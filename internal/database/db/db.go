@@ -37,8 +37,12 @@ func NewDatabase(appDataDir, dbName string, logger *zerolog.Logger) (*Database, 
 		sqlitePath = filepath.Join(appDataDir, dbName+".db")
 	}
 
-	// Connect to the SQLite database with optimized settings
-	db, err := gorm.Open(sqlite.Open(sqlitePath+"?_busy_timeout=30000&_journal_mode=WAL&_synchronous=NORMAL&_cache_size=1000&_foreign_keys=on"), &gorm.Config{
+	// Connect to the SQLite database.
+	//
+	// This driver only reads settings from _pragma parameters and ignores the rest without an error.
+	// The journal mode is therefore SQLite's default (a rollback journal, not WAL) and foreign keys
+	// are not enforced.
+	db, err := gorm.Open(sqlite.Open(sqlitePath+"?_pragma=busy_timeout(30000)"), &gorm.Config{
 		Logger: gormlogger.New(
 			logger,
 			gormlogger.Config{
