@@ -853,3 +853,20 @@ func TestPrivilegedMediastreamSettingsChangedCustomHwAccel(t *testing.T) {
 	toNvidia.TranscodeHwAccel = "nvidia"
 	assert.False(t, privilegedMediastreamSettingsChanged(prev, &toNvidia), "switching to a stock hwaccel")
 }
+
+func TestTorrentClientActionContainsDestination(t *testing.T) {
+	e := echo.New()
+	h := &Handler{App: &core.App{Config: &core.Config{}, Settings: &models.Settings{Library: &models.LibrarySettings{LibraryPath: t.TempDir()}}}}
+	withCapabilities(t)
+
+	for _, action := range []string{"move-storage", "add-magnet"} {
+		body := `{"action":"` + action + `","hash":"abc","magnet":"magnet:?xt=urn:btih:abc","dir":"/etc"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/torrent-client/action", strings.NewReader(body))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+
+		err := h.HandleTorrentClientAction(e.NewContext(req, rec))
+		assert.ErrorIs(t, err, errGuardResponseWritten, action)
+		assert.Equal(t, http.StatusForbidden, rec.Code, action)
+	}
+}
