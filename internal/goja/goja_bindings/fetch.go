@@ -198,16 +198,22 @@ func BindFetch(extensionId string, vm *goja.Runtime, allowedDomains ...[]string)
 
 	go func() {
 		for fn := range f.ResponseChannel() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Warn().Msgf("extension: response channel panic: %v", r)
-				}
-			}()
-			fn()
+			runResponse(fn)
 		}
 	}()
 
 	return f
+}
+
+// runResponse runs one response callback and recovers from its panic, so that the loop reading the
+// response channel survives it. When that loop ends, every later request of the extension hangs.
+func runResponse(fn func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Warn().Msgf("extension: response channel panic: %v", r)
+		}
+	}()
+	fn()
 }
 
 func (f *Fetch) isURLAllowed(urlStr string) bool {

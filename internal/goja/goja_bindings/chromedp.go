@@ -119,12 +119,7 @@ func BindChromeDPWithScheduler(vm *goja.Runtime, scheduler *gojautil.Scheduler) 
 					return nil
 				})
 			} else {
-				defer func() {
-					if r := recover(); r != nil {
-						log.Warn().Msgf("extension: chromedp response channel panic: %v", r)
-					}
-				}()
-				fn()
+				runResponse(fn)
 			}
 		}
 	}()
