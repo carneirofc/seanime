@@ -1,7 +1,9 @@
 package plugin
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"reflect"
 	"seanime/internal/database/models"
 	"seanime/internal/extension"
@@ -144,7 +146,7 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 				AllowLabel: "Allow",
 				DenyLabel:  "Don't Allow",
 				Cache:      cache,
-				CacheKey:   settingsCacheKey("edit", details...),
+				CacheKey:   settingsEditCacheKey(value, details),
 			}, func() (interface{}, error) {
 				bundle, base, err := a.getSettingsBundleAndMap()
 				if err != nil {
@@ -194,7 +196,7 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 			Message:  "Allow \"" + ext.Name + "\" to edit these settings?",
 			Details:  details,
 			Cache:    cache,
-			CacheKey: settingsCacheKey("edit", details...),
+			CacheKey: settingsEditCacheKey(nextMap, details),
 		}, func() (interface{}, error) {
 			return a.saveSettings(nextBundle, changes)
 		})
@@ -213,7 +215,7 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 			Message:  "Allow \"" + ext.Name + "\" to edit these settings?",
 			Details:  details,
 			Cache:    cache,
-			CacheKey: settingsCacheKey("edit", details...),
+			CacheKey: settingsEditCacheKey(patch, details),
 		}, func() (interface{}, error) {
 			bundle, base, err := a.getSettingsBundleAndMap()
 			if err != nil {
@@ -274,9 +276,19 @@ func settingValueStr(value interface{}) string {
 
 	rendered = strings.Join(strings.Fields(rendered), " ")
 	if len(rendered) > maxSettingValueLen {
-		rendered = rendered[:maxSettingValueLen] + "…"
+		rendered = strings.ToValidUTF8(rendered[:maxSettingValueLen], "") + "…"
 	}
 	return rendered
+}
+
+// settingsEditCacheKey ties a cached approval to the exact value. The details only show a shortened
+// value, so on their own they would also approve a different value that starts the same way.
+func settingsEditCacheKey(value interface{}, details []string) string {
+	bytes, err := json.Marshal(value)
+	if err != nil {
+		bytes = []byte(fmt.Sprintf("%#v", value))
+	}
+	return settingsCacheKey("edit", append([]string{fmt.Sprintf("%x", sha256.Sum256(bytes))}, details...)...)
 }
 
 func settingsCacheKey(action string, parts ...string) string {
