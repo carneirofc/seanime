@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/labstack/echo/v4"
 	"github.com/rs/zerolog"
 )
 
@@ -106,4 +107,32 @@ func TestNewEchoAppAPIOnly(t *testing.T) {
 			t.Fatalf("GET /login = %d, want the fallback login shell", rec.Code)
 		}
 	})
+}
+
+// A proxied or uploaded file can claim to be HTML, so opening its URL must not run script
+// on the origin that holds the session.
+func TestUntrustedContentCannotRunScript(t *testing.T) {
+	for _, oidc := range []bool{false, true} {
+		app := newGateTestApp(t, oidc)
+		e := NewEchoApp(app, nil)
+		e.GET("/api/v1/image-proxy", func(c echo.Context) error {
+			return c.HTML(http.StatusOK, "<script>alert(1)</script>")
+		})
+
+		for _, target := range []string{"/api/v1/image-proxy", "/assets/x.svg", "/offline-assets/x.html"} {
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+
+			csp := rec.Header().Get("Content-Security-Policy")
+			if !strings.HasPrefix(csp, "default-src 'none'") || strings.Contains(csp, "script-src") {
+				t.Fatalf("oidc=%v %s: script is not blocked by %q", oidc, target, csp)
+			}
+			if oidc && !strings.Contains(csp, "frame-ancestors 'none'") {
+				t.Fatalf("%s: the framing policy was lost: %q", target, csp)
+			}
+			if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+				t.Fatalf("%s: X-Content-Type-Options = %q", target, got)
+			}
+		}
+	}
 }
