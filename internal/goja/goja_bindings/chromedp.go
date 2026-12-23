@@ -257,6 +257,9 @@ func (b *Browser) Navigate(call goja.FunctionCall) goja.Value {
 	}
 
 	url := call.Argument(0).String()
+	if err := validateBrowserURL(url); err != nil {
+		PanicThrowError(b.chromedp.vm, err)
+	}
 	promise, resolve, reject := b.chromedp.vm.NewPromise()
 
 	go func() {
@@ -844,6 +847,9 @@ func (b *Browser) ExecuteCDP(call goja.FunctionCall) goja.Value {
 	if len(call.Arguments) > 1 {
 		params = call.Argument(1).Export()
 	}
+	if err := validateCDPCommand(method, params); err != nil {
+		PanicThrowError(b.chromedp.vm, err)
+	}
 
 	promise, resolve, reject := b.chromedp.vm.NewPromise()
 
@@ -929,6 +935,9 @@ func (c *ChromeDP) Scrape(call goja.FunctionCall) goja.Value {
 	}
 
 	url := call.Argument(0).String()
+	if err := validateBrowserURL(url); err != nil {
+		PanicThrowError(c.vm, err)
+	}
 
 	// Parse options
 	opts := chromeOptions{
@@ -993,6 +1002,9 @@ func (c *ChromeDP) Screenshot(call goja.FunctionCall) goja.Value {
 	}
 
 	url := call.Argument(0).String()
+	if err := validateBrowserURL(url); err != nil {
+		PanicThrowError(c.vm, err)
+	}
 
 	opts := chromeOptions{
 		Timeout:  int(defaultBrowserTimeout.Seconds()),
@@ -1056,6 +1068,9 @@ func (c *ChromeDP) Evaluate(call goja.FunctionCall) goja.Value {
 	}
 
 	url := call.Argument(0).String()
+	if err := validateBrowserURL(url); err != nil {
+		PanicThrowError(c.vm, err)
+	}
 	jsCode := call.Argument(1).String()
 
 	opts := chromeOptions{
