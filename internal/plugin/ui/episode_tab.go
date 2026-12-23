@@ -98,11 +98,8 @@ func (m *EpisodeTabManager) jsRegisterEntryEpisodeTab(call goja.FunctionCall) go
 		m.ctx.handleTypeError("registerEntryEpisodeTab requires a name")
 	}
 
-	if options.Icon != "" {
-		if containsDangerousHTML(options.Icon) {
-			m.ctx.logger.Warn().Msg("plugin: Icon contains dangerous HTML, it will not be rendered")
-			options.Icon = ""
-		}
+	if options.Icon != "" && !isIconURL(options.Icon) {
+		options.Icon = sanitizeIcon(options.Icon)
 	}
 
 	tab := &EpisodeTab{
