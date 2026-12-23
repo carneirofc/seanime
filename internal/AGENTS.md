@@ -26,6 +26,14 @@ entrypoints, and how backend changes flow to the frontend.
 - `internal/updater` checks `api.github.com/repos/carneirofc/seanime/releases/latest` only; the
   upstream `seanime.app` channels are not used, and a stored `updateChannel` is ignored.
 - `util.ValidateReleaseUrl` accepts only `carneirofc` GitHub release assets.
+- `managed.go` decides whether the executable may be replaced. Installs owned by something else
+  (package directories, AppImage, container, unwritable directory) get `ErrSelfUpdateUnsupported`
+  before anything is changed. A new packaging format that updates itself needs a case there, and
+  a row in `docs/DISTRIBUTION.md`.
+- Archive names come from `GetReleaseName` and must match `packaging/release/build.sh`; the
+  download is checked against the SHA-256 `digest` GitHub publishes for the asset.
+- `constants.Version` and `BuildTime` are `var`s because release builds set them with
+  `-ldflags -X`. Do not turn them back into constants: `-X` then does nothing, silently.
 - `constants.AnnouncementURL` is empty (no fork feed yet), which disables announcements.
 
 ## Extensions
