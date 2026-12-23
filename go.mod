@@ -44,7 +44,6 @@ require (
 	github.com/mmcdole/gofeed v1.5.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/ncruces/go-dns v1.3.3
-	github.com/neilotoole/streamcache v0.4.0
 	github.com/nwaples/rardecode/v2 v2.4.1
 	github.com/pkg/errors v0.9.1
 	github.com/rs/zerolog v1.35.1
@@ -151,7 +150,6 @@ require (
 	github.com/multiformats/go-multihash v0.2.3 // indirect
 	github.com/multiformats/go-varint v0.1.0 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
-	github.com/neilotoole/fifomu v0.2.0 // indirect
 	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/nu7hatch/gouuid v0.0.0-20131221200532-179d4d0c4d8d // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
