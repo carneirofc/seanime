@@ -122,3 +122,12 @@ func TestCmdPipesSurviveStart(t *testing.T) {
 	require.Equal(t, "through", string(buf[:n]))
 	require.NoError(t, cmd.Wait())
 }
+
+func TestDownloadURLPolicy(t *testing.T) {
+	require.NoError(t, validateDownloadURL("http://127.0.0.1:8080/x"))
+	require.Error(t, validateDownloadURL("file:///etc/passwd"))
+
+	security.SetSecureMode(security.SecureModeHardened)
+	t.Cleanup(func() { security.SetSecureMode("") })
+	require.Error(t, validateDownloadURL("http://127.0.0.1:8080/x"))
+}
