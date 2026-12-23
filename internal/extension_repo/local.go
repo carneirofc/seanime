@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	httputil "seanime/internal/util/http"
 	"strings"
 )
 
@@ -145,7 +146,7 @@ func (r *Repository) fetchExtensionBytes(ctx context.Context, uri string) ([]byt
 		return nil, fmt.Errorf("failed to create HTTP request, %w", err)
 	}
 
-	client := &http.Client{}
+	client := httputil.FileClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch resource, %w", err)

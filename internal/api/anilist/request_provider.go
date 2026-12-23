@@ -121,8 +121,12 @@ func requestProviderHTTPClient(provider RequestProvider) *http.Client {
 	return client
 }
 
+// officialRequestTimeout bounds one attempt. A whole collection can take AniList tens of seconds, and
+// so can a challenge solved by the stealth gateway, whose own limit is the same.
+const officialRequestTimeout = 90 * time.Second
+
 // officialHTTPClient goes through the stealth gateway when official APIs are opted in.
-var officialHTTPClient = stealth.Client(nil, stealth.CategoryOfficialAPI)
+var officialHTTPClient = stealth.Client(&http.Client{Timeout: officialRequestTimeout}, stealth.CategoryOfficialAPI)
 
 type anilistApiProvider struct{}
 

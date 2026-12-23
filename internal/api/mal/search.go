@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"seanime/internal/util/comparison"
+	httputil "seanime/internal/util/http"
 	"seanime/internal/util/result"
 	"sort"
 	"strings"
@@ -55,7 +56,7 @@ func SearchWithMAL(title string, slice int) ([]*SearchResultAnime, error) {
 
 	url := "https://myanimelist.net/search/prefix.json?type=anime&v=1&keyword=" + url.QueryEscape(title)
 
-	res, err := http.Get(url)
+	res, err := httputil.APIClient.Get(url)
 	if err != nil {
 		return nil, err
 	}

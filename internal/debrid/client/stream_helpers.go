@@ -9,6 +9,7 @@ import (
 	"seanime/internal/api/anilist"
 	"seanime/internal/api/metadata"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"strings"
 )
 
@@ -97,7 +98,7 @@ func IsArchive(streamUrl string) (hasExtension bool, isArchive bool) {
 }
 
 func GetContentTypeHead(url string) string {
-	resp, err := http.Head(url)
+	resp, err := httputil.APIClient.Head(url)
 	if err != nil {
 		return ""
 	}
@@ -121,7 +122,7 @@ func GetContentType(url string) (string, error) {
 	// Only read a small amount of data to determine the content type.
 	req.Header.Set("Range", "bytes=0-511")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httputil.APIClient.Do(req)
 	if err != nil {
 		return "", err
 	}

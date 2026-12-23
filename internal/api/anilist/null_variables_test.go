@@ -121,3 +121,7 @@ func TestOmitNilVariablesSurvivesRateLimitRetry(t *testing.T) {
 	want := map[string]any{"page": 1.0, "search": "frieren"}
 	require.Equal(t, []map[string]any{want, want}, *requests)
 }
+
+func TestAniListClientHasATimeout(t *testing.T) {
+	require.Equal(t, officialRequestTimeout, alHttpClient().Timeout, "a stalled connection would block a library scan forever")
+}

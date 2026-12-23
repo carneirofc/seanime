@@ -6,13 +6,13 @@ import (
 	"image"
 	_ "image/jpeg" // Register JPEG format
 	_ "image/png"  // Register PNG format
-	"net/http"
 	"seanime/internal/database/db"
 	"seanime/internal/database/models"
 	"seanime/internal/events"
 	"seanime/internal/extension"
 	"seanime/internal/util"
 	"seanime/internal/util/filecache"
+	httputil "seanime/internal/util/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -170,7 +170,7 @@ func ParseChapterContainerFileName(filename string) (provider string, bucketType
 
 func getImageNaturalSize(url string) (int, int, error) {
 	// Fetch the image
-	resp, err := http.Get(url)
+	resp, err := httputil.FileClient.Get(url)
 	if err != nil {
 		return 0, 0, err
 	}

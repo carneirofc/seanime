@@ -16,10 +16,14 @@ import (
 	qbittorrent_transfer "seanime/internal/torrent_clients/qbittorrent/transfer"
 	"strings"
 	std_sync "sync"
+	"time"
 
 	"github.com/rs/zerolog"
 	"golang.org/x/net/publicsuffix"
 )
+
+// requestTimeout bounds one Web API call. An unresponsive server used to block the callers that poll it.
+const requestTimeout = time.Minute
 
 type Client struct {
 	baseURL          string
@@ -73,7 +77,7 @@ func NewClient(opts *NewClientOptions) *Client {
 		baseURL = fmt.Sprintf("%s://%s/api/v2", scheme, host)
 	}
 
-	client := &http.Client{}
+	client := &http.Client{Timeout: requestTimeout}
 	c := &Client{
 		baseURL:          baseURL,
 		logger:           opts.Logger,

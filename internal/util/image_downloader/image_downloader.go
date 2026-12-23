@@ -7,10 +7,10 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"seanime/internal/util/limiter"
 	"slices"
 	"sync"
@@ -220,7 +220,7 @@ func (id *ImageDownloader) downloadImage(url string) {
 	imgID := uuid.NewString()
 
 	// Download the image
-	resp, err := http.Get(url)
+	resp, err := httputil.FileClient.Get(url)
 	if err != nil {
 		id.logger.Error().Err(err).Msgf("image downloader: Failed to download image from URL %s", url)
 		return

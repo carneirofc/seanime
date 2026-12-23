@@ -12,6 +12,7 @@ import (
 	"seanime/internal/constants"
 	"seanime/internal/debrid/debrid"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -287,7 +288,7 @@ func (a *AllDebrid) AddTorrent(opts debrid.AddTorrentOptions) (string, error) {
 
 func (a *AllDebrid) addTorrentFile(urlStr string) (string, error) {
 	// Download the .torrent file
-	resp, err := http.Get(urlStr)
+	resp, err := httputil.FileClient.Get(urlStr)
 	if err != nil {
 		return "", fmt.Errorf("failed to download torrent file: %w", err)
 	}

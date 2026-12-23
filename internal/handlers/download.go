@@ -13,6 +13,7 @@ import (
 	"seanime/internal/api/anilist"
 	"seanime/internal/updater"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"strings"
 	"sync"
 	"time"
@@ -144,7 +145,7 @@ func downloadTorrentFile(url string, dest string) (err error) {
 	defer util.HandlePanicInModuleWithError("handlers/download/downloadTorrentFile", &err)
 
 	// Get the data
-	resp, err := http.Get(url)
+	resp, err := httputil.FileClient.Get(url)
 	if err != nil {
 		return err
 	}

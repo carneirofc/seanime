@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"io"
-	"net/http"
+	httputil "seanime/internal/util/http"
 	"strings"
 
 	"github.com/goccy/go-json"
@@ -63,7 +63,7 @@ func (h *Handler) HandleGetDocs(c echo.Context) error {
 
 	// Read the file
 	url := "https://raw.githubusercontent.com/carneirofc/seanime/refs/heads/main/codegen/generated/handlers.json?t=1"
-	res, err := http.Get(url)
+	res, err := httputil.APIClient.Get(url)
 	if err != nil {
 		return h.RespondWithError(c, err)
 	}

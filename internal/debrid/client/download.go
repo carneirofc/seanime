@@ -17,6 +17,7 @@ import (
 	"seanime/internal/hook"
 	"seanime/internal/notifier"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"seanime/internal/util/result"
 	"strings"
 	"sync"
@@ -568,7 +569,7 @@ func (r *Repository) sendDownloadCompletedEvent(tId string, torrentName string, 
 }
 
 func getFilenameFromHeaders(url string) (string, error) {
-	resp, err := http.Head(url)
+	resp, err := httputil.APIClient.Head(url)
 	if err != nil {
 		return "", err
 	}
