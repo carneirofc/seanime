@@ -21,10 +21,9 @@ func TestGlobalLogBufferConcurrentWrites(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			writer := logBufferWriter{}
 			line := bytes.Repeat([]byte("x"), 512)
 			for range 20000 {
-				_, _ = writer.Write(line)
+				_, _ = logBuffer.Write(line)
 			}
 		}()
 	}
@@ -46,10 +45,10 @@ func TestGlobalLogBufferConcurrentWrites(t *testing.T) {
 }
 
 func TestGlobalLogBufferTail(t *testing.T) {
-	logBufferMutex.Lock()
 	logBuffer.Reset()
-	logBuffer.WriteString("first\nsecond\n")
-	logBufferMutex.Unlock()
+	if _, err := logBuffer.Write([]byte("first\nsecond\n")); err != nil {
+		t.Fatal(err)
+	}
 
 	if got := string(GlobalLogBufferTail(7)); got != "second\n" {
 		t.Fatalf("unexpected tail %q", got)
@@ -58,10 +57,8 @@ func TestGlobalLogBufferTail(t *testing.T) {
 		t.Fatalf("unexpected tail %q", got)
 	}
 
-	logBufferMutex.Lock()
-	remaining := logBuffer.Len()
+	remaining := len(GlobalLogBufferTail(100))
 	logBuffer.Reset()
-	logBufferMutex.Unlock()
 
 	if remaining != len("first\nsecond\n") {
 		t.Fatalf("tail consumed the buffer, %d bytes left", remaining)

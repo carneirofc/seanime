@@ -66,13 +66,15 @@ func (b *syncBuffer) Reset() {
 	b.buf.Reset()
 }
 
-// logBufferWriter serializes writes to logBuffer
-type logBufferWriter struct{}
-
-func (logBufferWriter) Write(p []byte) (int, error) {
-	logBufferMutex.Lock()
-	defer logBufferMutex.Unlock()
-	return logBuffer.Write(p)
+// Tail returns a copy of the last n bytes without consuming them.
+func (b *syncBuffer) Tail(n int) []byte {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	data := b.buf.Bytes()
+	if len(data) > n {
+		data = data[len(data)-n:]
+	}
+	return bytes.Clone(data)
 }
 
 func NewLogger() *zerolog.Logger {
@@ -93,7 +95,7 @@ func NewLogger() *zerolog.Logger {
 	}
 
 	fileOutput := zerolog.ConsoleWriter{
-		Out:           logBufferWriter{},
+		Out:           &logBuffer,
 		TimeFormat:    timeFormat,
 		FormatMessage: ZerologFormatMessageSimple,
 		FormatLevel:   ZerologFormatLevelSimple,
@@ -119,16 +121,9 @@ func WriteGlobalLogBufferToFile(file *os.File) {
 	logBuffer.Reset()
 }
 
-// GlobalLogBufferTail returns a copy of the last max bytes of the log buffer without consuming it.
-func GlobalLogBufferTail(max int) []byte {
-	logBufferMutex.Lock()
-	defer logBufferMutex.Unlock()
-
-	data := logBuffer.Bytes()
-	if len(data) > max {
-		data = data[len(data)-max:]
-	}
-	return bytes.Clone(data)
+// GlobalLogBufferTail returns a copy of the last n bytes of the log buffer without consuming it.
+func GlobalLogBufferTail(n int) []byte {
+	return logBuffer.Tail(n)
 }
 
 func SetupLoggerSignalHandling(file *os.File) {
