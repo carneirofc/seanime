@@ -19,8 +19,17 @@ type MediaFillerItem struct {
 
 // GetCachedMediaFillers will return all the media fillers (cache-first).
 // If the cache is empty, it will fetch the media fillers from the database.
+//
+// The returned map is shared with every other caller and must be treated as read-only. To change
+// items, pass modified copies to SaveMediaFillerItems.
 func (db *Database) GetCachedMediaFillers() (map[int]*MediaFillerItem, error) {
+	db.mediaFillersMu.Lock()
+	defer db.mediaFillersMu.Unlock()
+	return db.getCachedMediaFillersLocked()
+}
 
+// getCachedMediaFillersLocked requires mediaFillersMu to be held.
+func (db *Database) getCachedMediaFillersLocked() (map[int]*MediaFillerItem, error) {
 	if db.CurrMediaFillers.IsPresent() {
 		return db.CurrMediaFillers.MustGet(), nil
 	}
@@ -92,8 +101,11 @@ func (db *Database) InsertMediaFiller(
 		return err
 	}
 
+	db.mediaFillersMu.Lock()
+	defer db.mediaFillersMu.Unlock()
+
 	// Delete the existing media filler
-	_ = db.DeleteMediaFiller(mediaId)
+	_ = db.deleteMediaFillerLocked(mediaId)
 
 	// Save the media filler
 	err = db.gormdb.Create(&models.MediaFiller{
@@ -113,20 +125,16 @@ func (db *Database) InsertMediaFiller(
 	return nil
 }
 
-// SaveCachedMediaFillerItems will save the cached media filler items in the database.
-// Call this function after editing the cached media filler items.
-func (db *Database) SaveCachedMediaFillerItems() error {
+// SaveMediaFillerItems writes the given items to the database and drops the cache.
+// Items without filler episodes are skipped.
+func (db *Database) SaveMediaFillerItems(items []*MediaFillerItem) error {
+	db.mediaFillersMu.Lock()
+	defer db.mediaFillersMu.Unlock()
 
-	if db.CurrMediaFillers.IsAbsent() {
-		return nil
-	}
+	// Some items may be saved before one fails
+	defer func() { db.CurrMediaFillers = mo.None[map[int]*MediaFillerItem]() }()
 
-	mediaFillers, err := db.GetCachedMediaFillers()
-	if err != nil {
-		return err
-	}
-
-	for _, mf := range mediaFillers {
+	for _, mf := range items {
 		if len(mf.FillerEpisodes) == 0 {
 			continue
 		}
@@ -152,15 +160,18 @@ func (db *Database) SaveCachedMediaFillerItems() error {
 		}
 	}
 
-	// Update the cache
-	db.CurrMediaFillers = mo.None[map[int]*MediaFillerItem]()
-
 	return nil
 }
 
 func (db *Database) DeleteMediaFiller(mediaId int) error {
+	db.mediaFillersMu.Lock()
+	defer db.mediaFillersMu.Unlock()
+	return db.deleteMediaFillerLocked(mediaId)
+}
 
-	mediaFillers, err := db.GetCachedMediaFillers()
+// deleteMediaFillerLocked requires mediaFillersMu to be held.
+func (db *Database) deleteMediaFillerLocked(mediaId int) error {
+	mediaFillers, err := db.getCachedMediaFillersLocked()
 	if err != nil {
 		return err
 	}
