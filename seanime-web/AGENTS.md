@@ -30,6 +30,9 @@ so contributors find the right entry point fast.
   into `src/routeTree.gen.ts` by `@tanstack/router-plugin` during dev/build — never edit it.
 - `src/app/client-providers.tsx` composes global providers; `src/app/websocket-provider.tsx`
   owns the server websocket connection.
+- Whatever `_features/layout/main-layout.tsx` and `server-data-wrapper.tsx` import statically,
+  directly or not, is downloaded by every page. Load the player, editors and overlays that need a
+  click with `React.lazy`, and keep atoms that others read out of heavy component files.
 
 ## Feature Modules
 

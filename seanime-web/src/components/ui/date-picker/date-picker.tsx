@@ -1,4 +1,4 @@
-import { weekStartsOnAtom } from "@/app/(main)/schedule/_components/schedule-calendar"
+import { weekStartsOnAtom } from "@/app/(main)/schedule/_lib/schedule-calendar.atoms"
 import { cva } from "class-variance-authority"
 import { Day, formatISO, getYear, Locale, setYear } from "date-fns"
 import { useAtomValue } from "jotai/react"

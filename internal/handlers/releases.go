@@ -4,9 +4,9 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"net/http"
 	"runtime"
 	"seanime/internal/updater"
+	httputil "seanime/internal/util/http"
 	"seanime/internal/util/result"
 	"strings"
 	"time"
@@ -114,7 +114,7 @@ func (h *Handler) HandleGetChangelog(c echo.Context) error {
 		return h.RespondWithData(c, cached)
 	}
 
-	changelogBody, err := http.Get("https://raw.githubusercontent.com/carneirofc/seanime/main/CHANGELOG.md")
+	changelogBody, err := httputil.APIClient.Get("https://raw.githubusercontent.com/carneirofc/seanime/main/CHANGELOG.md")
 	if err != nil {
 		return h.RespondWithData(c, []*changelogItem{})
 	}

@@ -125,6 +125,8 @@ untrusted input instead of writing the check again:
 ## HTTP API + Events
 
 - Echo instantiated in `internal/core/echo.go` with JSON serialization overrides.
+- `CustomJSONSerializer` (`echo_json.go`) gzips JSON responses for non-loopback clients. There is no
+  global compression middleware on purpose: it would wrap media streams, proxies and SSE.
 - Routes registered in `internal/handlers`, mounted under `/api`.
 - Event streams served under `/events` (websocket/SSE handlers in `internal/handlers`).
 
@@ -134,6 +136,9 @@ untrusted input instead of writing the check again:
 - `internal/core/echo.go` mounts the embedded `web/` filesystem with HTML5 fallback routing.
   `embeddedWebDist` decides whether there is a UI by probing for `web/index.html`, since
   `fs.Sub` never fails on missing content.
+- `echo_bundle.go` sets the bundle's cache headers and compresses it. Same policy as
+  `deploy/docker/Caddyfile.decoupled`: `/static/` file names are content-hashed and cached for good,
+  everything else is revalidated (by ETag here). Keep the two in sync.
 - API-only (`-tags=noembedweb`): no static UI and no COOP/COEP headers; a separate web
   server serves the bundle on the same origin (`../deploy/README.md`, "Serving the UI
   separately"). In OIDC mode it gates the bundle through `GET /api/v1/auth/session-check`
@@ -143,6 +148,16 @@ untrusted input instead of writing the check again:
 - Static mounts from config: `/assets` → `app.Config.Web.AssetDir`,
   `/manga-downloads` → `app.Config.Manga.DownloadDir`, `/offline-assets` → `app.Config.Offline.AssetDir`.
 - Don't edit `web/` by hand; it is a build artifact from `seanime-web/`, written by `npm run build` (or `build:embed`) at the repo root.
+
+## Database
+
+- SQLite through `glebarez/sqlite`. Connection settings must be written as
+  `_pragma=name(value)`; the driver ignores the `_name=value` form of `mattn/go-sqlite3` without
+  an error. Check a new setting with `PRAGMA name` in a test.
+- The journal mode is SQLite's default, so every write is an fsync and blocks readers while it
+  commits. Avoid writes in loops and on request paths that only read.
+- What `db` and `db_bridge` return from memory (local files, media fillers) is shared and
+  read-only. Change it through `MutateLocalFiles` or `SaveMediaFillerItems`, with copies.
 
 ## Backend → Frontend Codegen
 
@@ -196,10 +211,12 @@ Three separate causes:
   Affects: `api/anilist`, `library/anime`, `library/autodownloader`, `library/scanner`, `local`.
 - **Missing local config.** `testutil` needs `test/config.toml`, which is gitignored; copy
   `test/config.example.toml` to create it.
-- **Failing on main for their own reasons** — genuine pre-existing failures, not
-  environmental: `notifier`, `goja/goja_bindings`, `handlers`,
-  `platforms/shared_platform` (nil-logger panic in `CacheLayer.checkAndUpdateWorkingState`),
-  `platforms/simulated_platform`.
+- **Failing for their own reasons**, not environmental: `notifier` and
+  `platforms/simulated_platform` (its refresh tests expect paused and planned entries to be
+  refreshed, which `shouldRefreshSimulatedMedia` skips on purpose).
+
+`goja/goja_bindings`, `handlers` and `platforms/shared_platform` pass, but are still in the CI
+exclusion list. Run them locally when you touch them.
 
 Note that `playlist` passes in isolation but fails in a full `./...` run — the excluded
 packages above pollute shared state. Fixing any of these should come with removing it from

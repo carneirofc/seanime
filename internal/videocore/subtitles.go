@@ -20,14 +20,24 @@ func newSubtitleClient() *req.Client {
 		SetDial(security.HardenedDialContext(30*time.Second, 30*time.Second))
 }
 
-func (vc *VideoCore) FetchAndConvertSubsTo(url string, to int) (string, error) {
+// downloadSubtitles returns the content of a subtitle file.
+func downloadSubtitles(url string) (string, error) {
 	resp := newSubtitleClient().Get(url).Do()
-
-	if resp.Err != nil || resp.IsErrorState() {
-		return "", errors.New("failed to fetch subtitle file")
+	// IsErrorState is false when there was no response at all
+	if resp.Err != nil {
+		return "", fmt.Errorf("failed to fetch subtitle file: %w", resp.Err)
 	}
+	if resp.IsErrorState() {
+		return "", fmt.Errorf("failed to fetch subtitle file: %s", resp.Status)
+	}
+	return resp.String(), nil
+}
 
-	payload := resp.String()
+func (vc *VideoCore) FetchAndConvertSubsTo(url string, to int) (string, error) {
+	payload, err := downloadSubtitles(url)
+	if err != nil {
+		return "", err
+	}
 
 	from := mkvparser.SubtitleTypeUnknown
 

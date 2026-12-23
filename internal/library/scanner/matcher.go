@@ -64,6 +64,15 @@ type Matcher struct {
 	// collectionDirs holds the normalized paths of folders that group several distinct entries
 	// together. Written once by MatchLocalFilesWithMedia, read-only from then on.
 	collectionDirs map[string]struct{}
+	// mediaSeasons caches getMediaSeason, which is expensive and gives the same answer for every
+	// file. It is filled while matching, so changes made by the ScanMatchingStarted hook count.
+	mediaSeasons sync.Map // *anime.NormalizedMedia -> mediaSeason
+}
+
+type mediaSeason struct {
+	number     int
+	explicit   bool
+	confidence float64
 }
 
 type compiledMatchingRule struct {
@@ -494,7 +503,7 @@ func (m *Matcher) matchLocalFile(lf *anime.LocalFile) {
 		}
 
 		// 2. Season/Part matching
-		mediaSeason, mediaSeasonExplicit, mediaSeasonConfidence := getMediaSeason(media, normalizedMediaTitles)
+		mediaSeason, mediaSeasonExplicit, mediaSeasonConfidence := m.cachedMediaSeason(media, normalizedMediaTitles)
 		mediaPart, mediaPartExplicit := getMediaPart(normalizedMediaTitles)
 		seasonPartScore := calculateSeasonPartScore(fileSeason, filePart, mediaSeason, mediaSeasonExplicit, mediaSeasonConfidence, mediaPart, mediaPartExplicit)
 
@@ -798,6 +807,17 @@ func getMediaTitlesExpanded(media *anime.NormalizedMedia) []string {
 		}
 	}
 	return titles
+}
+
+// cachedMediaSeason returns the result of getMediaSeason, computing it once per media.
+func (m *Matcher) cachedMediaSeason(media *anime.NormalizedMedia, normalizedTitles []*NormalizedTitle) (int, bool, float64) {
+	if cached, ok := m.mediaSeasons.Load(media); ok {
+		season := cached.(mediaSeason)
+		return season.number, season.explicit, season.confidence
+	}
+	number, explicit, confidence := getMediaSeason(media, normalizedTitles)
+	m.mediaSeasons.Store(media, mediaSeason{number, explicit, confidence})
+	return number, explicit, confidence
 }
 
 // getMediaSeason returns the media's season number, whether it's explicit (from main title),

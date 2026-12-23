@@ -11,7 +11,11 @@ import (
 	"path/filepath"
 	"seanime/internal/security"
 	"strings"
+	"time"
 )
+
+// extensionFetchTimeout bounds the download of a manifest or payload, body included.
+const extensionFetchTimeout = 2 * time.Minute
 
 // IsLocalFileURI reports whether uri points to a file on the local filesystem,
 // i.e. a "file://" URL or an absolute filesystem path. Extensions can be
@@ -160,7 +164,7 @@ func (r *Repository) fetchExtensionBytes(ctx context.Context, uri string) ([]byt
 	}
 
 	// The URL can come from a request or from a remote manifest
-	resp, err := security.HardenedClient(0).Do(req)
+	resp, err := security.HardenedClient(extensionFetchTimeout).Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch resource, %w", err)
 	}

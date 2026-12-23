@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"seanime/internal/api/anilist"
 	"seanime/internal/events"
 	"seanime/internal/util"
@@ -119,6 +120,7 @@ type (
 		logoutFunc             func()                     // called when an invalid token is detected
 		pendingUpdateSyncMutex sync.Mutex
 		queueSyncInProgress    atomic.Bool // Whether a queued-update sync tick is running
+		stopQueueSync          context.CancelFunc
 	}
 )
 
@@ -220,6 +222,17 @@ func getRecentFailureCount() int {
 	return count
 }
 
+// lastFailure returns the most recently recorded failure, or nil.
+func lastFailure() error {
+	failureTrackingMutex.RLock()
+	defer failureTrackingMutex.RUnlock()
+
+	if len(failureTracking) == 0 {
+		return nil
+	}
+	return failureTracking[len(failureTracking)-1].err
+}
+
 // cleanupOldFailures removes failure records older than the failure window
 func cleanupOldFailures() {
 	failureTrackingMutex.Lock()
@@ -295,9 +308,25 @@ func NewCacheLayer(anilistClientRef *util.Ref[anilist.AnilistClient], logoutFunc
 	}
 
 	AnilistClient.Store(anilistClientRef.Get())
-	cl.startQueuedUpdateSync()
+	ctx, cancel := context.WithCancel(context.Background())
+	cl.stopQueueSync = cancel
+	cl.startQueuedUpdateSync(ctx)
 
 	return cl
+}
+
+// Close stops the queued update sync. A platform calls it when it is replaced: the client reference
+// is shared, so an abandoned layer would keep sending the updates it remembers, through whichever
+// account is logged in by then.
+func (c *CacheLayer) Close() {
+	c.stopQueueSync()
+}
+
+// CloseClient closes client if it is a cache layer.
+func CloseClient(client anilist.AnilistClient) {
+	if c, ok := client.(*CacheLayer); ok {
+		c.Close()
+	}
 }
 
 var _ anilist.AnilistClient = (*CacheLayer)(nil)
@@ -313,10 +342,12 @@ func (c *CacheLayer) GetCacheDir() string {
 func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...string) (interface{}, error) {
 	cacheKey := c.customQueryCacheKey(body, token)
 	bucket := c.buckets[CustomQueryBucket]
+	var networkErr error
 
 	// Try network first if API is working
 	if IsWorking.Load() {
 		res, err := c.anilistClientRef.Get().CustomQuery(body, logger, token...)
+		networkErr = err
 		c.checkAndUpdateWorkingState(err)
 
 		if err == nil {
@@ -324,12 +355,7 @@ func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...s
 				if !ShouldCache.Load() {
 					return
 				}
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache custom query result")
 				}
 			}()
@@ -342,12 +368,7 @@ func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...s
 			c.checkAndUpdateWorkingState(err)
 			if err == nil {
 				// Cache the result for future use with bounded size
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache background custom query result")
 				}
 			}
@@ -361,11 +382,30 @@ func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...s
 		return nil, fmt.Errorf("cache lookup failed: %w", err)
 	}
 	if !found {
-		return nil, fmt.Errorf("no cached data available")
+		return nil, cacheMissError(networkErr)
 	}
 
 	c.logger.Debug().Str("bucket", CustomQueryBucket).Str("key", cacheKey).Msg("anilist cache: Serving custom query from cache")
 	return cached, nil
+}
+
+// errNoCachedData is returned when a request could not be answered from the network nor the cache.
+// The web client mutes errors containing this text (see _handleSeaError in requests.ts).
+var errNoCachedData = errors.New("no cached data available")
+
+// cacheMissError reports a cache miss together with the reason the network was not used.
+// networkErr is nil in cache-only mode, where the failure that caused it is reported instead.
+func cacheMissError(networkErr error) error {
+	if networkErr != nil {
+		return fmt.Errorf("anilist request failed, %w: %w", errNoCachedData, networkErr)
+	}
+	if IsWorking.Load() {
+		return errNoCachedData
+	}
+	if last := lastFailure(); last != nil {
+		return fmt.Errorf("anilist is in cache-only mode, %w: %w", errNoCachedData, last)
+	}
+	return fmt.Errorf("anilist is in cache-only mode, %w", errNoCachedData)
 }
 
 // checkAndUpdateWorkingState checks if the API client is working and updates the state
@@ -543,9 +583,10 @@ func (c *CacheLayer) generateCacheKey(params ...interface{}) string {
 				}
 			}
 			slices.Sort(tmp)
-			keyParts = append(keyParts, tmp...)
+			// Bracketed so that the same values in a neighbouring list give another key
+			keyParts = append(keyParts, fmt.Sprintf("%q", tmp))
 		default:
-			keyParts = append(keyParts, fmt.Sprintf("%v", param))
+			keyParts = append(keyParts, formatCacheKeyPart(reflect.ValueOf(param)))
 		}
 	}
 	return lo.Reduce(keyParts, func(acc, item string, _ int) string {
@@ -554,6 +595,26 @@ func (c *CacheLayer) generateCacheKey(params ...interface{}) string {
 		}
 		return acc + "-" + item
 	}, "")
+}
+
+// formatCacheKeyPart formats the value v points to, such as a *MediaFormat or a []*MediaSort.
+// Formatting the pointer itself would put a memory address in the key, which never matches again.
+func formatCacheKeyPart(v reflect.Value) string {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return "nil"
+		}
+		return formatCacheKeyPart(v.Elem())
+	case reflect.Slice:
+		parts := make([]string, 0, v.Len())
+		for i := range v.Len() {
+			parts = append(parts, formatCacheKeyPart(v.Index(i)))
+		}
+		return fmt.Sprintf("%q", parts)
+	default:
+		return fmt.Sprint(v)
+	}
 }
 
 // setLastCollectionUpdate / lastCollectionUpdateTime guard the collection-tracking timestamp.
@@ -717,9 +778,12 @@ func networkFirstGet[T any](c *CacheLayer, bucketName string, cacheKey string, n
 
 	bucket := c.buckets[bucketName]
 
+	var networkErr error
+
 	// Try network first if API is working
 	if IsWorking.Load() {
 		res, err := networkFn()
+		networkErr = err
 		c.checkAndUpdateWorkingState(err)
 
 		if err == nil && res != nil {
@@ -750,11 +814,19 @@ func networkFirstGet[T any](c *CacheLayer, bucketName string, cacheKey string, n
 		return nil, fmt.Errorf("cache lookup failed: %w", err)
 	}
 	if !found {
-		return nil, fmt.Errorf("no cached data available")
+		return nil, cacheMissError(networkErr)
 	}
 
 	c.logger.Debug().Str("bucket", bucketName).Str("key", cacheKey).Msg("anilist cache: Serving from cache")
 	return &cached, nil
+}
+
+// setBounded caches a list or search result, dropping the oldest one when the bucket is full.
+func (c *CacheLayer) setBounded(bucket filecache.PermanentBucket, cacheKey string, data interface{}) error {
+	if count, err := c.fileCacher.CountPerm(bucket); err == nil && count >= maxNonCollectionCacheEntries {
+		_ = c.fileCacher.DeletePermOldest(bucket)
+	}
+	return c.fileCacher.SetPerm(bucket, cacheKey, data)
 }
 
 // boundedCacheSet caches data with a limit on non-collection entries
@@ -991,21 +1063,19 @@ func (c *CacheLayer) extractBaseMangaFromCollection(mediaID int) *anilist.BaseMa
 func networkFirstGetWithBoundedCache[T any](c *CacheLayer, bucketName string, cacheKey string, networkFn func() (*T, error)) (*T, error) {
 	bucket := c.buckets[bucketName]
 
+	var networkErr error
+
 	// Try network first if API is working
 	if IsWorking.Load() {
 		res, err := networkFn()
+		networkErr = err
 		c.checkAndUpdateWorkingState(err)
 
 		if err == nil && res != nil {
 			// Cache the successful result with bounded size
 			go func() {
 				// For list/search results, always apply bounded caching
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache bounded result")
 				}
 			}()
@@ -1018,12 +1088,7 @@ func networkFirstGetWithBoundedCache[T any](c *CacheLayer, bucketName string, ca
 			c.checkAndUpdateWorkingState(err)
 			if err == nil && res != nil {
 				// Cache the result for future use with bounded size
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache background bounded result")
 				}
 			}
@@ -1037,7 +1102,7 @@ func networkFirstGetWithBoundedCache[T any](c *CacheLayer, bucketName string, ca
 		return nil, fmt.Errorf("cache lookup failed: %w", err)
 	}
 	if !found {
-		return nil, fmt.Errorf("no cached data available")
+		return nil, cacheMissError(networkErr)
 	}
 
 	c.logger.Debug().Str("bucket", bucketName).Str("key", cacheKey).Msg("anilist cache: Serving bounded result from cache")
@@ -1201,7 +1266,7 @@ func (c *CacheLayer) AnimeDetailsByID(ctx context.Context, id *int, interceptors
 }
 
 func (c *CacheLayer) ListAnime(ctx context.Context, page *int, search *string, perPage *int, sort []*anilist.MediaSort, status []*anilist.MediaStatus, genres []*string, tags []*string, averageScoreGreater *int, season *anilist.MediaSeason, seasonYear *int, format *anilist.MediaFormat, isAdult *bool, interceptors ...clientv2.RequestInterceptor) (*anilist.ListAnime, error) {
-	cacheKey := c.generateCacheKey(page, search, perPage, sort, status, genres, averageScoreGreater, season, seasonYear, format, isAdult)
+	cacheKey := c.generateCacheKey(page, search, perPage, sort, status, genres, tags, averageScoreGreater, season, seasonYear, format, isAdult)
 	return networkFirstGetWithBoundedCache(c, ListAnimeBucket, cacheKey, func() (*anilist.ListAnime, error) {
 		return c.anilistClientRef.Get().ListAnime(ctx, page, search, perPage, sort, status, genres, tags, averageScoreGreater, season, seasonYear, format, isAdult, interceptors...)
 	})

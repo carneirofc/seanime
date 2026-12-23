@@ -1,13 +1,18 @@
 import { __unknownMedia_drawerIsOpen } from "@/app/(main)/_features/anime-library/_containers/unknown-media-manager"
 import { __unmatchedFileManagerIsOpen } from "@/app/(main)/_features/anime-library/_containers/unmatched-file-manager"
-import { LibraryExplorer } from "@/app/(main)/_features/library-explorer/library-explorer"
 import { libraryExplorer_drawerOpenAtom } from "@/app/(main)/_features/library-explorer/library-explorer.atoms"
 import { cn } from "@/components/ui/core/styling"
+import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { Vaul, VaulContent } from "@/components/vaul"
 import { useThemeSettings } from "@/lib/theme/theme-hooks"
 import { ScopeProvider } from "jotai-scope"
 import { useAtom } from "jotai/react"
 import React from "react"
+
+// Loaded when the drawer opens. The drawer is part of the main layout, so a static import would put
+// the explorer in the first load of every page.
+const LibraryExplorer = React.lazy(() => import("@/app/(main)/_features/library-explorer/library-explorer")
+    .then(m => ({ default: m.LibraryExplorer })))
 
 export function LibraryExplorerDrawer(props: {}) {
 
@@ -27,7 +32,9 @@ export function LibraryExplorerDrawer(props: {}) {
                 // overlayClass="bg-gray-900/80"
             >
                 <ScopeProvider atoms={[__unmatchedFileManagerIsOpen, __unknownMedia_drawerIsOpen]}>
-                    <LibraryExplorer />
+                    <React.Suspense fallback={<LoadingSpinner />}>
+                        <LibraryExplorer />
+                    </React.Suspense>
                 </ScopeProvider>
                 <div className="block lg:hidden">
                     <p className="text-center text-white text-lg font-semibold py-4">

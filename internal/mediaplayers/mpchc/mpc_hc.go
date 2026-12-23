@@ -3,9 +3,9 @@ package mpchc
 import (
 	"fmt"
 	"io"
-	"net/http"
 	neturl "net/url"
 	"path/filepath"
+	httputil "seanime/internal/util/http"
 	"strings"
 
 	"github.com/rs/zerolog"
@@ -34,7 +34,7 @@ func (api *MpcHc) Execute(command int, data map[string]interface{}) (string, err
 		url += "&" + queryParams.Encode()
 	}
 
-	response, err := http.Get(url)
+	response, err := httputil.LocalClient.Get(url)
 	if err != nil {
 		api.Logger.Error().Err(err).Msg("mpc hc: Failed to execute command")
 		return "", err
@@ -75,7 +75,7 @@ func (api *MpcHc) OpenAndPlay(filePath string) (string, error) {
 	url := fmt.Sprintf("%s/browser.html?path=%s", api.url(), escapeInput(filePath))
 	api.Logger.Trace().Str("url", url).Msg("mpc hc: Opening and playing")
 
-	response, err := http.Get(url)
+	response, err := httputil.LocalClient.Get(url)
 	if err != nil {
 		api.Logger.Error().Err(err).Msg("mpc hc: Failed to connect to MPC")
 		return "", err
@@ -108,7 +108,7 @@ func (api *MpcHc) OpenAndPlay(filePath string) (string, error) {
 func (api *MpcHc) GetVariables() (*Variables, error) {
 	url := fmt.Sprintf("%s/variables.html", api.url())
 
-	response, err := http.Get(url)
+	response, err := httputil.LocalClient.Get(url)
 	if err != nil {
 		api.Logger.Error().Err(err).Msg("mpc hc: Failed to get variables")
 		return &Variables{}, err

@@ -1180,14 +1180,11 @@ func (vc *VideoCore) listenToClientEvents() {
 							}
 							var translated string
 							if payload.Src != nil && len(*payload.Src) > 0 {
-								resp := newSubtitleClient().Get(*payload.Src).Do()
-
-								if resp.Err != nil || resp.IsErrorState() {
-									vc.logger.Error().Err(resp.Err).Msgf("videocore: Failed to download subtitle file %s", *payload.Src)
+								content, err := downloadSubtitles(*payload.Src)
+								if err != nil {
+									vc.logger.Error().Err(err).Msgf("videocore: Failed to download subtitle file %s", *payload.Src)
 									return
 								}
-
-								content := resp.String()
 
 								from := mkvparser.DetectSubtitleType(content)
 								translated = vc.TranslateContent(context.Background(), content, from)

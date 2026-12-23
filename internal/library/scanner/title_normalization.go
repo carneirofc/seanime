@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"seanime/internal/library/anime"
 	"seanime/internal/util/comparison"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -522,12 +523,6 @@ func WeightedTokenMatchRatio(tokensA, tokensB []string) float64 {
 		return 0.0
 	}
 
-	setB := getTokenSet()
-	defer putTokenSet(setB)
-	for _, t := range tokensB {
-		setB[t] = struct{}{}
-	}
-
 	totalWeight := 0.0
 	matchedWeight := 0.0
 
@@ -540,7 +535,7 @@ func WeightedTokenMatchRatio(tokensA, tokensB []string) float64 {
 		}
 		totalWeight += weight
 
-		if _, found := setB[t]; found {
+		if slices.Contains(tokensB, t) {
 			matchedWeight += weight
 		}
 	}
@@ -573,14 +568,9 @@ func ContainsAllTokens(subset, superset []string) bool {
 		return false
 	}
 
-	setSuper := getTokenSet()
-	defer putTokenSet(setSuper)
-	for _, t := range superset {
-		setSuper[t] = struct{}{}
-	}
-
+	// Titles have few tokens, so scanning them is cheaper than building a set
 	for _, t := range subset {
-		if _, found := setSuper[t]; !found {
+		if !slices.Contains(superset, t) {
 			return false
 		}
 	}

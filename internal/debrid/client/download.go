@@ -18,6 +18,7 @@ import (
 	"seanime/internal/hook"
 	"seanime/internal/notifier"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"seanime/internal/util/result"
 	"strings"
 	"sync"
@@ -581,7 +582,7 @@ func safeDownloadFilename(name string, fallback string) string {
 }
 
 func getFilenameFromHeaders(url string) (string, error) {
-	resp, err := http.Head(url)
+	resp, err := httputil.APIClient.Head(url)
 	if err != nil {
 		return "", err
 	}

@@ -11,7 +11,6 @@ import (
 	"seanime/internal/library/anime"
 	"seanime/internal/library/scanner"
 	"seanime/internal/library/summary"
-	"seanime/internal/platforms/shared_platform"
 	"seanime/internal/util"
 	"seanime/internal/util/limiter"
 	"seanime/internal/util/result"
@@ -286,13 +285,17 @@ func (h *Handler) HandleFetchAnimeEntrySuggestions(c echo.Context) error {
 		return item.MediaId == 0
 	})
 
+	if len(selectedLfs) == 0 {
+		return h.RespondWithError(c, errors.New("no unmatched local files found for selected directory"))
+	}
+
 	title := selectedLfs[0].GetParsedTitle()
 
 	h.App.Logger.Info().Str("title", title).Msg("handlers: Fetching anime suggestions")
 
 	page, perPage := 1, 8
 	res, err := anilist.ListAnimeM(
-		shared_platform.NewCacheLayer(h.App.AnilistClientRef),
+		h.App.AnilistPlatformRef.Get().GetAnilistClient(),
 		&page,
 		&title,
 		&perPage,

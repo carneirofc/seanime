@@ -69,6 +69,7 @@ func (sp *SimulatedPlatform) SetUsername(username string) {
 
 func (sp *SimulatedPlatform) Close() {
 	sp.helper.Close()
+	shared_platform.CloseClient(sp.client)
 }
 
 func (sp *SimulatedPlatform) ClearCache() {

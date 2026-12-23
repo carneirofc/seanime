@@ -78,7 +78,7 @@ func NewAnilistClient(token string, cacheDir string) *AnilistClientImpl {
 		token:    token,
 		cacheDir: cacheDir,
 		Client: &Client{
-			Client: clientv2.NewClient(alHttpClient(), alApiUrl(), nil,
+			Client: clientv2.NewClient(alHttpClient(), alApiUrl(), nil, omitNilVariables,
 				func(ctx context.Context, req *http.Request, gqlInfo *clientv2.GQLRequestInfo, res interface{}, next clientv2.RequestInterceptorFunc) error {
 					if err := initAnilistReq(ctx, req, token); err != nil {
 						return err

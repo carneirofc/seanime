@@ -198,16 +198,22 @@ func BindFetch(extensionId string, vm *goja.Runtime, allowedDomains ...[]string)
 
 	go func() {
 		for fn := range f.ResponseChannel() {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Warn().Msgf("extension: response channel panic: %v", r)
-				}
-			}()
-			fn()
+			runResponse(fn)
 		}
 	}()
 
 	return f
+}
+
+// runResponse runs one response callback and recovers from its panic, so that the loop reading the
+// response channel survives it. When that loop ends, every later request of the extension hangs.
+func runResponse(fn func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Warn().Msgf("extension: response channel panic: %v", r)
+		}
+	}()
+	fn()
 }
 
 func (f *Fetch) isURLAllowed(urlStr string) bool {
@@ -562,6 +568,15 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 	return f.vm.ToValue(promise)
 }
 
+// finalURL returns the URL that answered, after any redirects.
+// response.Request is the request as it was first sent; only the embedded http.Response has the last one.
+func (f *fetchResult) finalURL() string {
+	if last := f.response.Response.Request; last != nil && last.URL != nil {
+		return last.URL.String()
+	}
+	return f.originalURL
+}
+
 func (f *fetchResult) toGojaObject(vm *goja.Runtime) *goja.Object {
 	obj := vm.NewObject()
 	_ = obj.Set("status", f.response.StatusCode)
@@ -569,7 +584,7 @@ func (f *fetchResult) toGojaObject(vm *goja.Runtime) *goja.Object {
 	_ = obj.Set("method", f.request.Method)
 	_ = obj.Set("rawHeaders", f.response.Header)
 	_ = obj.Set("ok", f.response.IsSuccessState())
-	_ = obj.Set("url", f.response.Request.URL.String())
+	_ = obj.Set("url", f.finalURL())
 	_ = obj.Set("body", f.body)
 
 	headers := make(map[string]string)
@@ -585,7 +600,7 @@ func (f *fetchResult) toGojaObject(vm *goja.Runtime) *goja.Object {
 		cookies[cookie.Name] = cookie.Value
 	}
 	_ = obj.Set("cookies", cookies)
-	_ = obj.Set("redirected", f.originalURL != "" && f.response.Request != nil && f.response.Request.URL.String() != f.originalURL)
+	_ = obj.Set("redirected", f.originalURL != "" && f.finalURL() != f.originalURL)
 	_ = obj.Set("contentType", f.response.Header.Get("Content-Type"))
 	_ = obj.Set("contentLength", f.response.ContentLength)
 

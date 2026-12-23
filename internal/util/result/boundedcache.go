@@ -18,6 +18,7 @@ type boundedCacheItem[K comparable, V any] struct {
 	key        K
 	value      V
 	expiration time.Time
+	timer      *time.Timer // Removes the item when it expires
 }
 
 // NewBoundedCache creates a new bounded cache with the specified capacity
@@ -45,9 +46,11 @@ func (c *BoundedCache[K, V]) SetT(key K, value V, ttl time.Duration) {
 		value:      value,
 		expiration: expiration,
 	}
+	item.timer = time.AfterFunc(ttl, func() { c.expire(item) })
 
 	// If key already exists, update it and move to front
 	if elem, exists := c.items[key]; exists {
+		elem.Value.(*boundedCacheItem[K, V]).timer.Stop()
 		elem.Value = item
 		c.order.MoveToFront(elem)
 		return
@@ -61,12 +64,15 @@ func (c *BoundedCache[K, V]) SetT(key K, value V, ttl time.Duration) {
 	// Add new item to front
 	elem := c.order.PushFront(item)
 	c.items[key] = elem
+}
 
-	// Set up expiration cleanup
-	go func() {
-		<-time.After(ttl)
-		c.Delete(key)
-	}()
+// expire removes item unless the key holds a newer value by now.
+func (c *BoundedCache[K, V]) expire(item *boundedCacheItem[K, V]) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if elem, exists := c.items[item.key]; exists && elem.Value == any(item) {
+		c.delete(item.key)
+	}
 }
 
 // Get retrieves an item from the cache and marks it as recently used
@@ -121,6 +127,7 @@ func (c *BoundedCache[K, V]) Delete(key K) {
 // delete removes an item from the cache (internal, assumes lock is held)
 func (c *BoundedCache[K, V]) delete(key K) {
 	if elem, exists := c.items[key]; exists {
+		elem.Value.(*boundedCacheItem[K, V]).timer.Stop()
 		c.order.Remove(elem)
 		delete(c.items, key)
 	}
@@ -131,6 +138,9 @@ func (c *BoundedCache[K, V]) Clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	for _, elem := range c.items {
+		elem.Value.(*boundedCacheItem[K, V]).timer.Stop()
+	}
 	c.items = make(map[K]*list.Element)
 	c.order.Init()
 }

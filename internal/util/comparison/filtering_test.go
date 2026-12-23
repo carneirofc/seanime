@@ -153,6 +153,16 @@ func TestExtractResolutionInt(t *testing.T) {
 			expected: 480,
 		},
 		{
+			name:     "Uncommon resolution",
+			input:    "360p",
+			expected: 360,
+		},
+		{
+			name:     "Uncommon resolution in uppercase",
+			input:    "240P",
+			expected: 240,
+		},
+		{
 			name:     "Does not contain a resolution",
 			input:    "This is a test",
 			expected: 0,
