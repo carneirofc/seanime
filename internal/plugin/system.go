@@ -51,8 +51,6 @@ type AsyncCmd struct {
 }
 
 type CmdHelper struct {
-	cmd *Cmd
-
 	stdout io.ReadCloser
 	stderr io.ReadCloser
 
