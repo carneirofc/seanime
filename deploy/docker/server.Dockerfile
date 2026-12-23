@@ -21,7 +21,8 @@
 ARG EMBED_WEB=true
 
 # ---- Stage 1: build the web bundle (embedded into the Go binary) ----------
-FROM docker.io/library/node:22-slim AS web
+# The bundle is the same for every architecture, so it is built on the builder's own.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:24-slim AS web
 WORKDIR /src
 
 # Install workspace dependencies first for better layer caching. patches/ is
@@ -44,8 +45,15 @@ FROM scratch AS webout-false
 FROM webout-${EMBED_WEB} AS webout
 
 # ---- Stage 2: build the static Go server ----------------------------------
-FROM docker.io/library/golang:1.27 AS build
+# Cross-compiled: also runs on the builder's own architecture.
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27 AS build
 ARG EMBED_WEB
+ARG TARGETOS
+ARG TARGETARCH
+# Empty keeps the values in internal/constants/constants.go. Release images pass the tag and
+# the commit time.
+ARG VERSION=
+ARG BUILD_TIME=
 WORKDIR /src
 
 COPY go.mod go.sum ./
@@ -65,10 +73,20 @@ COPY --from=webout / ./
 # systray compiled out for a headless server.
 RUN tags=nosystray; \
     if [ "$EMBED_WEB" != "true" ]; then tags="$tags,noembedweb"; fi; \
-    CGO_ENABLED=0 go build -tags="$tags" -trimpath -ldflags="-s -w" -o /out/seanime .
+    ldflags="-s -w"; \
+    if [ -n "$VERSION" ]; then ldflags="$ldflags -X seanime/internal/constants.Version=$VERSION"; fi; \
+    if [ -n "$BUILD_TIME" ]; then ldflags="$ldflags -X seanime/internal/constants.BuildTime=$BUILD_TIME"; fi; \
+    CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+        go build -tags="$tags" -trimpath -ldflags="$ldflags" -o /out/seanime .
 
 # ---- Stage 3: runtime -----------------------------------------------------
 FROM docker.io/library/debian:12-slim AS runtime
+
+LABEL org.opencontainers.image.title="Seanime" \
+      org.opencontainers.image.description="Seanime media server (fork)" \
+      org.opencontainers.image.source="https://github.com/carneirofc/seanime" \
+      org.opencontainers.image.documentation="https://github.com/carneirofc/seanime/blob/main/deploy/README.md" \
+      org.opencontainers.image.licenses="GPL-3.0-only"
 
 # ffmpeg/ffprobe are required for on-the-fly transcoding; curl is used only by
 # the container healthcheck; ca-certificates for outbound TLS (OIDC discovery,

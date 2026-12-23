@@ -9,7 +9,8 @@
 # Base images are fully qualified so Podman needs no short-name search registry.
 
 # ---- Stage 1: build the web bundle ----------------------------------------
-FROM docker.io/library/node:22-slim AS web
+# The bundle is the same for every architecture, so it is built on the builder's own.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:24-slim AS web
 WORKDIR /src
 
 # Install workspace dependencies first for better layer caching. patches/ is
