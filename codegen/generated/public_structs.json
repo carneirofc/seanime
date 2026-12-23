@@ -31287,8 +31287,8 @@
     "comments": []
   },
   {
-    "filepath": "../internal/core/echo.go",
-    "filename": "echo.go",
+    "filepath": "../internal/core/echo_json.go",
+    "filename": "echo_json.go",
     "name": "CustomJSONSerializer",
     "formattedName": "INTERNAL_CustomJSONSerializer",
     "package": "core",
@@ -31680,6 +31680,19 @@
         "required": false,
         "public": true,
         "comments": []
+      },
+      {
+        "name": "mediaFillersMu",
+        "jsonName": "mediaFillersMu",
+        "goType": "sync.Mutex",
+        "typescriptType": "Mutex",
+        "usedTypescriptType": "Mutex",
+        "usedStructName": "sync.Mutex",
+        "required": false,
+        "public": false,
+        "comments": [
+          " guards CurrMediaFillers"
+        ]
       },
       {
         "name": "CurrMediaFillers",
@@ -58014,15 +58027,6 @@
     "package": "scanner",
     "fields": [
       {
-        "name": "ngramSize",
-        "jsonName": "ngramSize",
-        "goType": "int",
-        "typescriptType": "number",
-        "required": true,
-        "public": false,
-        "comments": []
-      },
-      {
         "name": "caseSensitive",
         "jsonName": "caseSensitive",
         "goType": "bool",
@@ -58045,24 +58049,6 @@
         "jsonName": "ngramBufferB",
         "goType": "[]uint64",
         "typescriptType": "Array\u003cnumber\u003e",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "ngramCountMapA",
-        "jsonName": "ngramCountMapA",
-        "goType": "map[uint64]int16",
-        "typescriptType": "Record\u003cnumber, number\u003e",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "ngramCountMapB",
-        "jsonName": "ngramCountMapB",
-        "goType": "map[uint64]int16",
-        "typescriptType": "Record\u003cnumber, number\u003e",
         "required": false,
         "public": false,
         "comments": []
@@ -58863,6 +58849,19 @@
         "required": false,
         "public": false,
         "comments": []
+      },
+      {
+        "name": "mediaSeasons",
+        "jsonName": "mediaSeasons",
+        "goType": "sync.Map",
+        "typescriptType": "Map",
+        "usedTypescriptType": "Map",
+        "usedStructName": "sync.Map",
+        "required": false,
+        "public": false,
+        "comments": [
+          " *anime.NormalizedMedia -\u003e mediaSeason"
+        ]
       }
     ],
     "comments": []
@@ -83133,6 +83132,17 @@
         "comments": [
           " Whether a queued-update sync tick is running"
         ]
+      },
+      {
+        "name": "stopQueueSync",
+        "jsonName": "stopQueueSync",
+        "goType": "context.CancelFunc",
+        "typescriptType": "CancelFunc",
+        "usedTypescriptType": "CancelFunc",
+        "usedStructName": "context.CancelFunc",
+        "required": false,
+        "public": false,
+        "comments": []
       }
     ],
     "comments": []
@@ -104367,11 +104377,51 @@
         "usedStructName": "filecache.cacheItem",
         "required": false,
         "public": false,
-        "comments": []
+        "comments": [
+          " Items are never modified once stored"
+        ]
+      },
+      {
+        "name": "version",
+        "jsonName": "version",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": [
+          " Incremented on every change to data"
+        ]
+      },
+      {
+        "name": "saveMu",
+        "jsonName": "saveMu",
+        "goType": "sync.Mutex",
+        "typescriptType": "Mutex",
+        "usedTypescriptType": "Mutex",
+        "usedStructName": "sync.Mutex",
+        "required": false,
+        "public": false,
+        "comments": [
+          " Held while writing the file, acquired before mu"
+        ]
+      },
+      {
+        "name": "savedVersion",
+        "jsonName": "savedVersion",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": [
+          " Version of data the file holds"
+        ]
       }
     ],
     "comments": [
-      " CacheStore represents a single-process, file-based, key/value cache store."
+      " CacheStore represents a single-process, file-based, key/value cache store.",
+      "",
+      " Values are kept as the JSON they were stored with, so a read decodes one entry and a save",
+      " copies bytes instead of encoding the whole bucket again."
     ]
   },
   {
