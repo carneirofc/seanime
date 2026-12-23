@@ -98,133 +98,98 @@ const colClasses = [
     { min: 2000, cols: 8 },
 ]
 
+// One observer for every lazy item, so that an item entering or leaving the screen only renders itself
+const itemListeners = new WeakMap<Element, (entry: IntersectionObserverEntry) => void>()
+let itemObserver: IntersectionObserver | null = null
+
+function observeItem(element: Element, listener: (entry: IntersectionObserverEntry) => void) {
+    itemObserver ??= new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            itemListeners.get(entry.target)?.(entry)
+        }
+    }, { rootMargin: "200px 0px" })
+
+    const observer = itemObserver
+    itemListeners.set(element, listener)
+    observer.observe(element)
+
+    return () => {
+        observer.unobserve(element)
+        itemListeners.delete(element)
+    }
+}
+
+function MediaCardLazyGridItem({ children, index, alwaysVisible }: {
+    children: React.ReactNode
+    index: number
+    alwaysVisible: boolean
+}) {
+    const ref = React.useRef<HTMLDivElement>(null)
+    const [isOnScreen, setIsOnScreen] = React.useState(false)
+    // Height of the card when it left the screen, kept by its skeleton so that the page does not move
+    const [height, setHeight] = React.useState(0)
+
+    React.useEffect(() => {
+        if (!ref.current) return
+        let wasOnScreen = false
+        return observeItem(ref.current, entry => {
+            if (wasOnScreen && !entry.isIntersecting && entry.boundingClientRect.height > 0) {
+                setHeight(entry.boundingClientRect.height)
+            }
+            wasOnScreen = entry.isIntersecting
+            setIsOnScreen(entry.isIntersecting)
+        })
+    }, [])
+
+    return (
+        <div
+            data-media-card-lazy-grid-item
+            ref={ref}
+            data-index={index}
+            className="transition-all duration-300 ease-in-out"
+        >
+            {(isOnScreen || alwaysVisible) ? (
+                <div data-media-card-lazy-grid-item-content>
+                    {children}
+                </div>
+            ) : (
+                <Skeleton
+                    data-media-card-lazy-grid-item-skeleton
+                    className="w-full"
+                    style={{
+                        height: height || "300px",
+                    }}
+                ></Skeleton>
+            )}
+        </div>
+    )
+}
+
 export function MediaCardLazyGridRenderer({
     children,
     itemCount,
     maxCol = 8,
     ...rest
 }: MediaCardLazyGridProps) {
-    const [visibleIndices, setVisibleIndices] = React.useState<Set<number>>(new Set())
-    const [itemHeights, setItemHeights] = React.useState<Map<number, number>>(new Map())
-    const gridRef = React.useRef<HTMLDivElement>(null)
-    const itemRefs = React.useRef<(HTMLDivElement | null)[]>([])
-    const observerRef = React.useRef<IntersectionObserver | null>(null)
-
-    const _colClasses = colClasses.map(n => ({ min: n.min, cols: n.cols > maxCol ? maxCol : n.cols }))
-
-    // Determine initial columns based on window width
-    const initialColumns = _colClasses.find(c => window.innerWidth >= c.min)?.cols ?? 8
-
-    // Initialize visible indices with first row
-    React.useEffect(() => {
-        const initialVisibleIndices = new Set(
-            Array.from(Array(Math.min(initialColumns, itemCount)).keys()),
-        )
-        setVisibleIndices(initialVisibleIndices)
-
-        // Clear heights when component unmounts
-        return () => {
-            setItemHeights(new Map())
-        }
-    }, [initialColumns, itemCount])
-
-    // Intersection Observer to track which items become visible
-    React.useEffect(() => {
-        if (!gridRef.current) return
-
-        const observerOptions = {
-            root: null,
-            rootMargin: "200px 0px",
-            threshold: 0,
-        }
-
-        observerRef.current = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                const index = parseInt(entry.target.getAttribute("data-index") ?? "-1")
-
-                if (entry.isIntersecting) {
-                    // Add to visible indices
-                    setVisibleIndices(prev => {
-                        const updated = new Set(prev)
-                        updated.add(index)
-                        return updated
-                    })
-                } else {
-                    // Remove from visible indices when scrolled out
-                    setVisibleIndices(prev => {
-                        const updated = new Set(prev)
-                        // Keep initial row always visible
-                        if (index >= initialColumns) {
-                            updated.delete(index)
-                        }
-                        return updated
-                    })
-                }
-            })
-        }, observerOptions)
-
-        // Observe all items
-        itemRefs.current.forEach(ref => {
-            if (ref) observerRef.current?.observe(ref)
-        })
-
-        return () => {
-            observerRef.current?.disconnect()
-        }
-    }, [itemCount, initialColumns])
-
-    // Function to update item heights
-    const updateItemHeight = React.useCallback((index: number, height: number) => {
-        setItemHeights(prev => {
-            const updated = new Map(prev)
-            updated.set(index, height)
-            return updated
-        })
-    }, [])
+    // The first row is always rendered
+    const firstRowCount = Math.min(colClasses.findLast(c => window.innerWidth >= c.min)?.cols ?? 8, maxCol)
 
     return (
         <div data-media-card-lazy-grid-renderer {...rest}>
             <div
                 data-media-card-lazy-grid className={cn(
                 maxCol === 7 ? gridClassMax7 : maxCol === 6 ? gridClassMax6 : maxCol === 5 ? gridClassMax5 : maxCol === 4 ? gridClassMax4 : gridClass,
-            )} ref={gridRef}
+            )}
             >
-                {React.Children.map(children, (child, index) => {
-                    const isVisible = visibleIndices.has(index)
-                    const storedHeight = itemHeights.get(index)
-
-                    return (
-                        <div
-                            data-media-card-lazy-grid-item
-                            ref={el => { itemRefs.current[index] = el }}
-                            data-index={index}
-                            key={!!(child as React.ReactElement)?.key ? (child as React.ReactElement)?.key : index}
-                            className="transition-all duration-300 ease-in-out"
-                        >
-                            {isVisible ? (
-                                <div
-                                    data-media-card-lazy-grid-item-content
-                                    ref={(el) => {
-                                        // Measure and store height when first rendered
-                                        if (el && !storedHeight) {
-                                            updateItemHeight(index, el.offsetHeight)
-                                        }
-                                    }}
-                                >
-                                    {child}
-                                </div>
-                            ) : (
-                                <Skeleton
-                                    data-media-card-lazy-grid-item-skeleton
-                                    className="w-full"
-                                    style={{
-                                        height: storedHeight || "300px",
-                                    }}
-                                ></Skeleton>
-                            )}
-                        </div>
-                    )
-                })}
+                {React.Children.map(children, (child, index) => (
+                    <MediaCardLazyGridItem
+                        key={(child as React.ReactElement)?.key ?? index}
+                        index={index}
+                        alwaysVisible={index < firstRowCount}
+                    >
+                        {child}
+                    </MediaCardLazyGridItem>
+                ))}
             </div>
         </div>
     )
