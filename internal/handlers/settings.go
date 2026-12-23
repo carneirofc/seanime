@@ -84,6 +84,9 @@ func (h *Handler) HandleGettingStarted(c echo.Context) error {
 	}
 
 	prevSettings, _ := h.App.Database.GetSettings()
+	if err := h.guardStoredSecretRedirect(c, prevSettings, &models.Settings{MediaPlayer: &b.MediaPlayer, Torrent: &b.Torrent, Nakama: &b.Nakama}, false); err != nil {
+		return err
+	}
 	// Credentials the client was never shown come back as placeholders; resolve them
 	// against what is stored before anything validates or persists them.
 	models.RestoreMediaPlayerSecrets(&b.MediaPlayer, prevSettings.GetMediaPlayer())
@@ -209,6 +212,9 @@ func (h *Handler) HandleSaveSettings(c echo.Context) error {
 	}
 
 	prevSettings, _ := h.App.Database.GetSettings()
+	if err := h.guardStoredSecretRedirect(c, prevSettings, &models.Settings{MediaPlayer: &b.MediaPlayer, Torrent: &b.Torrent, Nakama: &b.Nakama}, false); err != nil {
+		return err
+	}
 	models.RestoreMediaPlayerSecrets(&b.MediaPlayer, prevSettings.GetMediaPlayer())
 	models.RestoreTorrentSecrets(&b.Torrent, prevSettings.GetTorrent())
 	models.RestoreNakamaSecrets(&b.Nakama, prevSettings.GetNakama())
@@ -338,6 +344,9 @@ func (h *Handler) HandlePatchSetting(c echo.Context) error {
 		return h.RespondWithError(c, err)
 	}
 
+	if err := h.guardStoredSecretRedirect(c, prevSettings, nextSettings, true); err != nil {
+		return err
+	}
 	models.RestoreSettingsSecrets(nextSettings, prevSettings)
 
 	if err := h.guardStrictSettingsMutation(c, prevSettings, nextSettings.Library, nextSettings.Manga); err != nil {
@@ -451,6 +460,9 @@ func (h *Handler) HandleSaveMediaPlayerSettings(c echo.Context) error {
 		return h.RespondWithError(c, err)
 	}
 
+	if err := h.guardStoredSecretRedirect(c, currSettings, &models.Settings{MediaPlayer: b.MediaPlayer}, false); err != nil {
+		return err
+	}
 	models.RestoreMediaPlayerSecrets(b.MediaPlayer, currSettings.GetMediaPlayer())
 
 	if err := h.guardPrivilegedSettingsMutation(c, currSettings, b.MediaPlayer, nil); err != nil {

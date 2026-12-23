@@ -349,6 +349,20 @@ func (h *Handler) guardPrivilegedSettingsMutation(c echo.Context, prev *models.S
 	return h.requireCapability(c, security.CapabilityExec)
 }
 
+var errStoredSecretRedirect = errors.New("enter the password again to use it with a different host")
+
+// guardStoredSecretRedirect denies sending a stored credential to a host the client chose.
+// Clients see a placeholder for it, so without this check they could learn it by pointing
+// the setting at a server of their own. Call it before the placeholders are resolved.
+//
+// The exec capability is exempt: whoever holds it can already read the database.
+func (h *Handler) guardStoredSecretRedirect(c echo.Context, prev *models.Settings, next *models.Settings, partial bool) error {
+	if security.Allows(security.CapabilityExec) || !models.RedirectsStoredSecret(next, prev, partial) {
+		return nil
+	}
+	return respondWithAbort(c, http.StatusForbidden, errStoredSecretRedirect)
+}
+
 // guardPrivilegedExtensionManagement denies installing, updating or reloading
 // third-party extensions. Extension code runs in-process with whatever the manifest
 // declares, so installation is equivalent to code execution.

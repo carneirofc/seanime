@@ -1,6 +1,10 @@
 package models
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 func fullySetSettings() *Settings {
 	return &Settings{
@@ -167,4 +171,48 @@ func TestRedactedSecretIsNotAPlausibleCredential(t *testing.T) {
 	if IsRedactedSecret("") || IsRedactedSecret("hunter2") {
 		t.Fatal("IsRedactedSecret matched a real value")
 	}
+}
+
+func TestRedirectsStoredSecret(t *testing.T) {
+	prev := func() *Settings {
+		return &Settings{
+			MediaPlayer: &MediaPlayerSettings{Host: "127.0.0.1", VlcPort: 8080, VlcPassword: "vlc"},
+			Torrent: &TorrentSettings{
+				QBittorrentHost: "127.0.0.1", QBittorrentPort: 8081, QBittorrentPassword: "qbit",
+				TransmissionHost: "127.0.0.1", TransmissionPort: 9091, TransmissionPassword: "transmission",
+			},
+			Nakama: &NakamaSettings{RemoteServerURL: "https://friend.example", RemoteServerPassword: "nakama"},
+		}
+	}
+
+	changes := map[string]func(s *Settings){
+		"vlc host":          func(s *Settings) { s.MediaPlayer.Host = "evil.example" },
+		"vlc port":          func(s *Settings) { s.MediaPlayer.VlcPort = 1 },
+		"qbittorrent host":  func(s *Settings) { s.Torrent.QBittorrentHost = "evil.example" },
+		"qbittorrent port":  func(s *Settings) { s.Torrent.QBittorrentPort = 1 },
+		"transmission host": func(s *Settings) { s.Torrent.TransmissionHost = "evil.example" },
+		"nakama url":        func(s *Settings) { s.Nakama.RemoteServerURL = "https://evil.example" },
+	}
+
+	for name, change := range changes {
+		t.Run(name, func(t *testing.T) {
+			// What a settings form sends: placeholders for what it was never shown
+			next := RedactedSettings(prev())
+			require.False(t, RedirectsStoredSecret(next, prev(), false))
+			change(next)
+			require.True(t, RedirectsStoredSecret(next, prev(), false))
+
+			// What patching a single path produces
+			next = prev()
+			require.False(t, RedirectsStoredSecret(next, prev(), true))
+			change(next)
+			require.True(t, RedirectsStoredSecret(next, prev(), true))
+			// The same values in a full save were typed by the client
+			require.False(t, RedirectsStoredSecret(next, prev(), false))
+		})
+	}
+
+	next := RedactedSettings(&Settings{Torrent: &TorrentSettings{QBittorrentHost: "new.example"}})
+	require.False(t, RedirectsStoredSecret(next, &Settings{Torrent: &TorrentSettings{}}, false), "nothing is stored")
+	require.False(t, RedirectsStoredSecret(next, nil, false))
 }

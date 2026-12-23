@@ -885,3 +885,24 @@ func TestPlaybackPlayVideoContainsPath(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, rec.Code, target)
 	}
 }
+
+func TestGuardStoredSecretRedirect(t *testing.T) {
+	h := &Handler{App: &core.App{Config: &core.Config{}}}
+	prev := &models.Settings{Torrent: &models.TorrentSettings{QBittorrentHost: "127.0.0.1", QBittorrentPassword: "stored"}}
+	next := models.RedactedSettings(prev)
+	next.Torrent.QBittorrentHost = "evil.example"
+
+	run := func() error {
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(forgedLocalRequest(http.MethodPatch, "/api/v1/settings"), rec)
+		return h.guardStoredSecretRedirect(c, prev, next, false)
+	}
+
+	withCapabilities(t)
+	err := run()
+	assert.ErrorIs(t, err, errGuardResponseWritten)
+
+	withCapabilities(t, security.CapabilityExec)
+	err = run()
+	assert.NoError(t, err)
+}
