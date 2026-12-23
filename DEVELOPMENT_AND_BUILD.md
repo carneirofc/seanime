@@ -146,7 +146,7 @@ script directly to pass any — `packaging/linux/install.sh --help`, or
 `powershell -File .\packaging\windows\install.ps1`.
 
 Every installer and package format is listed in [`packaging/README.md`](packaging/README.md).
-Running it as a server (Docker, Kubernetes, reverse proxy, OIDC) is in
+Running it as a server (Docker/Podman, reverse proxy, OIDC) is in
 [`deploy/README.md`](deploy/README.md).
 
 ## Arch Linux

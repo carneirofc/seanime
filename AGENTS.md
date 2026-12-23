@@ -19,7 +19,7 @@ Build, dev and test commands are `npm run` scripts at the root (cross-platform);
 command reference. Keep the root to source, manifests and top-level docs:
 
 - `deploy/` — running Seanime as a server: `config.example.toml`, `docker/`
-  (Dockerfiles, Compose, Caddyfiles; build context is the repo root), `k8s/`.
+  (Dockerfiles, Compose, Caddyfiles; build context is the repo root).
   `deploy/README.md` is the deployment and security guide.
 - `packaging/` — installing it on a machine: `linux/` (install script + `*.in` templates
   shared with the Arch PKGBUILD), `windows/` (install script + Inno Setup), `arch/`,

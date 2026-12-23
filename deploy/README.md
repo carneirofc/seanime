@@ -7,7 +7,6 @@ from source and the development loop, see [`../DEVELOPMENT_AND_BUILD.md`](../DEV
 | --- | --- |
 | [`config.example.toml`](config.example.toml) | Annotated `config.toml` for an internet-facing, OIDC-protected server |
 | [`docker/`](docker/) | `server.Dockerfile`, `web.Dockerfile`, Compose stacks and Caddyfiles ([Docker and Podman](#docker-and-podman)) |
-| [`k8s/`](k8s/) | Reference Kubernetes manifests ([`k8s/README.md`](k8s/README.md)) |
 | [`../packaging/linux/`](../packaging/linux/) | Bare-metal install with a hardened systemd unit ([systemd](#systemd-bare-metal)) |
 
 ## Exposing Seanime on the web
@@ -281,7 +280,7 @@ stack, or an older `web.Dockerfile`) stay root-owned, and Caddy then fails to st
 certificates. Chown them once before switching:
 
 ```sh
-docker compose -f docker-compose.example.yml -f docker-compose.decoupled.example.yml \
+docker compose -f deploy/docker/compose.yml -f deploy/docker/compose.decoupled.yml \
   run --rm --user root caddy chown -R 10001:10001 /data /config
 ```
 

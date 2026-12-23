@@ -125,7 +125,7 @@ npm run build     # release build: dist/seanime, web UI embedded
 | To... | Read |
 | --- | --- |
 | Build, develop, test, see every command | [DEVELOPMENT_AND_BUILD.md](DEVELOPMENT_AND_BUILD.md) |
-| Run it as a server (Docker, Kubernetes, reverse proxy, OIDC) | [deploy/README.md](deploy/README.md) |
+| Run it as a server (Docker/Podman, reverse proxy, OIDC) | [deploy/README.md](deploy/README.md) |
 | Install it on a machine (Linux, Windows, Arch, AppImage) | [packaging/README.md](packaging/README.md) |
 | Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
