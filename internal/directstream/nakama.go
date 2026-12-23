@@ -82,9 +82,6 @@ func (m *Manager) PlayNakamaStream(ctx context.Context, opts PlayNakamaStreamOpt
 			requestHeaders: http.Header{
 				"X-Seanime-Nakama-Token": []string{opts.NakamaHostPassword},
 			},
-			headResponseHeaders: http.Header{
-				"X-Seanime-Nakama-Token": []string{opts.NakamaHostPassword},
-			},
 			BaseStream: BaseStream{
 				manager:               m,
 				logger:                m.Logger,
