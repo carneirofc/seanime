@@ -44,7 +44,7 @@ jobs:
 
       # `go test ./...` is not runnable in CI as-is. Two classes of package cannot pass on a
       # clean checkout, and one class is failing for reasons unrelated to CI; all three are
-      # excluded here so the job protects the 126 packages that DO pass, rather than being
+      # excluded here so the job protects the packages that DO pass, rather than being
       # permanently red and therefore ignored.
       #
       # Needs AniList fixtures, which .gitignore deliberately excludes
@@ -54,13 +54,12 @@ jobs:
       # Needs a local `test/config.toml` (gitignored; see test/config.example.toml):
       #   testutil
       # Failing on main for reasons of their own — see internal/AGENTS.md "Test baseline":
-      #   notifier, goja/goja_bindings, handlers,
-      #   platforms/shared_platform, platforms/simulated_platform
+      #   notifier, platforms/simulated_platform
       #
       # Removing a package from this list as it is fixed is the point — keep it shrinking.
       - name: go test
         run: |
-          EXCLUDED='^seanime/internal/(api/anilist|library/anime|library/autodownloader|library/scanner|local|testutil|notifier|goja/goja_bindings|handlers|platforms/shared_platform|platforms/simulated_platform)$'
+          EXCLUDED='^seanime/internal/(api/anilist|library/anime|library/autodownloader|library/scanner|local|testutil|notifier|platforms/simulated_platform)$'
           go list ./... | grep -vE "$EXCLUDED" | xargs go test
 
       # The API-only binary served behind a separate web server (deploy/README.md,
