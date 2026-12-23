@@ -22,11 +22,11 @@ set -eu
 
 SCRIPT_PATH=$0
 case "$SCRIPT_PATH" in
-*/*) TEMPLATE_DIR=$(CDPATH= cd -- "${SCRIPT_PATH%/*}" && pwd) ;;
+*/*) TEMPLATE_DIR=$(CDPATH='' cd -- "${SCRIPT_PATH%/*}" && pwd) ;;
 *) TEMPLATE_DIR=$(pwd) ;;
 esac
 # This script lives in packaging/linux/, next to its templates; the checkout is two up.
-ROOT_DIR=$(CDPATH= cd -- "${TEMPLATE_DIR}/../.." && pwd)
+ROOT_DIR=$(CDPATH='' cd -- "${TEMPLATE_DIR}/../.." && pwd)
 ICON_SOURCE="${ROOT_DIR}/internal/icon/logo.png"
 CONSTANTS_FILE="${ROOT_DIR}/internal/constants/constants.go"
 
@@ -151,6 +151,13 @@ case "${OPT_PORT:-43211}" in
 '' | *[!0-9]*) die "--port must be a number: ${OPT_PORT}" ;;
 esac
 
+# The URL ends up in the settings file, which the launcher sources as shell.
+case "$OPT_SERVER_URL" in
+*[[:space:]\'\"\\\`\$]*) die "--server-url contains a character that is not valid in a URL: ${OPT_SERVER_URL}" ;;
+'' | http://* | https://*) ;;
+*) die "--server-url must start with http:// or https://: ${OPT_SERVER_URL}" ;;
+esac
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -181,6 +188,10 @@ case "$PREFIX" in /*) ;; *) die "--prefix must be an absolute path: ${PREFIX}" ;
 # The server rejects a data directory that names no directory of its own, so catching
 # a relative value here beats failing at first launch (internal/core/config.go).
 case "$DATA_DIR" in /*) ;; *) die "--datadir must be an absolute path: ${DATA_DIR}" ;; esac
+# Desktop entries, systemd units and the settings file each split on whitespace.
+case "${PREFIX}${DATA_DIR}" in
+*[[:space:]]*) die "--prefix and --datadir must not contain whitespace: ${PREFIX}, ${DATA_DIR}" ;;
+esac
 
 BIN_DIR="${PREFIX}/bin"
 SHARE_DIR="${PREFIX}/share"
@@ -213,23 +224,26 @@ fi
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# Escape a value for the right-hand side of the s|…|…| commands in render.
+sed_value() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
+
 render() {
 	# render <template> <destination> <mode>
 	src=$1 dest=$2 mode=$3
 	[ -r "$src" ] || die "Missing installer template: ${src}"
 	mkdir -p "$(dirname "$dest")"
 	sed \
-		-e "s|@BIN@|${BIN_DEST}|g" \
-		-e "s|@LAUNCHER@|${LAUNCHER_DEST}|g" \
-		-e "s|@DATADIR@|${DATA_DIR}|g" \
-		-e "s|@ENVFILE@|${ENV_FILE}|g" \
-		-e "s|@VERSION@|${VERSION}|g" \
-		-e "s|@URL@|${REMOTE_URL}|g" \
-		-e "s|@USER@|${SERVICE_USER}|g" \
-		-e "s|@MODE@|${LAUNCH_MODE}|g" \
-		-e "s|@DOCDIR@|${DOC_DIR}|g" \
-		-e "s|@HOST@|${HOST}|g" \
-		-e "s|@PORT@|${PORT}|g" \
+		-e "s|@BIN@|$(sed_value "$BIN_DEST")|g" \
+		-e "s|@LAUNCHER@|$(sed_value "$LAUNCHER_DEST")|g" \
+		-e "s|@DATADIR@|$(sed_value "$DATA_DIR")|g" \
+		-e "s|@ENVFILE@|$(sed_value "$ENV_FILE")|g" \
+		-e "s|@VERSION@|$(sed_value "$VERSION")|g" \
+		-e "s|@URL@|$(sed_value "$REMOTE_URL")|g" \
+		-e "s|@USER@|$(sed_value "$SERVICE_USER")|g" \
+		-e "s|@MODE@|$(sed_value "$LAUNCH_MODE")|g" \
+		-e "s|@DOCDIR@|$(sed_value "$DOC_DIR")|g" \
+		-e "s|@HOST@|$(sed_value "$HOST")|g" \
+		-e "s|@PORT@|$(sed_value "$PORT")|g" \
 		"$src" >"${dest}.new"
 	mv -f "${dest}.new" "$dest"
 	chmod "$mode" "$dest"
@@ -296,6 +310,11 @@ do_uninstall() {
 	done
 	if dd=$(desktop_dir); then
 		rm -f "${dd}/${APP_ID}.desktop" "${dd}/${APP_ID}-remote.desktop"
+	fi
+	if [ "$DO_SYSTEM" -eq 1 ]; then
+		# WEB_DEPLOYMENT.md is what older versions of this script installed.
+		rm -f "${DOC_DIR}/DEPLOYMENT.md" "${DOC_DIR}/WEB_DEPLOYMENT.md" "${DOC_DIR}/config.example.toml"
+		rmdir "$DOC_DIR" 2>/dev/null || true
 	fi
 	refresh_caches
 
@@ -406,7 +425,8 @@ info "Installed launcher: ${LAUNCHER_DEST}"
 # for the first run, before config.toml exists.
 if [ -e "$ENV_FILE" ]; then
 	info "Kept existing settings: ${ENV_FILE}"
-	if [ -n "$REMOTE_URL" ] && ! grep -q "^SEANIME_REMOTE_URL=${REMOTE_URL}\$" "$ENV_FILE" 2>/dev/null; then
+	if [ -n "$REMOTE_URL" ] && ! grep -Fxq -e "SEANIME_REMOTE_URL='${REMOTE_URL}'" \
+		-e "SEANIME_REMOTE_URL=${REMOTE_URL}" "$ENV_FILE" 2>/dev/null; then
 		warn "SEANIME_REMOTE_URL in ${ENV_FILE} was left as-is; edit it by hand to use ${REMOTE_URL}."
 	fi
 else
@@ -427,7 +447,7 @@ SEANIME_LAUNCH_PORT=${PORT}
 SEANIME_LAUNCH_TIMEOUT=90
 
 # Remote server opened by the "Seanime (remote)" menu entry.
-SEANIME_REMOTE_URL=${REMOTE_URL}
+SEANIME_REMOTE_URL='${REMOTE_URL}'
 
 # How the web interface is opened. Default: xdg-open. A "%u" is replaced by the URL,
 # which is how you get a chromeless app window instead of a browser tab:
@@ -536,7 +556,7 @@ if [ "$DO_PATH" -eq 1 ]; then
 		;;
 	*)
 		mkdir -p "$(dirname "$PATH_CONF")"
-		printf 'PATH=%s:${PATH}\n' "$BIN_DIR" >"$PATH_CONF"
+		printf '%s\n' "PATH=${BIN_DIR}:\${PATH}" >"$PATH_CONF"
 		info "Wrote ${PATH_CONF}"
 		warn "environment.d applies to the graphical session and systemd user services at"
 		warn "your next login — not to this shell. For now: export PATH=\"${BIN_DIR}:\$PATH\""
@@ -548,11 +568,13 @@ fi
 
 if [ "$DO_SYSTEM" -eq 1 ]; then
 	mkdir -p "$DOC_DIR"
-	# Installed under their historical names, which the unit and the seeded config cite.
-	for doc in README.md:WEB_DEPLOYMENT.md config.example.toml:config.example.toml; do
+	# deploy/README.md gets a name that says what it is once it sits outside deploy/. The
+	# unit and the seeded config cite it.
+	for doc in README.md:DEPLOYMENT.md config.example.toml:config.example.toml; do
 		src="${ROOT_DIR}/deploy/${doc%%:*}"
 		if [ -r "$src" ]; then cp -f "$src" "${DOC_DIR}/${doc#*:}"; fi
 	done
+	rm -f "${DOC_DIR}/WEB_DEPLOYMENT.md" # its name in older versions of this script
 
 	config_dest="${DATA_DIR}/config.toml"
 	if [ -e "$config_dest" ]; then
@@ -562,9 +584,11 @@ if [ "$DO_SYSTEM" -eq 1 ]; then
 		info "Seeded configuration: ${config_dest} (capabilities = [], loopback only)"
 	fi
 	chown -R "${SERVICE_USER}:${SERVICE_USER}" "$DATA_DIR"
-	chown "${SERVICE_USER}:${SERVICE_USER}" "$ENV_FILE" 2>/dev/null || true
+	# The settings file stays root's: seanime-launch sources it as shell, for whoever runs
+	# it, so the service account must not be able to write to it. systemd reads it as root.
+	chown root:root "$ENV_FILE"
 	# 0700, owned by the service user — the "restrict data-dir permissions" item in
-	# WEB_DEPLOYMENT.md. It holds the database, sessions, logs and extensions.
+	# DEPLOYMENT.md. It holds the database, sessions, logs and extensions.
 	chmod 0700 "$DATA_DIR"
 fi
 
@@ -580,16 +604,23 @@ if [ "$DO_SYSTEMD" -eq 1 ]; then
 		render "$UNIT_TEMPLATE" "$UNIT_DEST" 0644
 		info "Installed unit: ${UNIT_DEST}"
 		if [ "$DO_SYSTEM" -eq 1 ]; then
+			# restart, not enable --now: that leaves a running service on the old binary.
 			systemctl daemon-reload
-			systemctl enable --now "$UNIT_NAME"
+			systemctl enable "$UNIT_NAME"
+			systemctl restart "$UNIT_NAME"
 			info "Enabled and started ${UNIT_NAME}"
 		else
 			systemctl --user daemon-reload
-			systemctl --user enable --now "$UNIT_NAME"
+			systemctl --user enable "$UNIT_NAME"
+			systemctl --user restart "$UNIT_NAME"
 			info "Enabled and started ${UNIT_NAME} (user)"
 			info "For it to run when you are not logged in: loginctl enable-linger \"\$USER\""
 		fi
 	fi
+elif [ "$DO_CLIENT_ONLY" -eq 0 ] && [ -f "$UNIT_DEST" ] && have systemctl; then
+	# Updating without repeating --systemd: move an already running service to the new binary.
+	systemctl --user try-restart "$UNIT_NAME" ||
+		warn "Could not restart ${UNIT_NAME}; it still runs the previous version."
 fi
 
 # --- Runtime dependency check ----------------------------------------------
@@ -609,7 +640,7 @@ if [ -n "$REMOTE_URL" ]; then info "  Remote    : ${REMOTE_URL}"; fi
 
 if [ "$DO_SYSTEM" -eq 1 ]; then
 	info "Manage it with: systemctl status ${UNIT_NAME}"
-	info "Before exposing it beyond this host, read ${DOC_DIR}/WEB_DEPLOYMENT.md."
+	info "Before exposing it beyond this host, read ${DOC_DIR}/DEPLOYMENT.md."
 	info "Grant a media root to the unit with a ReadWritePaths= line in ${UNIT_DEST}."
 elif [ "$DO_CLIENT_ONLY" -eq 1 ]; then
 	info "Launch \"Seanime (remote)\" from the application menu."

@@ -5,7 +5,8 @@ Stack: Go (Echo, GORM/SQLite, Goja plugins) and a React + Rsbuild + TanStack Rou
 
 ## Quick start
 
-Needs Go 1.27+ (`go.mod` sets `1.27`; CI builds on 1.27.5) and Node.js 20+ with npm.
+Needs Go 1.27+ (CI uses the newest 1.27 patch release) and Node.js 24 with npm
+(`.node-version`).
 Everything runs from the repository root; **`npm run` is the interface** on every OS.
 
 ```bash
@@ -29,7 +30,8 @@ every script.
 | `dev-datadir/` | Data directory of the dev server (gitignored) |
 | `scripts/` | Arch Linux automation wrappers around the npm scripts ([Arch Linux](#arch-linux)) |
 | `deploy/` | Running it as a server: config example, Docker/Podman, Compose, Caddy ([`deploy/README.md`](deploy/README.md)) |
-| `packaging/` | Installing it on a machine: Linux and Windows installers, Arch package, AppImage ([`packaging/README.md`](packaging/README.md)) |
+| `packaging/` | Installing it on a machine: Linux and Windows installers, Arch packages, AppImage, release builds ([`packaging/README.md`](packaging/README.md)) |
+| `docs/` | [Installing](docs/INSTALL.md), [distribution](docs/DISTRIBUTION.md), [releasing](docs/RELEASING.md) |
 | `test/` | Test config template and AniList fixtures ([Testing](#testing)) |
 | `patches/` | `patch-package` patches, applied by the root `postinstall` |
 
@@ -84,12 +86,22 @@ origin (see [`deploy/README.md`](deploy/README.md), "Serving the UI separately")
 CGO_ENABLED=0 go build -tags=nosystray,noembedweb -trimpath -ldflags="-s -w" -o dist/seanime .
 ```
 
-The Windows system-tray variant needs CGO and a mingw toolchain and is only built in CI:
+### Release builds
+
+The binaries attached to a release come from `packaging/release/build.sh`, which cross-compiles
+them on Linux with the system tray included. It takes the platforms to build, and the Windows
+one needs CGO and mingw-w64 (`g++-mingw-w64-x86-64` on Debian and Ubuntu, `mingw-w64-gcc` on
+Arch):
 
 ```bash
-CGO_ENABLED=1 GOOS=windows go build -o seanime.exe -trimpath \
-    -ldflags="-s -w -H=windowsgui -extldflags '-static'"
+npm run build:web && npm run build:embed
+packaging/release/build.sh --version 3.10.5-fork.1 linux-amd64 windows-amd64   # into dist/release/
 ```
+
+`--version` is linked over the default in `internal/constants/constants.go`
+(`-ldflags "-X seanime/internal/constants.Version=..."`); the release workflow passes the git
+tag. `seanime -h` prints the version in its header. See
+[`docs/RELEASING.md`](docs/RELEASING.md) for the whole procedure.
 
 ## Development
 

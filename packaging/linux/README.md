@@ -191,7 +191,7 @@ Two things this costs you, both intentional:
 
 Before exposing the server beyond the host, read
 [`deploy/README.md`](../../deploy/README.md): reverse proxy, TLS, OIDC and the
-capability model. `--system` copies it (as `WEB_DEPLOYMENT.md`) and
+capability model. `--system` copies it (as `DEPLOYMENT.md`) and
 `deploy/config.example.toml` to `/usr/local/share/doc/seanime/`.
 
 ## Uninstalling

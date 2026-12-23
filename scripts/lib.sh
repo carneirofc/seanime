@@ -20,7 +20,8 @@
 # 3 missing system packages (the message names the pacman command).
 
 # shellcheck shell=bash
-SCRIPTS_LIB_VERSION=1
+# shellcheck disable=SC2034 # tells copies of this file apart across the repositories
+SCRIPTS_LIB_VERSION=2
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -89,7 +90,9 @@ ARCH_RECIPE=$ROOT/packaging/arch
 pkgbuild_packages() {
   (
     set +eu
+    export CARCH
     CARCH=$(uname -m)
+    depends=() makedepends=() checkdepends=() # a PKGBUILD may leave any of them out
     # shellcheck disable=SC1091
     source "$ARCH_RECIPE/PKGBUILD" >/dev/null 2>&1
     print_packages "${depends[@]}" "${makedepends[@]}" "${checkdepends[@]}"

@@ -1,0 +1,85 @@
+# Maintainer: carneirofc
+#
+# Seanime from the published release: nothing is compiled. packaging/release/pkgbuild.sh
+# fills in the version and checksums and the result is attached to every release:
+#
+#   curl -fLO https://github.com/carneirofc/seanime/releases/latest/download/PKGBUILD
+#   makepkg -si
+#
+# To build from source instead, see packaging/arch/PKGBUILD.
+
+pkgname=seanime-bin
+_version=@VERSION@
+pkgver=${_version//-/.}
+pkgrel=1
+pkgdesc="Self-hosted anime and manga media server with AniList integration (release binary)"
+arch=(x86_64 aarch64)
+url="https://github.com/carneirofc/seanime"
+license=(GPL-3.0-only)
+makedepends=(imagemagick)
+optdepends=(
+  'seanime-cloak-backend-git: stealth gateway for anti-bot protected sites ([stealth] in config.toml)'
+  'ffmpeg: transcoding and media probing'
+  'mpv: external media player'
+  'curl: launcher readiness check'
+  'xdg-utils: open the web interface from the launcher'
+)
+provides=("seanime=$pkgver")
+conflicts=(seanime)
+# A static Go binary: stripped at build time, and strip would not find anything to split off.
+options=(!strip !debug)
+_download=$url/releases/download/v$_version
+source=("$_download/seanime-${_version}_Linux_install.tar.gz")
+source_x86_64=("$_download/seanime-${_version}_Linux_x86_64.tar.gz")
+source_aarch64=("$_download/seanime-${_version}_Linux_arm64.tar.gz")
+sha256sums=('@SHA256_INSTALL@')
+sha256sums_x86_64=('@SHA256_X86_64@')
+sha256sums_aarch64=('@SHA256_ARM64@')
+
+check() {
+  ./seanime -h | grep -F "$_version"
+}
+
+_render() {
+  # _render <template> <destination> <mode>; fills the packaging/linux templates with the
+  # paths a package install uses. Same as in packaging/arch/PKGBUILD.
+  install -dm755 "$(dirname "$2")"
+  sed \
+    -e "s|@BIN@|/usr/bin/seanime|g" \
+    -e "s|@LAUNCHER@|/usr/bin/seanime-launch|g" \
+    -e "s|@VERSION@|${_version}|g" \
+    -e "s|@MODE@|user|g" \
+    -e "s|@ENVFILE@|${_envfile}|g" \
+    -e "s|@DATADIR@|${_datadir}|g" \
+    "$1" >"$2"
+  chmod "$3" "$2"
+}
+
+package() {
+  install -Dm755 seanime "$pkgdir/usr/bin/seanime"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+  # The launcher expands these at run time for whoever starts it.
+  local _envfile='${XDG_CONFIG_HOME:-$HOME/.config}/seanime/launcher.env'
+  local _datadir='${XDG_CONFIG_HOME:-$HOME/.config}/Seanime'
+  _render packaging/linux/seanime-launch.in "$pkgdir/usr/bin/seanime-launch" 755
+
+  # Desktop entries cannot expand variables, so drop the "open data directory" action.
+  _render packaging/linux/seanime.desktop.in "$pkgdir/usr/share/applications/seanime.desktop" 644
+  sed -i -e 's/^Actions=terminal;stop;datadir;$/Actions=terminal;stop;/' \
+    -e '/^\[Desktop Action datadir\]$/,$d' "$pkgdir/usr/share/applications/seanime.desktop"
+
+  # systemd fills %h with the user's home directory.
+  _envfile='-%h/.config/seanime/launcher.env'
+  _datadir='%h/.config/Seanime'
+  _render packaging/linux/seanime.user.service.in "$pkgdir/usr/lib/systemd/user/seanime.service" 644
+  sed -i 's|^Documentation=.*|&\nWants=seanime-cloak-backend.service\nAfter=seanime-cloak-backend.service|' \
+    "$pkgdir/usr/lib/systemd/user/seanime.service"
+
+  local size
+  for size in 16 24 32 48 64 128 256; do
+    install -dm755 "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps"
+    magick internal/icon/logo.png -resize "${size}x${size}" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/seanime.png"
+  done
+}

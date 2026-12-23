@@ -26,7 +26,7 @@
 [Unit]
 Description=Seanime media server (@VERSION@)
 Documentation=https://seanime.app/docs
-Documentation=file://@DOCDIR@/WEB_DEPLOYMENT.md
+Documentation=file://@DOCDIR@/DEPLOYMENT.md
 After=network-online.target
 Wants=network-online.target
 

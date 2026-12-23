@@ -1,0 +1,70 @@
+# Version updates are grouped into one PR per ecosystem and wait a week after a release, which
+# is longer than most hijacked versions stay up. Security updates ignore both the schedule and
+# the wait. go.mod and package-lock.json also change upstream, so each merged PR is a likely
+# conflict in the next upstream sync; that is why these are monthly.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      go:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # v0.17 rewrote every call the ChromeDP extension binding makes.
+      - dependency-name: github.com/chromedp/chromedp
+        versions: ['>=0.17.0']
+      # Held where the 5rahim/torrent fork needs them.
+      - dependency-name: github.com/anacrolix/dht/v2
+      - dependency-name: github.com/anacrolix/stm
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The root lockfile covers the seanime-web workspace.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # 1.6 and later fail fatally in appendBuffer.
+      - dependency-name: hls.js
+      # v9 is a rewrite of the API the datagrid is built on.
+      - dependency-name: '@tanstack/react-table'
+        update-types: ['version-update:semver-major']
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: docker
+    directory: /deploy/docker
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope

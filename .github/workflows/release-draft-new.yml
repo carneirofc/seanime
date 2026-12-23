@@ -1,34 +1,79 @@
 name: Release Draft
 
+# Pushing a tag vX.Y.Z-fork.N builds everything and leaves a draft release to review and
+# publish by hand (docs/RELEASING.md). A manual run from a branch is a dry run: same builds,
+# no container push, no attestations, no release.
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-    # Skip docs-only pushes so every README tweak doesn't rebuild every binary.
-    # The version comes from internal/constants/constants.go, not a git tag
-    # (see the "Determine version" steps below).
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
+    tags:
+      # Upstream's plain vX.Y.Z tags must never start a release here.
+      - 'v*-fork.*'
+  workflow_dispatch:
 
-# Read-only by default: only the release job, which publishes, gets write access.
-# Build jobs never see a writable token or any repository secret.
-permissions:
-  contents: read
+# Each job asks for what it needs. Only `release` can write to the repository and only
+# `build-image` to the registry; neither runs a build tool on the runner with that token.
+permissions: {}
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+# No dependency caches in this workflow: a cache written by another run must not be able to
+# reach a published binary.
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tag is the version. constants.go only names builds made without a tag.
+      - name: Determine version
+        id: version
+        run: |
+          SOURCE_VERSION=$(sed -n 's/^[[:space:]]*Version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' internal/constants/constants.go | head -n 1)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION=${GITHUB_REF_NAME#v}
+            PUBLISH=true
+            if [ "$VERSION" != "$SOURCE_VERSION" ]; then
+              echo "::warning file=internal/constants/constants.go::Version is $SOURCE_VERSION but the tag is $GITHUB_REF_NAME. The release uses the tag; builds from source will still call themselves $SOURCE_VERSION."
+            fi
+          else
+            VERSION=$SOURCE_VERSION
+            PUBLISH=false
+          fi
+          if ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-fork\.[1-9][0-9]*$ ]]; then
+            echo "::error::'$VERSION' is not X.Y.Z-fork.N; see docs/DISTRIBUTION.md, Versioning."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "Version $VERSION, publish: $PUBLISH" >> "$GITHUB_STEP_SUMMARY"
 
   # Gate the release on a secret scan of the source: the checked-out tree, plus every
   # commit this fork added on top of upstream (a deleted secret is still in history).
   secret-scan:
+    name: Secret scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout code ⬇️
-        uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # Do not leave the job token in .git/config for later steps.
           persist-credentials: false
 
       - name: Fetch upstream base
@@ -36,531 +81,388 @@ jobs:
           git remote add upstream https://github.com/5rahim/seanime.git
           git fetch --no-tags upstream main
 
-      - name: Scan source for secrets 🔐
+      - name: Scan source for secrets
         run: packaging/appimage/scan-source.sh upstream/main
 
-  build-webapp: # TODO Uncomment if building web
+  build-webapp:
+    name: Web UI
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      # Web
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version-file: .node-version
+          package-manager-cache: false
 
-      # outputs in "seanime-web/out/"
-      - name: Install dependencies and build web app
-        run: |
-          cd seanime-web/
-          npm install
-          npm run build
-          cd ..
-      # Upload the output to be used in the next job
-      - name: Upload web folder
-        uses: actions/upload-artifact@v4
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build:web
+
+      - name: Upload web UI
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web
-          path: seanime-web/out # output dir of build
+          path: seanime-web/out
+          if-no-files-found: error
+          retention-days: 7
 
+  # Everything is cross-compiled on Linux by the script a local dry run uses. Uploads:
+  #   release-<id>  archives attached to the release
+  #   bin-<id>      the same binaries, for the installer and the AppImages
   build-server:
-    needs: build-webapp # TODO Uncomment if building web
-    runs-on: ${{ matrix.os }}
-
+    name: Server (${{ matrix.id }})
+    needs: [version, build-webapp]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       matrix:
-        # 6 binaries: 2 for Windows, 2 for Linux, 2 for macOS
         include:
-          # This is the systray version of the Windows binary used for the server build
-          - os: macos-latest # seanime-server-systray-windows.exe
-            id: seanime-server-systray-windows
-            go_flags: -trimpath -buildmode=exe -ldflags="-s -w -H=windowsgui -extldflags '-static'"
-
-          # This is the headless (non-systray) version of the Windows binary
-          - os: windows-latest # seanime-server-windows.exe
-            id: seanime-server-windows
-            go_flags: -trimpath -ldflags="-s -w" -tags=nosystray
-
-          # These are the Linux binaries used for the server build
-          - os: ubuntu-latest # seanime-server-linux-arm64, seanime-server-linux-amd64
-            id: seanime-server-linux
-            go_flags: -trimpath -ldflags="-s -w"
-
-          # These are the macOS binaries used for the server build
-          - os: macos-latest # seanime-server-darwin-arm64, seanime-server-darwin-amd64
-            id: seanime-server-darwin
-            go_env: CGO_ENABLED=0
-            go_flags: -trimpath -ldflags="-s -w"
+          - id: linux
+            targets: linux-amd64 linux-arm64 linux-install
+          - id: darwin
+            targets: darwin-amd64 darwin-arm64
+          - id: windows
+            targets: windows-amd64
     steps:
-      - name: Checkout code ⬇️
-        uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # Fetch all history
-          fetch-tags: true # Fetch all tags
-          set-safe-directory: true # Add repo path as safe.directory
+          persist-credentials: false
 
-      - name: Fetch all tags # Fetch all tags (again? can't hurt)
-        run: git fetch --force --tags
-
-      # Go
-      - name: Set up Go ⬇️
-        uses: actions/setup-go@v5
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.5'
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
 
-      #      # Cache Go modules
-      #      - name: Cache Go modules 💾
-      #        uses: actions/cache@v4
-      #        with:
-      #          path: |
-      #            ~/go/pkg/mod
-      #            ~/.cache/go-build
-      #          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-      #          restore-keys: |
-      #            ${{ runner.os }}-go-
+      - name: Install mingw-w64
+        if: matrix.id == 'windows'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends g++-mingw-w64-x86-64
 
-      # Download the web folders
-      # TODO Uncomment if building web
-      - name: Download web folder artifact
-        uses: actions/download-artifact@v4
+      - name: Download web UI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web
           path: web
 
-      # Create the binary destination folder
-      # ./binaries
-      # |--- ...
-      - name: Create binary destination folder (UNIX) 🗃️
-        if: matrix.os == 'macos-latest' || matrix.os == 'ubuntu-latest'
-        run: mkdir -p binaries
-      - name: Create binary destination folder (Windows) 🗃️
-        if: matrix.os == 'windows-latest'
-        run: mkdir -p binaries
-        shell: bash
-
-
-      #---
-
-      # ONLY for Windows systray build (seanime-server-systray-windows)
-      # For the Windows systray build (built on macOS runner), we need to install the necessary dependencies
-      - name: Install C dependencies ⬇️ # macos windows systray build
-        if: matrix.id == 'seanime-server-systray-windows'
-        run: |
-          brew install filosottile/musl-cross/musl-cross
-          brew install llvm
-          brew install mingw-w64
-
-      # Build the Windows systray binary
-      # ./binaries/seanime-server-systray-windows.exe
-      - name: Build Windows Systray 📦️
-        if: matrix.id == 'seanime-server-systray-windows'
+      - name: Build
         env:
-          GOARCH: amd64
-          GOOS: windows
-          CGO_ENABLED: 1
-          CC: x86_64-w64-mingw32-gcc
-          CXX: x86_64-w64-mingw32-g++
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGETS: ${{ matrix.targets }}
         run: |
-          go build -o seanime-server-systray-windows.exe ${{ matrix.go_flags }} .
+          read -ra targets <<< "$TARGETS"
+          packaging/release/build.sh --version "$VERSION" --outdir release "${targets[@]}"
 
-      # Build the Windows non-systray binary
-      # ./seanime-server-windows.exe
-      - name: Build Windows Non-Systray 📦️
-        if: matrix.id == 'seanime-server-windows'
+      - name: Run the binary
+        if: matrix.id == 'linux'
         env:
-          GOARCH: amd64
-          GOOS: windows
-          CGO_ENABLED: 0
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          go build -o seanime-server-windows.exe ${{ matrix.go_flags }} .
-        shell: bash
+          # Artifacts do not keep the executable bit, so this is the place to run it.
+          HEADER=$(release/bin/linux-amd64/seanime -h)
+          grep -F "$VERSION" <<< "$HEADER"
 
-      # Build the Linux binaries
-      # Two variants, mirroring the Windows split:
-      #  - nosystray (seanime-server-linux-*): headless server build
-      #  - systray   (seanime-server-systray-linux-*): tray icon, used for the standalone
-      #    server download. fyne.io/systray's Linux backend is pure-Go D-Bus, so CGO stays off.
-      # ./seanime-server-linux-amd64
-      # ./seanime-server-linux-arm64
-      # ./seanime-server-systray-linux-amd64
-      # ./seanime-server-systray-linux-arm64
-      - name: Build Linux 📦️
-        if: matrix.id == 'seanime-server-linux'
-        run: |
-          CGO_ENABLED=0 GOARCH=amd64 go build -o seanime-server-linux-amd64 -tags=nosystray ${{ matrix.go_flags }} .
-          CGO_ENABLED=0 GOARCH=arm64 go build -o seanime-server-linux-arm64 -tags=nosystray ${{ matrix.go_flags }} .
-          CGO_ENABLED=0 GOARCH=amd64 go build -o seanime-server-systray-linux-amd64 ${{ matrix.go_flags }} .
-          CGO_ENABLED=0 GOARCH=arm64 go build -o seanime-server-systray-linux-arm64 ${{ matrix.go_flags }} .
-
-      # Build the macOS binaries
-      # ./seanime-server-darwin-amd64
-      # ./seanime-server-darwin-arm64
-      - name: Build macOS 📦️
-        if: matrix.id == 'seanime-server-darwin'
-        run: |
-          CGO_ENABLED=0 GOARCH=amd64 go build -o seanime-server-darwin-amd64 ${{ matrix.go_flags }} .
-          CGO_ENABLED=0 GOARCH=arm64 go build -o seanime-server-darwin-arm64 ${{ matrix.go_flags }} .
-
-      # Tar the binaries
-      - name: Tar the binaries (UNIX) 🗃️
-        if: matrix.os == 'macos-latest' || matrix.os == 'ubuntu-latest'
-        # binaries-seanime-server-darwin.tar
-        # binaries-seanime-server-linux.tar
-        # binaries-seanime-server-systray-windows.tar
-        run: |
-          tar -cf binaries-${{ matrix.id }}.tar seanime-server-*
-
-      # Zip the binaries
-      - name: Zip the binaries (Windows) 🗃️
-        if: matrix.os == 'windows-latest'
-        # binaries-seanime-server-windows.zip
-        run: |
-          7z a "binaries-${{ matrix.id }}.zip" seanime-server-*
-
-      # Upload the binaries to be used in the next job
-      - name: Upload binary folder (UNIX) 📤
-        uses: actions/upload-artifact@v4
-        if: matrix.os == 'macos-latest' || matrix.os == 'ubuntu-latest'
+      - name: Upload archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          # go-seanime-server-linux
-          # go-seanime-server-darwin
-          # go-seanime-server-systray-windows
-          name: go-${{ matrix.id }}
-          path: binaries-${{ matrix.id }}.tar
+          name: release-${{ matrix.id }}
+          path: release/seanime-*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
 
-      - name: Upload binary folder (Windows) 📤
-        uses: actions/upload-artifact@v4
-        if: matrix.os == 'windows-latest'
+      - name: Upload binaries
+        if: matrix.id != 'darwin'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          # go-seanime-server-windows
-          name: go-${{ matrix.id }}
-          path: binaries-${{ matrix.id }}.zip
+          name: bin-${{ matrix.id }}
+          path: release/bin
+          if-no-files-found: error
+          retention-days: 7
 
-  # Build the Windows Inno Setup installer (setup.exe).
-  # Packages the systray (windowsgui, no console) server binary so the
-  # Start Menu / Desktop shortcuts launch the same GUI server shipped as the
-  # standalone Windows download. We pass /DAppVersion explicitly so the output
-  # filename (seanime-setup-<version>.exe) and VersionInfoVersion match the
-  # release tag; without it, the .iss script falls back to the version in
-  # internal/constants/constants.go.
+  # The Inno Setup installer (setup.exe) around the binary shipped in the Windows zip.
   build-installer:
-    needs: build-server
+    name: Windows installer
+    needs: [version, build-server]
     runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - name: Checkout code ⬇️
-        uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      # Determine the version the same way the release job does, so the installer
-      # filename (seanime-setup-<version>.exe) lines up with the release assets.
-      - name: Determine version 🔎
-        id: version
-        run: |
-          # Mirror the release job's derivation exactly so the installer filename
-          # (seanime-setup-<version>.exe) always matches the asset glob there.
-          # Releases are triggered by merges to main (not tags), so the version
-          # is read from internal/constants/constants.go.
-          VERSION=$(grep -oP '^\s*Version\s*=\s*"\K[^"]+' internal/constants/constants.go | head -1)
-          if [[ -z "$VERSION" ]]; then
-            echo "Could not read Version from constants.go. Defaulting to 0.1.0."
-            VERSION="0.1.0"
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Installer version: $VERSION"
-        shell: bash
-
-      # Download the systray Windows server binary (built on the macOS runner).
-      # Artifact go-seanime-server-systray-windows contains
-      # binaries-seanime-server-systray-windows.tar -> seanime-server-systray-windows.exe
-      - name: Download Windows systray server binary 📥
-        uses: actions/download-artifact@v4
-        with:
-          name: go-seanime-server-systray-windows
-          path: ./artifacts
-
-      # The .iss script expects the binary at dist\seanime-windows-amd64.exe
-      - name: Stage server binary for the installer 🗃️
-        run: |
-          mkdir -p dist
-          tar -xf ./artifacts/binaries-seanime-server-systray-windows.tar -C ./artifacts
-          mv ./artifacts/seanime-server-systray-windows.exe ./dist/seanime-windows-amd64.exe
-          ls -la ./dist
-        shell: bash
-
-      # Inno Setup is not guaranteed on the runner image; install it via Chocolatey.
-      - name: Install Inno Setup ⬇️
-        run: choco install innosetup --no-progress -y
-
-      - name: Compile installer 📦️
-        run: |
-          & "${Env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.version.outputs.version }}" "packaging\windows\seanime.iss"
-        shell: pwsh
-
-      - name: Upload installer artifact 📤
-        uses: actions/upload-artifact@v4
-        with:
-          name: installer-windows
-          path: dist/seanime-setup-${{ steps.version.outputs.version }}.exe
-
-  # Package the systray Linux binaries as AppImages (x86_64 and arm64). Both are built
-  # on one x86_64 runner: the Go binaries are static, and appimagetool only needs the
-  # target architecture's runtime. build.sh refuses to emit an image that fails
-  # verify.sh (exact file list + secret scan of the payload and the binary's strings).
-  # See packaging/appimage/AGENTS.md.
-  build-appimage:
-    needs: build-server
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code ⬇️
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # build.sh uses the commit time as SOURCE_DATE_EPOCH
           persist-credentials: false
 
-      - name: Install packaging tools ⬇️
+      - name: Download server binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bin-windows
+          path: bin
+
+      # Inno Setup 6 is part of the runner image. seanime.iss reads dist\seanime-windows-amd64.exe.
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Move-Item bin\windows-amd64\seanime.exe dist\seanime-windows-amd64.exe
+          & "${Env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$Env:VERSION" packaging\windows\seanime.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-installer
+          path: dist/seanime-setup-*.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # AppImages for x86_64 and arm64. Both are built on one x86_64 runner: the Go binaries are
+  # static, and appimagetool only needs the target architecture's runtime. build.sh refuses
+  # to emit an image that fails verify.sh (exact file list + secret scan of the payload and
+  # the binary's strings). See packaging/appimage/AGENTS.md.
+  build-appimage:
+    name: AppImage
+    needs: [version, build-server]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install packaging tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq squashfs-tools binutils file
 
-      - name: Download Linux server binaries 📥
-        uses: actions/download-artifact@v4
+      - name: Download server binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: go-seanime-server-linux
-          path: ./artifacts
+          name: bin-linux
+          path: bin
 
-      - name: Build and verify AppImages 📦️
+      - name: Build and verify AppImages
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          tar -xf ./artifacts/binaries-seanime-server-linux.tar -C ./artifacts
-          packaging/appimage/build.sh --binary ./artifacts/seanime-server-systray-linux-amd64 --arch x86_64 --outdir ./appimage
-          packaging/appimage/build.sh --binary ./artifacts/seanime-server-systray-linux-arm64 --arch aarch64 --outdir ./appimage
-          ls -la ./appimage
+          packaging/appimage/build.sh --version "$VERSION" --binary bin/linux-amd64/seanime --arch x86_64 --outdir appimage
+          packaging/appimage/build.sh --version "$VERSION" --binary bin/linux-arm64/seanime --arch aarch64 --outdir appimage
 
-      - name: Upload AppImages 📤
-        uses: actions/upload-artifact@v4
+      - name: Upload AppImages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: appimage-linux
-          path: |
-            appimage/*.AppImage
-            appimage/*.AppImage.sha256
+          name: release-appimage
+          path: appimage/*.AppImage
           if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
 
-  release:
+  # Multi-arch server image. A tag pushes ghcr.io/<repository>:<version>; `latest` only moves
+  # when the draft is published (release-published.yml).
+  build-image:
+    name: Container image
+    # Pushing is public at once, so it waits until every other build has succeeded.
+    needs: [version, secret-scan, assemble]
     runs-on: ubuntu-latest
-    needs: [ secret-scan, build-server, build-installer, build-appimage ]
     permissions:
-      contents: write
-
+      contents: read
+      packages: write # push the image and its attestation
+      id-token: write # sign the attestation
+      attestations: write
+      artifact-metadata: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Download Windows installer 📥
-        uses: actions/download-artifact@v4
-        with:
-          name: installer-windows
-          # The setup.exe is dropped directly into the repo root so it matches the
-          # other release assets that are attached from there.
-          path: .
-
-      - name: Download AppImages 📥
-        uses: actions/download-artifact@v4
-        with:
-          name: appimage-linux
-          path: .
-
-      # Optional detached GPG signatures (seanime-<v>_Linux_<arch>.AppImage.asc). Skipped
-      # when the APPIMAGE_GPG_PRIVATE_KEY secret is not configured. The key only ever
-      # exists in a throwaway GNUPGHOME under RUNNER_TEMP, is passed through step-level
-      # env (never a file in the workspace or a command line), and is deleted afterwards.
-      # It is used after the images were built and verified, so it cannot end up in one.
-      - name: Check for AppImage signing key 🔎
-        id: signing
-        env:
-          APPIMAGE_GPG_PRIVATE_KEY: ${{ secrets.APPIMAGE_GPG_PRIVATE_KEY }}
+      - name: Read commit time
+        id: commit
         run: |
-          if [ -n "$APPIMAGE_GPG_PRIVATE_KEY" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "APPIMAGE_GPG_PRIVATE_KEY is not set; AppImages are published unsigned (sha256 only)."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+          echo "created=$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)" >> "$GITHUB_OUTPUT"
 
-      - name: Sign AppImages 🔏
-        if: steps.signing.outputs.enabled == 'true'
+      # Only the runtime stage's apt-get runs emulated; the builds are cross-compiled.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        if: needs.version.outputs.publish == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.commit.outputs.epoch }}
+        with:
+          context: .
+          file: deploy/docker/server.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ needs.version.outputs.publish == 'true' }}
+          tags: ${{ env.IMAGE }}:${{ needs.version.outputs.version }}
+          build-args: |
+            VERSION=${{ needs.version.outputs.version }}
+            BUILD_TIME=${{ steps.commit.outputs.created }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.commit.outputs.created }}
+          # GHCR reads a multi-arch image's description from the index, not from the labels.
+          annotations: |
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            index:org.opencontainers.image.description=Seanime media server (fork)
+            index:org.opencontainers.image.licenses=GPL-3.0-only
+          sbom: true
+
+      - name: Attest image
+        if: needs.version.outputs.publish == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  # Collect the assets, check that none is missing, and add the SBOM and checksums.
+  assemble:
+    name: Assemble assets
+    needs: [version, build-server, build-installer, build-appimage]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: out/assets
+          merge-multiple: true
+
+      # The dependency manifests only: the rest of the tree adds the CI's own actions.
+      - name: Collect dependency manifests
+        run: |
+          mkdir manifests
+          cp go.mod go.sum package.json package-lock.json manifests/
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: manifests
+          format: spdx-json
+          output-file: out/assets/seanime-${{ needs.version.outputs.version }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Write checksums and notes
+        run: |
+          packaging/release/pkgbuild.sh "$VERSION" out/assets
+          packaging/release/checksums.sh "$VERSION" out/assets
+          packaging/release/notes.sh "$VERSION" > out/notes.md
+          { echo '```'; cat out/assets/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release contents
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assembled
+          path: out
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  release:
+    name: Create draft release
+    needs: [version, assemble, build-image]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the draft
+      id-token: write # sign the attestation
+      attestations: write
+    steps:
+      - name: Download release contents
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: assembled
+          path: out
+
+      - name: Attest assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/assets/*
+
+      # Optional detached GPG signatures (seanime-<v>_Linux_<arch>.AppImage.asc), skipped when
+      # the APPIMAGE_GPG_PRIVATE_KEY secret is not configured. The key only ever exists in a
+      # throwaway GNUPGHOME under RUNNER_TEMP, is passed through step-level env (never a file
+      # in the workspace or a command line), and is deleted afterwards. It is used after the
+      # images were built and verified, so it cannot end up in one.
+      - name: Sign AppImages
         env:
           APPIMAGE_GPG_PRIVATE_KEY: ${{ secrets.APPIMAGE_GPG_PRIVATE_KEY }}
           APPIMAGE_GPG_PASSPHRASE: ${{ secrets.APPIMAGE_GPG_PASSPHRASE }}
         run: |
-          set -eu
+          if [ -z "$APPIMAGE_GPG_PRIVATE_KEY" ]; then
+            echo "APPIMAGE_GPG_PRIVATE_KEY is not set; no .asc signatures."
+            exit 0
+          fi
           GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/gnupg.XXXXXX")
           export GNUPGHOME
           trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
-          chmod 700 "$GNUPGHOME"
           printf '%s\n' "$APPIMAGE_GPG_PRIVATE_KEY" | gpg --batch --quiet --import
-          for f in seanime-*.AppImage; do
+          for f in out/assets/*.AppImage; do
             printf '%s' "$APPIMAGE_GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
               --passphrase-fd 0 --armor --detach-sign --output "$f.asc" "$f"
             gpg --batch --verify "$f.asc" "$f"
           done
 
-      - name: Determine version from constants.go 🔎
-        run: |
-          # Releases are triggered by merges to main, so the version is read from
-          # internal/constants/constants.go rather than a git tag. The release
-          # step below tags the resulting release v$VERSION.
-          VERSION=$(grep -oP '^\s*Version\s*=\s*"\K[^"]+' internal/constants/constants.go | head -1)
-          if [[ -z "$VERSION" ]]; then
-          echo "Warning: Could not read Version from constants.go. Defaulting to version 0.1.0."
-          VERSION="0.1.0"
-          else
-          echo "Version extracted from constants.go: $VERSION"
-          fi
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-
-      - name: Print version
-        run: echo "Version is ${{ env.VERSION }}"
-
-      - name: Download server binaries 📥
-        uses: actions/download-artifact@v4
-        with:
-          pattern: go-*
-          path: ./artifacts
-          # ./artifacts
-          # |- binaries-seanime-server-darwin.tar (contains 2)
-          # |- binaries-seanime-server-linux.tar (contains 2)
-          # |- binaries-seanime-server-systray-windows.tar (contains 1)
-          merge-multiple: true
-
-      - name: Print all artifacts
-        run: ls -la ./artifacts
-
-      - name: Extract - Rename - Archive server binaries 📂
-        # ./artifacts
-        # |- ...
-        #        \/ /binaries-seanime-server-darwin.tar
-        # |- seanime-server-darwin-amd64 -> ../seanime -> ../seanime-${{ env.VERSION }}_MacOS_arm64.tar.gz
-        # |- seanime-server-darwin-arm64 -> ../seanime -> ../seanime-${{ env.VERSION }}_MacOS_x86_64.tar.gz
-        #        \/ /binaries-seanime-server-darwin.tar
-        # |- seanime-server-linux-amd64 -> ../seanime -> ../seanime-${{ env.VERSION }}_Linux_x86_64.tar.gz
-        # |- seanime-server-linux-arm64 -> ../seanime -> ../seanime-${{ env.VERSION }}_Linux_arm64.tar.gz
-        #        \/ /binaries-seanime-server-systray-windows.tar
-        # |- seanime-server-systray-windows.exe -> ../seanime.exe -> ../seanime-${{ env.VERSION }}_Windows_x86_64.zip
-        run: |
-          if [ -f ./artifacts/binaries-seanime-server-darwin.tar ]; then
-            # Extract binaries
-            tar -xf ./artifacts/binaries-seanime-server-darwin.tar -C ./artifacts
-
-            # Rename & compress binaries
-            mv ./artifacts/seanime-server-darwin-amd64 ./seanime
-            tar czf ./seanime-${{ env.VERSION }}_MacOS_x86_64.tar.gz ./seanime
-            rm -rf ./seanime
-
-
-            mv ./artifacts/seanime-server-darwin-arm64 ./seanime
-            tar czf ./seanime-${{ env.VERSION }}_MacOS_arm64.tar.gz ./seanime
-            rm -rf ./seanime
-          fi
-
-          if [ -f ./artifacts/binaries-seanime-server-linux.tar ]; then
-            # Extract binaries
-            tar -xf ./artifacts/binaries-seanime-server-linux.tar -C ./artifacts
-
-            # Rename & compress binaries.
-            # The standalone Linux download ships the systray variant (like Windows),
-            # so running the server directly shows a tray icon. The plain
-            # seanime-server-linux-* (nosystray) binaries are the headless
-            # server build.
-            mv ./artifacts/seanime-server-systray-linux-amd64 ./seanime
-            tar czf ./seanime-${{ env.VERSION }}_Linux_x86_64.tar.gz ./seanime
-            rm -rf ./seanime
-
-
-            mv ./artifacts/seanime-server-systray-linux-arm64 ./seanime
-            tar czf ./seanime-${{ env.VERSION }}_Linux_arm64.tar.gz ./seanime
-            rm -rf ./seanime
-          fi
-
-          if [ -f ./artifacts/binaries-seanime-server-systray-windows.tar ]; then
-            # Extract binaries
-            tar -xf ./artifacts/binaries-seanime-server-systray-windows.tar -C ./artifacts
-
-            # Rename & compress binaries
-            mv ./artifacts/seanime-server-systray-windows.exe ./seanime.exe
-            7z a ./seanime-${{ env.VERSION }}_Windows_x86_64.zip ./seanime.exe
-            rm -rf ./seanime.exe
-          fi
-        shell: bash
-
-      - name: Print all
-        run: ls -la .
-
-      # Go
-      - name: Set up Go ⬇️
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.27.5'
-
-      # Build the Go script
-      - name: Build Go scripts 🛠️
-        run: |
-          go build -o generate_updater_latest ./.github/scripts/generate_updater_latest.go
-          go build -o generate_release_notes ./.github/scripts/generate_release_notes.go
-
-      # Run the Go scripts
-      - name: Generate latest.json 📦️
+      - name: Create draft release
         env:
-          APP_VERSION: ${{ env.VERSION }}
-        run: ./generate_updater_latest
-      - name: Generate release notes 📦️
-        env:
-          APP_VERSION: ${{ env.VERSION }}
-        run: ./generate_release_notes
-
-      - name: Read release notes 🔍
-        id: read_release_notes
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
-          BODY=$(cat whats-new.md)
-          echo "RELEASE_BODY<<EOF" >> $GITHUB_ENV
-          echo "$BODY" >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
-
-      - name: Create release draft 🚀🚀🚀
-        id: create_release
-        uses: softprops/action-gh-release@v2
-        with:
-          fail_on_unmatched_files: false
-          files: |
-            # Server builds
-            seanime-${{ env.VERSION }}_MacOS_x86_64.tar.gz
-            seanime-${{ env.VERSION }}_MacOS_arm64.tar.gz
-            seanime-${{ env.VERSION }}_Linux_x86_64.tar.gz
-            seanime-${{ env.VERSION }}_Linux_arm64.tar.gz
-            seanime-${{ env.VERSION }}_Windows_x86_64.zip
-            # Windows installer (setup.exe)
-            seanime-setup-${{ env.VERSION }}.exe
-            # Linux AppImages, their checksums and (when a signing key is configured) signatures
-            seanime-${{ env.VERSION }}_Linux_x86_64.AppImage
-            seanime-${{ env.VERSION }}_Linux_arm64.AppImage
-            seanime-${{ env.VERSION }}_Linux_*.AppImage.sha256
-            seanime-${{ env.VERSION }}_Linux_*.AppImage.asc
-          token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: v${{ env.VERSION }}
-          name: v${{ env.VERSION }}
-          draft: true
-          prerelease: false
-          body: |
-            ## What's new?
-
-            ${{ env.RELEASE_BODY }}
-
-            ---
-            [Open an issue](https://github.com/carneirofc/seanime/issues/new/choose)
+          # A re-run replaces its own draft. A published release is never touched.
+          if DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$DRAFT" != true ]; then
+              echo "::error::$TAG is already published. Tag a new fork.N instead."
+              exit 1
+            fi
+            gh release delete "$TAG" --yes
+          fi
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file out/notes.md out/assets/*
+          echo "Draft ready: review and publish it (docs/RELEASING.md)." >> "$GITHUB_STEP_SUMMARY"

@@ -145,6 +145,10 @@ foreach ($dir in @($InstallDir, $DataDir)) {
 
 # Copy the binary into place.
 $installedExe = Join-Path $InstallDir $installedExeName
+# Windows locks a running executable, and Copy-Item's error does not say so.
+if (Get-Process -Name "seanime" -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installedExe }) {
+    throw "Seanime is running from $installedExe. Quit it (tray icon > Quit Seanime), then run this again."
+}
 Copy-Item -Path $sourceBinary -Destination $installedExe -Force
 $sizeMb = [Math]::Round(((Get-Item $installedExe).Length / 1MB), 2)
 Write-Log "Installed binary: $installedExe ($sizeMb MB)"
@@ -168,14 +172,17 @@ if ($DesktopShortcut) {
 
 # Add install dir to user PATH (idempotent).
 if ($AddToPath) {
-    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    $pathEntries = @()
-    if ($userPath) {
-        $pathEntries = $userPath.Split(";") | Where-Object { $_ -ne "" }
-    }
+    # Read and write the raw registry value: [Environment] expands entries such as
+    # %USERPROFILE%\bin and would store the expanded text back for good.
+    $envKey = Get-Item -Path "HKCU:\Environment"
+    $userPath = $envKey.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $pathEntries = @($userPath.Split(";") | Where-Object { $_ -ne "" })
     if ($pathEntries -notcontains $InstallDir) {
-        $newPath = (@($pathEntries) + $InstallDir) -join ";"
-        [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
+        $newPath = ($pathEntries + $InstallDir) -join ";"
+        Set-ItemProperty -Path "HKCU:\Environment" -Name "Path" -Value $newPath -Type ExpandString
+        # The registry write tells nobody. Clearing a variable through this API broadcasts
+        # the change, so that new terminals see it without signing in again.
+        [Environment]::SetEnvironmentVariable("SEANIME_INSTALL_REFRESH", $null, "User")
         Write-Log "Added to user PATH: $InstallDir (restart your shell to pick it up)"
     }
     else {

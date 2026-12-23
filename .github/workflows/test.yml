@@ -19,19 +19,28 @@ concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    # Also sets pipefail, which the default shell does not.
+    shell: bash
+
 jobs:
   go-test:
     name: Go (go test)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.5'
-          cache: true
+          # Newest patch release of the Go version in go.mod: standard-library fixes
+          # arrive without a commit.
+          go-version-file: go.mod
+          check-latest: true
 
       # `go test ./...` is not runnable in CI as-is. Two classes of package cannot pass on a
       # clean checkout, and one class is failing for reasons unrelated to CI; all three are
@@ -52,7 +61,7 @@ jobs:
       - name: go test
         run: |
           EXCLUDED='^seanime/internal/(api/anilist|library/anime|library/autodownloader|library/scanner|local|testutil|notifier|goja/goja_bindings|handlers|platforms/shared_platform|platforms/simulated_platform)$'
-          go test $(go list ./... | grep -vE "$EXCLUDED")
+          go list ./... | grep -vE "$EXCLUDED" | xargs go test
 
       # The API-only binary served behind a separate web server (deploy/README.md,
       # "Serving the UI separately"); nothing else compiles the noembedweb variant.
@@ -62,38 +71,41 @@ jobs:
   web-test:
     name: Web (vitest)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: seanime-web
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: seanime-web/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm ci
 
       - name: Vitest
-        run: npm run test
+        run: npm run test:web
 
   codegen-fresh:
     name: Codegen up to date
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.5'
-          cache: true
+          # Newest patch release of the Go version in go.mod: standard-library fixes
+          # arrive without a commit.
+          go-version-file: go.mod
+          check-latest: true
 
       # Generated frontend types are committed, so a backend contract change that is not
       # regenerated silently ships stale types. The generator is deterministic; run it and

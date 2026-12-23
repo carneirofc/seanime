@@ -3600,6 +3600,7 @@ export const Updater_ReleaseAssetSchema = z.looseObject({
     uploaded: z.boolean(),
     size: z.number(),
     browser_download_url: z.string(),
+    digest: z.string().nullish(),
 })
 
 /** updater.Release — check.go */
