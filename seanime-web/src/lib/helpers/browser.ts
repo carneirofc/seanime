@@ -11,8 +11,7 @@ const UNSAFE_URL_SCHEMES = new Set(["javascript", "vbscript", "data", "file"])
 export function isSafeUrlToOpen(url: string | null | undefined): url is string {
     if (!url) return false
     // Browsers ignore control characters and whitespace inside a scheme
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: they are what has to be removed
-    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/[\u0000-\u0020\u007f-\u009f]/g, ""))?.[1]
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/[\s\p{Cc}]/gu, ""))?.[1]
     return !scheme || !UNSAFE_URL_SCHEMES.has(scheme.toLowerCase())
 }
 
