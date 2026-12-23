@@ -2,12 +2,12 @@
 # so your edits survive a reinstall.
 #
 # This is the minimum a headless deployment needs to be safe. For anything
-# internet-facing — reverse proxy, TLS, OIDC — follow WEB_DEPLOYMENT.md and use
+# internet-facing — reverse proxy, TLS, OIDC — follow DEPLOYMENT.md and use
 # config.example.toml as the reference; everything they document also applies here.
 
 [server]
 # Loopback by default. Put a TLS-terminating reverse proxy in front of it rather than
-# binding a public interface; see WEB_DEPLOYMENT.md and deploy/docker/Caddyfile in the source tree.
+# binding a public interface; see DEPLOYMENT.md and deploy/docker/Caddyfile in the source tree.
 host = "@HOST@"
 port = @PORT@
 
@@ -30,7 +30,7 @@ port = @PORT@
 capabilities = []
 
 # Optional stealth gateway (seanime-extensions/cloak-backend), for sources behind
-# Cloudflare-style walls. See WEB_DEPLOYMENT.md.
+# Cloudflare-style walls. See DEPLOYMENT.md.
 # [stealth]
 # enabled = true
 # url = "http://127.0.0.1:47541"
