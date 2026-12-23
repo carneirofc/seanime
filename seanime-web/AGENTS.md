@@ -103,6 +103,12 @@ Rules for the runtime schemas:
 - API responses are **not** runtime-validated. `requests.ts` casts the response to the
   generated type. Generated types are a compile-time contract only.
 
+### Links and markup from extensions and sources
+
+- Open an external URL with `openTab`, and check one with `isWebUrl` before using it as an
+  `href` (`src/lib/helpers/browser.ts`). Both refuse `javascript:` and similar schemes.
+- Render text from extensions and sources as text, not with `dangerouslySetInnerHTML`.
+
 ## Build Targets
 
 - `npm run dev` — Rsbuild dev server with `.env.web`. `npm run dev:mobile` uses `.env.mobile`.
