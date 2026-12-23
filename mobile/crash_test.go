@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"seanime/internal/util"
 	"strings"
 	"testing"
 	"time"
@@ -91,6 +92,38 @@ func TestFailureSignal(t *testing.T) {
 	case got := <-failures:
 		t.Fatalf("stale failure survived: %q", got)
 	default:
+	}
+}
+
+func TestFatalDuringStartup(t *testing.T) {
+	dir := t.TempDir()
+	crashDir.Store(dir)
+	clearFailure()
+	startingUp.Store(true)
+	defer startingUp.Store(false)
+
+	// handleFatal ends the calling goroutine while the server is starting
+	go util.NewLogger().Fatal().Msg("app: Failed to initialize config")
+
+	select {
+	case got := <-failures:
+		if got != "app > Failed to initialize config" {
+			t.Fatalf("unexpected failure %q", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the fatal log was not reported")
+	}
+
+	matches, err := filepath.Glob(filepath.Join(dir, "fatal-*.log"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("expected one report, got %v (%v)", matches, err)
+	}
+	content, err := os.ReadFile(matches[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(content), "|FTL| app > Failed to initialize config") {
+		t.Fatalf("report is missing the fatal log line: %q", content)
 	}
 }
 
