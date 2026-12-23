@@ -32,7 +32,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/server.Dockerfile
-    # image: ghcr.io/carneirofc/seanime:latest   # or pull a published image
+    # image: ghcr.io/carneirofc/seanime:latest   # or pull a published image (docs/INSTALL.md)
     restart: unless-stopped
     # No `ports:` mapping — the app is only reachable via the internal network.
     expose:
