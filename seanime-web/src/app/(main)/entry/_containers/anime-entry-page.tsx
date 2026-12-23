@@ -24,9 +24,9 @@ import { ENTRY_VIEW_SHELL_TRANSITION, ENTRY_VIEW_TRANSITION } from "@/app/(main)
 import { EpisodeSection } from "@/app/(main)/entry/_containers/episode-list/episode-section"
 import { __torrentSearch_selectionAtom, TorrentSearchDrawer } from "@/app/(main)/entry/_containers/torrent-search/torrent-search-drawer"
 import { TorrentStreamPage } from "@/app/(main)/entry/_containers/torrent-stream/torrent-stream-page"
-import { OnlinestreamPage } from "@/app/(main)/onlinestream/_containers/onlinestream-page"
 import { PageWrapper } from "@/components/shared/page-wrapper"
 import { cn } from "@/components/ui/core/styling"
+import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { StaticTabs } from "@/components/ui/tabs"
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation"
 import { atom, useAtomValue } from "jotai"
@@ -38,6 +38,11 @@ import { HiOutlineServerStack } from "react-icons/hi2"
 import { IoLibraryOutline } from "react-icons/io5"
 import { PiMonitorPlayDuotone } from "react-icons/pi"
 import { useUnmount } from "react-use"
+
+// Loaded on demand because it brings the video player and hls.js. This module is part of the main
+// layout through useAnimeEntryPageView, so a static import puts them in the first load of every page.
+const OnlinestreamPage = React.lazy(() => import("@/app/(main)/onlinestream/_containers/onlinestream-page")
+    .then(m => ({ default: m.OnlinestreamPage })))
 
 export const __anime_entryPageViewAtom = atom<string>("library")
 
@@ -399,11 +404,13 @@ export function AnimeEntryPage() {
                                 {/*>*/}
                                 {/*    <h2 className="text-xl lg:text-3xl flex items-center gap-3">Online streaming</h2>*/}
                                 {/*</div>*/}
-                                <OnlinestreamPage
-                                    animeEntry={animeEntry}
-                                    animeEntryLoading={animeEntryLoading}
-                                    hideBackButton
-                                />
+                                <React.Suspense fallback={<LoadingSpinner />}>
+                                    <OnlinestreamPage
+                                        animeEntry={animeEntry}
+                                        animeEntryLoading={animeEntryLoading}
+                                        hideBackButton
+                                    />
+                                </React.Suspense>
                                 {bottomSection}
                             </div>
                         </PageWrapper>}
