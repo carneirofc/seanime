@@ -202,6 +202,18 @@ func TestIsResolutionMatch(t *testing.T) {
 			resolutions: []string{"1080p"},
 			expected:    true,
 		},
+		{
+			name:        "Uncommon resolution",
+			quality:     "360p",
+			resolutions: []string{"360p"},
+			expected:    true,
+		},
+		{
+			name:        "Different uncommon resolutions",
+			quality:     "240p",
+			resolutions: []string{"360p"},
+			expected:    false,
+		},
 	}
 
 	for _, tt := range tests {
