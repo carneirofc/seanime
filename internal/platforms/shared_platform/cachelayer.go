@@ -220,6 +220,17 @@ func getRecentFailureCount() int {
 	return count
 }
 
+// lastFailure returns the most recently recorded failure, or nil.
+func lastFailure() error {
+	failureTrackingMutex.RLock()
+	defer failureTrackingMutex.RUnlock()
+
+	if len(failureTracking) == 0 {
+		return nil
+	}
+	return failureTracking[len(failureTracking)-1].err
+}
+
 // cleanupOldFailures removes failure records older than the failure window
 func cleanupOldFailures() {
 	failureTrackingMutex.Lock()
@@ -313,10 +324,12 @@ func (c *CacheLayer) GetCacheDir() string {
 func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...string) (interface{}, error) {
 	cacheKey := c.customQueryCacheKey(body, token)
 	bucket := c.buckets[CustomQueryBucket]
+	var networkErr error
 
 	// Try network first if API is working
 	if IsWorking.Load() {
 		res, err := c.anilistClientRef.Get().CustomQuery(body, logger, token...)
+		networkErr = err
 		c.checkAndUpdateWorkingState(err)
 
 		if err == nil {
@@ -361,11 +374,30 @@ func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...s
 		return nil, fmt.Errorf("cache lookup failed: %w", err)
 	}
 	if !found {
-		return nil, fmt.Errorf("no cached data available")
+		return nil, cacheMissError(networkErr)
 	}
 
 	c.logger.Debug().Str("bucket", CustomQueryBucket).Str("key", cacheKey).Msg("anilist cache: Serving custom query from cache")
 	return cached, nil
+}
+
+// errNoCachedData is returned when a request could not be answered from the network nor the cache.
+// The web client mutes errors containing this text (see _handleSeaError in requests.ts).
+var errNoCachedData = errors.New("no cached data available")
+
+// cacheMissError reports a cache miss together with the reason the network was not used.
+// networkErr is nil in cache-only mode, where the failure that caused it is reported instead.
+func cacheMissError(networkErr error) error {
+	if networkErr != nil {
+		return fmt.Errorf("anilist request failed, %w: %w", errNoCachedData, networkErr)
+	}
+	if IsWorking.Load() {
+		return errNoCachedData
+	}
+	if last := lastFailure(); last != nil {
+		return fmt.Errorf("anilist is in cache-only mode, %w: %w", errNoCachedData, last)
+	}
+	return fmt.Errorf("anilist is in cache-only mode, %w", errNoCachedData)
 }
 
 // checkAndUpdateWorkingState checks if the API client is working and updates the state
@@ -717,9 +749,12 @@ func networkFirstGet[T any](c *CacheLayer, bucketName string, cacheKey string, n
 
 	bucket := c.buckets[bucketName]
 
+	var networkErr error
+
 	// Try network first if API is working
 	if IsWorking.Load() {
 		res, err := networkFn()
+		networkErr = err
 		c.checkAndUpdateWorkingState(err)
 
 		if err == nil && res != nil {
@@ -750,7 +785,7 @@ func networkFirstGet[T any](c *CacheLayer, bucketName string, cacheKey string, n
 		return nil, fmt.Errorf("cache lookup failed: %w", err)
 	}
 	if !found {
-		return nil, fmt.Errorf("no cached data available")
+		return nil, cacheMissError(networkErr)
 	}
 
 	c.logger.Debug().Str("bucket", bucketName).Str("key", cacheKey).Msg("anilist cache: Serving from cache")
@@ -991,9 +1026,12 @@ func (c *CacheLayer) extractBaseMangaFromCollection(mediaID int) *anilist.BaseMa
 func networkFirstGetWithBoundedCache[T any](c *CacheLayer, bucketName string, cacheKey string, networkFn func() (*T, error)) (*T, error) {
 	bucket := c.buckets[bucketName]
 
+	var networkErr error
+
 	// Try network first if API is working
 	if IsWorking.Load() {
 		res, err := networkFn()
+		networkErr = err
 		c.checkAndUpdateWorkingState(err)
 
 		if err == nil && res != nil {
@@ -1037,7 +1075,7 @@ func networkFirstGetWithBoundedCache[T any](c *CacheLayer, bucketName string, ca
 		return nil, fmt.Errorf("cache lookup failed: %w", err)
 	}
 	if !found {
-		return nil, fmt.Errorf("no cached data available")
+		return nil, cacheMissError(networkErr)
 	}
 
 	c.logger.Debug().Str("bucket", bucketName).Str("key", cacheKey).Msg("anilist cache: Serving bounded result from cache")
