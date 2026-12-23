@@ -65,6 +65,9 @@ func (r *Repository) fetchExternalExtensionData(manifestURI string, noPayloadDow
 	// is what gets stored: the payload fallbacks in GetExtensionPayload have no base
 	// to resolve against later.
 	ext.PayloadURI = resolveExtensionURI(manifestURI, ext.PayloadURI)
+	if err := checkExtensionReference(manifestURI, ext.PayloadURI); err != nil {
+		return nil, fmt.Errorf("invalid payload URI, %w", err)
+	}
 
 	// Before sanity check, fetch the payload if needed
 	if ext.PayloadURI != "" && !lo.Contains(noPayloadDownload, true) {
@@ -255,6 +258,10 @@ func (r *Repository) InstallExternalExtensions(uriOrJson string, install bool) (
 			// a local (or remote) repository can reference sibling manifests.
 			if base != "" {
 				manifestURI = resolveExtensionURI(base, manifestURI)
+				if err := checkExtensionReference(base, manifestURI); err != nil {
+					r.logger.Warn().Err(err).Str("uri", manifestURI).Msg("extensions: Skipping repository entry")
+					return
+				}
 			}
 
 			ext, err := r.fetchExternalExtensionData(manifestURI)
@@ -393,7 +400,24 @@ func (r *Repository) RefetchExternalExtension(id string) (*ExtensionInstallRespo
 		return nil, fmt.Errorf("extension %q has no source to reload from", id)
 	}
 
-	return r.InstallExternalExtension(manifestURI)
+	return r.reinstallFromSource(id, manifestURI)
+}
+
+// reinstallFromSource replaces the installed extension with the one its source serves now.
+//
+// The source has to serve the same extension. Installation writes to <id>.json with the ID
+// it is given, so otherwise whoever controls one extension's source could overwrite any
+// other extension and inherit the permissions granted to it.
+func (r *Repository) reinstallFromSource(id string, manifestURI string) (*ExtensionInstallResponse, error) {
+	ext, err := r.fetchExternalExtensionData(manifestURI)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch extension data, %w", err)
+	}
+	if ext.ID != id {
+		return nil, fmt.Errorf("source of extension %q now serves a different extension, %q", id, ext.ID)
+	}
+
+	return r.installExtensionData(ext)
 }
 
 // RefetchAllExternalExtensions re-fetches every installed external extension that
@@ -421,7 +445,7 @@ func (r *Repository) RefetchAllExternalExtensions() *ReloadFromSourceResult {
 	})
 
 	for id, uri := range sources {
-		if _, err := r.InstallExternalExtension(uri); err != nil {
+		if _, err := r.reinstallFromSource(id, uri); err != nil {
 			r.logger.Error().Err(err).Str("id", id).Str("url", uri).Msg("extensions: Failed to reload extension from source")
 			res.Failed[id] = err.Error()
 			continue

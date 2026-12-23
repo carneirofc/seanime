@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"seanime/internal/mediaplayers/mpvipc"
+	"seanime/internal/security"
 	"seanime/internal/util"
 	"seanime/internal/util/result"
 	"strings"
@@ -843,7 +844,7 @@ func (m *Mpv) createCmd(filePath string, args ...string) (*exec.Cmd, error) {
 
 	if filePath != "" {
 		// escapedFilePath := url.PathEscape(filePath)
-		args = append(args, filePath)
+		args = append(args, security.PositionalArg(filePath))
 	}
 
 	binaryPath := "mpv"

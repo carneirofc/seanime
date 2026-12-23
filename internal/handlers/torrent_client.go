@@ -92,6 +92,13 @@ func (h *Handler) HandleTorrentClientAction(c echo.Context) error {
 		return h.RespondWithError(c, errors.New("missing torrent hash"))
 	}
 
+	// The client creates this directory and writes torrent content into it.
+	if b.Action == "move-storage" || b.Action == "add-magnet" {
+		if err := h.guardStrictFilesystemPath(c, b.Dir); err != nil {
+			return err
+		}
+	}
+
 	switch b.Action {
 	case "pause":
 		err := h.App.TorrentClientRepository.PauseTorrents([]string{b.Hash})

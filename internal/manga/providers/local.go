@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	hibikemanga "seanime/internal/extension/hibike/manga"
+	"seanime/internal/util"
 	"seanime/internal/util/comparison"
 	"seanime/internal/util/result"
 	"slices"
@@ -172,7 +173,11 @@ func (p *Local) FindChapters(mangaID string) (res []*hibikemanga.ChapterDetails,
 		return make([]*hibikemanga.ChapterDetails, 0), nil
 	}
 
-	mangaPath := filepath.Join(p.dir, mangaID)
+	// The ID comes from the API body, so it must not lead outside the source directory.
+	mangaPath, err := util.ResolvePathWithin(p.dir, mangaID)
+	if err != nil {
+		return nil, err
+	}
 
 	p.logger.Trace().Str("mangaPath", mangaPath).Msg("manga: Finding local chapters")
 
@@ -389,7 +394,10 @@ func (p *Local) FindChapterPages(id string) (ret []*hibikemanga.ChapterPage, err
 
 	// id = filepath
 	// e.g. "series/chapter_1.cbz"
-	fullpath := filepath.Join(p.dir, id) // e.g. "/collection/series/chapter_1.cbz"
+	fullpath, err := util.ResolvePathWithin(p.dir, id) // e.g. "/collection/series/chapter_1.cbz"
+	if err != nil {
+		return nil, err
+	}
 
 	// Prefix with {{manga-local-assets}} to signal the client that this is a local file
 	// e.g. "{{manga-local-assets}}/series/chapter_1.cbz/image_1.jpg"

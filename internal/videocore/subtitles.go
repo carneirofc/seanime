@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"seanime/internal/mkvparser"
+	"seanime/internal/security"
 	"seanime/internal/util"
 	"strings"
 	"time"
@@ -11,12 +12,18 @@ import (
 	"github.com/imroc/req/v3"
 )
 
-func (vc *VideoCore) FetchAndConvertSubsTo(url string, to int) (string, error) {
-	client := req.C()
-	client.SetTimeout(30 * time.Second)
-	resp := client.Get(url).Do()
+// newSubtitleClient returns the client for subtitle URLs. The player supplies those, so
+// they are held to the egress policy.
+func newSubtitleClient() *req.Client {
+	return req.C().
+		SetTimeout(30 * time.Second).
+		SetDial(security.HardenedDialContext(30*time.Second, 30*time.Second))
+}
 
-	if resp.IsErrorState() {
+func (vc *VideoCore) FetchAndConvertSubsTo(url string, to int) (string, error) {
+	resp := newSubtitleClient().Get(url).Do()
+
+	if resp.Err != nil || resp.IsErrorState() {
 		return "", errors.New("failed to fetch subtitle file")
 	}
 

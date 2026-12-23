@@ -2,6 +2,7 @@ package chapter_downloader
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"image"
 	"io"
@@ -15,6 +16,9 @@ import (
 // stagingDirPrefix marks in-progress chapter downloads. The dot prefix keeps
 // staging directories invisible to ScanDownloadDir and the migration routine.
 const stagingDirPrefix = ".downloading_"
+
+// ErrInvalidDownloadID is returned for a download whose identifiers cannot be used in a path.
+var ErrInvalidDownloadID = errors.New("invalid chapter identifier")
 
 func FormatSeriesDirName(provider string, mediaId int) string {
 	return fmt.Sprintf("%s_%d", provider, mediaId)
@@ -52,6 +56,24 @@ func ParseChapterFileName(name string) (chapterId string, chapterNumber string, 
 		return "", "", false
 	}
 	return UnescapeChapterID(parts[1]), parts[0], true
+}
+
+// validateDownloadID refuses identifiers that would place a chapter outside its own
+// file inside the download directory.
+//
+// Provider and ChapterNumber are written into the paths verbatim and both come from
+// outside: the API body, or a manga extension's chapter list. A separator in either
+// would point the os.RemoveAll and write calls below at an arbitrary directory.
+func validateDownloadID(id DownloadID) error {
+	for _, part := range []string{id.Provider, id.ChapterNumber} {
+		if strings.ContainsAny(part, "/\\\x00") {
+			return fmt.Errorf("chapter downloader: %w: %q", ErrInvalidDownloadID, part)
+		}
+	}
+	if id.Provider == "" {
+		return fmt.Errorf("chapter downloader: %w: missing provider", ErrInvalidDownloadID)
+	}
+	return nil
 }
 
 func (cd *Downloader) getChapterCBZPath(id DownloadID) string {

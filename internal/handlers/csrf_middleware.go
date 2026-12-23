@@ -42,7 +42,7 @@ func (h *Handler) csrfOriginCheckMiddleware(next echo.HandlerFunc) echo.HandlerF
 			return next(c)
 		}
 
-		if strings.HasPrefix(req.URL.Path, "/api/v1/nakama/") {
+		if isNakamaPeerPath(req.URL.Path) {
 			return next(c)
 		}
 

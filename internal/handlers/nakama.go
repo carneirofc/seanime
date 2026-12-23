@@ -6,12 +6,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"seanime/internal/api/anilist"
 	"seanime/internal/customsource"
 	"seanime/internal/database/db_bridge"
 	"seanime/internal/library/anime"
 	"seanime/internal/nakama"
+	"seanime/internal/security"
 	"seanime/internal/util"
 	"strconv"
 	"strings"
@@ -336,12 +338,10 @@ func (h *Handler) HandleNakamaHostDebridstreamServeStream(c echo.Context) error 
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create request")
 	}
 
-	// Copy original request headers to the proxied request
-	for key, values := range c.Request().Header {
-		for _, value := range values {
-			req.Header.Add(key, value)
-		}
-	}
+	// The CDN gets the media request, not this server's credentials
+	security.CopyForwardableRequestHeaders(req.Header, c.Request().Header)
+	// Relay the bytes as stored, the transport would otherwise decompress them
+	req.Header.Set("Accept-Encoding", "identity")
 
 	resp, err := videoProxyClient.Do(req)
 	if err != nil {
@@ -350,11 +350,7 @@ func (h *Handler) HandleNakamaHostDebridstreamServeStream(c echo.Context) error 
 	defer resp.Body.Close()
 
 	// Copy response headers
-	for key, values := range resp.Header {
-		for _, value := range values {
-			c.Response().Header().Add(key, value)
-		}
-	}
+	security.CopyUpstreamResponseHeaders(c.Response().Header(), resp.Header)
 
 	// Set the status code
 	c.Response().WriteHeader(resp.StatusCode)
@@ -487,12 +483,10 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to create request")
 		}
 
-		// Copy original request headers to the proxied request
-		for key, values := range c.Request().Header {
-			for _, value := range values {
-				req.Header.Add(key, value)
-			}
-		}
+		// The CDN gets the media request, not this server's credentials
+		security.CopyForwardableRequestHeaders(req.Header, c.Request().Header)
+		// Relay the bytes as stored, the transport would otherwise decompress them
+		req.Header.Set("Accept-Encoding", "identity")
 
 		resp, err = videoProxyClient.Do(req)
 		if err != nil {
@@ -501,11 +495,7 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 		defer resp.Body.Close()
 
 		// Copy response headers
-		for key, values := range resp.Header {
-			for _, value := range values {
-				c.Response().Header().Add(key, value)
-			}
-		}
+		security.CopyUpstreamResponseHeaders(c.Response().Header(), resp.Header)
 
 		// Set the status code
 		c.Response().WriteHeader(resp.StatusCode)
@@ -526,7 +516,7 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 		if filepath == "" {
 			return echo.NewHTTPError(http.StatusBadRequest, "path is required")
 		}
-		requestUrl = hostServerUrl + "/api/v1/nakama/host/anime/library/stream?path=" + filepath
+		requestUrl = hostServerUrl + "/api/v1/nakama/host/anime/library/stream?path=" + url.QueryEscape(filepath)
 	case "torrent":
 		requestUrl = hostServerUrl + "/api/v1/nakama/host/torrentstream/stream"
 	default:
@@ -572,11 +562,7 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 		}
 
 		// Copy response headers
-		for key, values := range resp.Header {
-			for _, value := range values {
-				c.Response().Header().Add(key, value)
-			}
-		}
+		security.CopyUpstreamResponseHeaders(c.Response().Header(), resp.Header)
 
 		return c.NoContent(resp.StatusCode)
 	}
@@ -589,19 +575,8 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to create request")
 	}
 
-	// Copy request headers but skip problematic ones
-	for key, values := range c.Request().Header {
-		// Skip headers that should not be forwarded or might cause errors
-		if key == "Host" || key == "Content-Length" || key == "Connection" ||
-			key == "Transfer-Encoding" || key == "Accept-Encoding" ||
-			key == "Upgrade" || key == "Proxy-Connection" ||
-			strings.HasPrefix(key, "Sec-") { // Skip WebSocket and security headers
-			continue
-		}
-		for _, value := range values {
-			req.Header.Add(key, value)
-		}
-	}
+	// The host is a third party: it gets the media request, not this server's credentials
+	security.CopyForwardableRequestHeaders(req.Header, c.Request().Header)
 
 	req.Header.Set("Accept", "*/*")
 	// req.Header.Set("Accept-Encoding", "identity") // Disable compression to avoid issues
@@ -647,11 +622,7 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 	}
 
 	// Copy response headers
-	for key, values := range resp.Header {
-		for _, value := range values {
-			c.Response().Header().Add(key, value)
-		}
-	}
+	security.CopyUpstreamResponseHeaders(c.Response().Header(), resp.Header)
 
 	// Set the status code
 	c.Response().WriteHeader(resp.StatusCode)

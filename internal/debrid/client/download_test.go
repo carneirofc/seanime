@@ -246,3 +246,19 @@ func TestTorBoxZip(t *testing.T) {
 	}, time.Second, 10*time.Millisecond)
 	require.Equal(t, "torbox data", string(data))
 }
+
+func TestSafeDownloadFilename(t *testing.T) {
+	for name, want := range map[string]string{
+		"Episode 01.mkv":                "Episode 01.mkv",
+		"../../.config/autostart/x.mkv": "x.mkv",
+		`..\..\Startup\x.bat`:           "x.bat",
+		"/etc/cron.d/x":                 "x",
+		"..":                            "fallback",
+		"a/..":                          "fallback",
+		"":                              "fallback",
+		"/":                             "fallback",
+		"x\x00.mkv":                     "fallback",
+	} {
+		require.Equal(t, want, safeDownloadFilename(name, "fallback"), "%q", name)
+	}
+}

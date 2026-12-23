@@ -3,9 +3,9 @@ package mediastream
 import (
 	"errors"
 	"net/url"
-	"path/filepath"
 	"seanime/internal/events"
 	"seanime/internal/mediastream/videofile"
+	"seanime/internal/util"
 
 	"github.com/labstack/echo/v4"
 )
@@ -39,7 +39,12 @@ func (r *Repository) ServeEchoExtractedSubtitles(c echo.Context) error {
 
 	r.logger.Trace().Msgf("mediastream: Serving subtitles from %s", retPath)
 
-	return c.File(filepath.Join(retPath, subFilePath))
+	fullPath, err := util.ResolvePathWithin(retPath, subFilePath)
+	if err != nil {
+		return echo.ErrNotFound
+	}
+
+	return c.File(fullPath)
 }
 
 func (r *Repository) ServeEchoExtractedAttachments(c echo.Context) error {
@@ -70,5 +75,10 @@ func (r *Repository) ServeEchoExtractedAttachments(c echo.Context) error {
 
 	subFilePath, _ = url.PathUnescape(subFilePath)
 
-	return c.File(filepath.Join(retPath, subFilePath))
+	fullPath, err := util.ResolvePathWithin(retPath, subFilePath)
+	if err != nil {
+		return echo.ErrNotFound
+	}
+
+	return c.File(fullPath)
 }

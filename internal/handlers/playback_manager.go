@@ -22,6 +22,11 @@ func (h *Handler) HandlePlaybackPlayVideo(c echo.Context) error {
 		return h.RespondWithError(c, err)
 	}
 
+	// Players also open URLs and their own pseudo-protocols, not just video files
+	if err := h.guardStrictFilesystemPath(c, b.Path); err != nil {
+		return err
+	}
+
 	settings, err := h.App.Database.GetSettings()
 	if err != nil {
 		return h.RespondWithError(c, err)

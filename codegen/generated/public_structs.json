@@ -86348,6 +86348,155 @@
     "comments": []
   },
   {
+    "filepath": "../internal/plugin/cmd.go",
+    "filename": "cmd.go",
+    "name": "Cmd",
+    "formattedName": "Cmd",
+    "package": "plugin",
+    "fields": [
+      {
+        "name": "Path",
+        "jsonName": "Path",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Args",
+        "jsonName": "Args",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Env",
+        "jsonName": "Env",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Dir",
+        "jsonName": "Dir",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Stdin",
+        "jsonName": "Stdin",
+        "goType": "io.Reader",
+        "typescriptType": "Reader",
+        "usedTypescriptType": "Reader",
+        "usedStructName": "io.Reader",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Stdout",
+        "jsonName": "Stdout",
+        "goType": "io.Writer",
+        "typescriptType": "Writer",
+        "usedTypescriptType": "Writer",
+        "usedStructName": "io.Writer",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Stderr",
+        "jsonName": "Stderr",
+        "goType": "io.Writer",
+        "typescriptType": "Writer",
+        "usedTypescriptType": "Writer",
+        "usedStructName": "io.Writer",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ExtraFiles",
+        "jsonName": "ExtraFiles",
+        "goType": "[]os.File",
+        "typescriptType": "Array\u003cFile\u003e",
+        "usedTypescriptType": "File",
+        "usedStructName": "os.File",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Process",
+        "jsonName": "Process",
+        "goType": "os.Process",
+        "typescriptType": "Process",
+        "usedTypescriptType": "Process",
+        "usedStructName": "os.Process",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ProcessState",
+        "jsonName": "ProcessState",
+        "goType": "os.ProcessState",
+        "typescriptType": "ProcessState",
+        "usedTypescriptType": "ProcessState",
+        "usedStructName": "os.ProcessState",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Err",
+        "jsonName": "Err",
+        "goType": "error",
+        "typescriptType": "error",
+        "usedTypescriptType": "error",
+        "usedStructName": "plugin.error",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Cancel",
+        "jsonName": "Cancel",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "cmd",
+        "jsonName": "cmd",
+        "goType": "exec.Cmd",
+        "typescriptType": "Cmd",
+        "usedTypescriptType": "Cmd",
+        "usedStructName": "exec.Cmd",
+        "required": false,
+        "public": false,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " Cmd is the command handed to extension scripts by $os.cmd.",
+      "",
+      " It has the shape of exec.Cmd but keeps the real one out of reach. Scripts can assign to",
+      " every exported field, so an exec.Cmd would let one get \"ls\" authorized and then point",
+      " path and args at something else."
+    ]
+  },
+  {
     "filepath": "../internal/plugin/cron.go",
     "filename": "cron.go",
     "name": "Cron",
@@ -87345,10 +87494,10 @@
       {
         "name": "cmd",
         "jsonName": "cmd",
-        "goType": "exec.Cmd",
+        "goType": "Cmd",
         "typescriptType": "Cmd",
         "usedTypescriptType": "Cmd",
-        "usedStructName": "exec.Cmd",
+        "usedStructName": "plugin.Cmd",
         "required": false,
         "public": false,
         "comments": []
@@ -87396,17 +87545,6 @@
     "formattedName": "CmdHelper",
     "package": "plugin",
     "fields": [
-      {
-        "name": "cmd",
-        "jsonName": "cmd",
-        "goType": "exec.Cmd",
-        "typescriptType": "Cmd",
-        "usedTypescriptType": "Cmd",
-        "usedStructName": "exec.Cmd",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
       {
         "name": "stdout",
         "jsonName": "stdout",

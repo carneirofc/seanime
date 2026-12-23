@@ -25,6 +25,20 @@ func (db *Database) Gorm() *gorm.DB {
 	return db.gormdb
 }
 
+// createPrivateFile creates the database file readable by its owner only, since it holds
+// account tokens and passwords. SQLite would create it with the default permissions, and
+// gives its journal files the mode of the database. An existing file is left as it is.
+func createPrivateFile(path string) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if os.IsExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("db: failed to create database file: %w", err)
+	}
+	return file.Close()
+}
+
 func NewDatabase(appDataDir, dbName string, logger *zerolog.Logger) (*Database, error) {
 
 	// Set the SQLite database path
@@ -33,6 +47,9 @@ func NewDatabase(appDataDir, dbName string, logger *zerolog.Logger) (*Database, 
 		sqlitePath = ":memory:"
 	} else {
 		sqlitePath = filepath.Join(appDataDir, dbName+".db")
+		if err := createPrivateFile(sqlitePath); err != nil {
+			return nil, err
+		}
 	}
 
 	// Connect to the SQLite database with optimized settings

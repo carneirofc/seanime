@@ -4,7 +4,7 @@ import { SeaImage } from "@/components/shared/sea-image"
 import { SeaLink } from "@/components/shared/sea-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { openTab } from "@/lib/helpers/browser"
+import { isWebUrl, openTab } from "@/lib/helpers/browser"
 import capitalize from "lodash/capitalize"
 import React from "react"
 import { FaFileAlt, FaLink } from "react-icons/fa"
@@ -95,7 +95,7 @@ export function ExtensionDetails(props: ExtensionDetailsProps) {
                     <span className="text-(--muted)">Manifest URL:</span> <span className="select-all break-all">{extension.manifestURI}</span>
                 </p>}
 
-                {!!extension.readme && <div className="">
+                {isWebUrl(extension.readme) && <div className="">
                     <Button
                         intent="gray-subtle"
                         leftIcon={<FaFileAlt />}
@@ -108,17 +108,7 @@ export function ExtensionDetails(props: ExtensionDetailsProps) {
 
                 {(!!extension.notes) && <div className="text-md w-full tracking-wide space-y-1 py-2">
                     <p className="text-(--muted) text-sm">Notes:</p>
-                    <div className="text-pretty space-y-1">{extension.notes.split("\n").map((line, i) => {
-                        // return <p>
-                        //     {line.replaceAll("\t", "    ")}
-                        // </p>
-                        return <p
-                            key={i} className="flex flex-wrap" dangerouslySetInnerHTML={{
-                            __html: line.replaceAll("<", "&lt;")
-                                .replaceAll(">", "&gt;").replaceAll("\t", "<span class='w-3 relative block'></span>"),
-                        }}
-                        ></p>
-                    })}</div>
+                    <p className="text-pretty whitespace-pre-wrap [tab-size:3]">{extension.notes}</p>
                 </div>}
 
                 {/*<p className="text-md line-clamp-1">*/}

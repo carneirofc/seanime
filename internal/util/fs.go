@@ -144,6 +144,38 @@ func looksLikeWindowsPath(input string) bool {
 	return strings.Contains(input, `\`)
 }
 
+// ErrPathOutsideRoot is returned by ResolvePathWithin when a path leaves its root.
+var ErrPathOutsideRoot = errors.New("path is outside the allowed directory")
+
+// ResolvePathWithin joins a relative path taken from a request, an extension or a
+// downloaded file onto root and refuses anything that does not stay strictly below it.
+//
+// filepath.Join resolves ".." rather than rejecting it, so joining alone is not a
+// containment check. Symlinks are followed when the target exists, so a link inside
+// root cannot be used to leave it.
+func ResolvePathWithin(root, rel string) (string, error) {
+	if root == "" || rel == "" || strings.ContainsRune(rel, 0) {
+		return "", ErrPathOutsideRoot
+	}
+
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if !IsFileUnderDir(full, root) {
+		return "", ErrPathOutsideRoot
+	}
+
+	realFull, err := filepath.EvalSymlinks(full)
+	if err != nil {
+		// Nothing there yet: the lexical check above is all there is to verify.
+		return full, nil
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil || !IsFileUnderDir(realFull, realRoot) {
+		return "", ErrPathOutsideRoot
+	}
+
+	return full, nil
+}
+
 func ResolveArchiveEntryPath(destRoot, entryName string) (string, error) {
 	normalizedEntry := strings.ReplaceAll(entryName, `\`, "/")
 	cleanedEntry := path.Clean(normalizedEntry)

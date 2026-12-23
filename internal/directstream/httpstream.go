@@ -8,6 +8,7 @@ import (
 	"seanime/internal/library/anime"
 	"seanime/internal/mkvparser"
 	"seanime/internal/player"
+	"seanime/internal/security"
 	httputil "seanime/internal/util/http"
 	"sync"
 	"time"
@@ -19,13 +20,12 @@ import (
 // httpBaseStream holds shared state and logic for HTTP URL-based streams (debrid, URL, nakama).
 type httpBaseStream struct {
 	BaseStream
-	streamUrl           string
-	contentLength       int64
-	filepath            string
-	requestHeaders      http.Header
-	headResponseHeaders http.Header
-	httpStream          *httputil.FileStream // Shared file-backed cache for multiple readers
-	cacheMu             sync.RWMutex         // Protects httpStream access
+	streamUrl      string
+	contentLength  int64
+	filepath       string
+	requestHeaders http.Header
+	httpStream     *httputil.FileStream // Shared file-backed cache for multiple readers
+	cacheMu        sync.RWMutex         // Protects httpStream access
 }
 
 var videoProxyClient = &http.Client{
@@ -38,29 +38,8 @@ var videoProxyClient = &http.Client{
 	},
 }
 
-// Headers that should not be forwarded to the CDN
-var proxyHopHeaders = map[string]bool{
-	"Host":                true,
-	"Accept":              true,
-	"Accept-Encoding":     true,
-	"Range":               true,
-	"Connection":          true,
-	"Proxy-Connection":    true,
-	"Keep-Alive":          true,
-	"Proxy-Authenticate":  true,
-	"Proxy-Authorization": true,
-	"Te":                  true,
-	"Trailer":             true,
-	"Transfer-Encoding":   true,
-	"Upgrade":             true,
-}
-
 func (s *httpBaseStream) applyReqHeaders(dst http.Header) {
 	overrideHeaders(dst, s.requestHeaders)
-}
-
-func (s *httpBaseStream) applyHeadRespHeaders(dst http.Header) {
-	overrideHeaders(dst, s.headResponseHeaders)
 }
 
 func (s *httpBaseStream) newMetadataReader() (io.ReadSeekCloser, error) {
@@ -217,7 +196,6 @@ func (s *httpBaseStream) getStreamHandler(outer Stream) http.Handler {
 			w.Header().Set("Content-Length", fmt.Sprintf("%d", fileSize))
 			w.Header().Set("Content-Type", s.LoadContentType())
 			w.Header().Set("Accept-Ranges", "bytes")
-			s.applyHeadRespHeaders(w.Header())
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -262,15 +240,8 @@ func (s *httpBaseStream) getStreamHandler(outer Stream) http.Handler {
 		req.Header.Set("Accept", "*/*")
 		req.Header.Set("Range", rangeHeader)
 
-		// Only forward safe headers to avoid conflicts with the CDN
-		for key, values := range r.Header {
-			if proxyHopHeaders[http.CanonicalHeaderKey(key)] {
-				continue
-			}
-			for _, value := range values {
-				req.Header.Add(key, value)
-			}
-		}
+		// The CDN gets the media request, not this server's credentials
+		security.CopyForwardableRequestHeaders(req.Header, r.Header)
 		s.applyReqHeaders(req.Header)
 
 		resp, err := videoProxyClient.Do(req)
@@ -289,11 +260,7 @@ func (s *httpBaseStream) getStreamHandler(outer Stream) http.Handler {
 		}
 
 		// Copy response headers
-		for key, values := range resp.Header {
-			for _, value := range values {
-				w.Header().Set(key, value)
-			}
-		}
+		security.CopyUpstreamResponseHeaders(w.Header(), resp.Header)
 
 		w.Header().Set("Content-Type", s.LoadContentType()) // overwrite the type
 		w.WriteHeader(resp.StatusCode)

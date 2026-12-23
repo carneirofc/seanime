@@ -153,3 +153,15 @@ func normalizeExecutablePath(rawPath string) string {
 
 	return filepath.Clean(absolute)
 }
+
+// PositionalArg returns value in a form a command cannot mistake for an option.
+//
+// Media players accept options anywhere on the command line, and theirs load scripts and
+// write files. A relative path that starts with "-" means the same file as "./-", so the
+// prefix changes nothing else. "--" is not used because iina gives it another meaning.
+func PositionalArg(value string) string {
+	if strings.HasPrefix(value, "-") {
+		return "./" + value
+	}
+	return value
+}

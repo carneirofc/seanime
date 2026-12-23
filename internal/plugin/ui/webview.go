@@ -161,13 +161,13 @@ func (t *WebviewManager) renderWebviewSidebar() {
 		if !webview.options.hasSidebar() {
 			return true
 		}
-		if containsDangerousHTML(webview.options.Sidebar.Icon) {
-			t.ctx.logger.Warn().Msg("plugin: Sidebar icon contains dangerous HTML, it will not be rendered")
-			return true
+		icon := normalizeSidebarIcon(webview.options.Sidebar.Icon)
+		if icon == "" {
+			t.ctx.logger.Warn().Msg("plugin: Sidebar icon is not an SVG, it will not be rendered")
 		}
 		t.ctx.SendEventToClient(ServerWebviewSidebarEvent, ServerWebviewSidebarEventPayload{
 			Label: webview.options.Sidebar.Label,
-			Icon:  webview.options.Sidebar.Icon,
+			Icon:  icon,
 		})
 		return true
 	})

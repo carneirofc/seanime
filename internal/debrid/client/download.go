@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -310,7 +311,7 @@ func (r *Repository) downloadFile(ctx context.Context, tId string, downloadUrl s
 	hFilename, err := getFilenameFromHeaders(downloadUrl)
 	if err == nil {
 		r.logger.Warn().Str("newFilename", hFilename).Str("defaultFilename", filename).Msg("debrid: Filename found in headers, overriding default")
-		filename = hFilename
+		filename = safeDownloadFilename(hFilename, filename)
 	}
 
 	// The case for TorBox(?)
@@ -338,8 +339,8 @@ func (r *Repository) downloadFile(ctx context.Context, tId string, downloadUrl s
 	// This works for RD, by that point we should have "Torrent Name.zip" or "Episode.mkv"
 	urlExt := filepath.Ext(downloadUrl)
 	if filename == "downloaded_torrent" && urlExt != "" {
-		filename = filepath.Base(downloadUrl)
-		filename, _ = url.PathUnescape(filename)
+		urlFilename, _ := url.PathUnescape(filepath.Base(downloadUrl))
+		filename = safeDownloadFilename(urlFilename, filename)
 		ext = urlExt
 		r.logger.Debug().Str("urlExt", urlExt).Str("filename", filename).Str("downloadUrl", downloadUrl).Msg("debrid: Extension found in URL, using it as file extension and file name")
 	}
@@ -565,6 +566,18 @@ func (r *Repository) sendDownloadCompletedEvent(tId string, torrentName string, 
 	if err := hook.GlobalHookManager.OnDebridLocalDownloadCompleted().Trigger(event); err != nil {
 		r.logger.Err(err).Str("torrentItemId", tId).Msg("debrid: Failed to trigger local download completed hook")
 	}
+}
+
+// safeDownloadFilename reduces a name taken from a debrid response to a single path
+// element, or returns fallback when nothing usable is left. The name can carry encoded
+// separators and is chosen by whoever made the torrent, so joined as is it could place
+// the download anywhere on the host.
+func safeDownloadFilename(name string, fallback string) string {
+	name = path.Base(strings.ReplaceAll(name, "\\", "/"))
+	if name == "." || name == ".." || name == "/" || strings.ContainsRune(name, 0) {
+		return fallback
+	}
+	return name
 }
 
 func getFilenameFromHeaders(url string) (string, error) {

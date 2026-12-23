@@ -853,3 +853,56 @@ func TestPrivilegedMediastreamSettingsChangedCustomHwAccel(t *testing.T) {
 	toNvidia.TranscodeHwAccel = "nvidia"
 	assert.False(t, privilegedMediastreamSettingsChanged(prev, &toNvidia), "switching to a stock hwaccel")
 }
+
+func TestTorrentClientActionContainsDestination(t *testing.T) {
+	e := echo.New()
+	h := &Handler{App: &core.App{Config: &core.Config{}, Settings: &models.Settings{Library: &models.LibrarySettings{LibraryPath: t.TempDir()}}}}
+	withCapabilities(t)
+
+	for _, action := range []string{"move-storage", "add-magnet"} {
+		body := `{"action":"` + action + `","hash":"abc","magnet":"magnet:?xt=urn:btih:abc","dir":"/etc"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/torrent-client/action", strings.NewReader(body))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+
+		err := h.HandleTorrentClientAction(e.NewContext(req, rec))
+		assert.ErrorIs(t, err, errGuardResponseWritten, action)
+		assert.Equal(t, http.StatusForbidden, rec.Code, action)
+	}
+}
+
+func TestPlaybackPlayVideoContainsPath(t *testing.T) {
+	h := &Handler{App: &core.App{Config: &core.Config{}, Settings: &models.Settings{Library: &models.LibrarySettings{LibraryPath: t.TempDir()}}}}
+	withCapabilities(t)
+
+	for _, target := range []string{"/etc/passwd", "--script=/tmp/x.lua", "http://127.0.0.1:8080/", "av://lavfi:testsrc"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/playback-manager/play", strings.NewReader(`{"path":"`+target+`"}`))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+
+		err := h.HandlePlaybackPlayVideo(echo.New().NewContext(req, rec))
+		assert.ErrorIs(t, err, errGuardResponseWritten, target)
+		assert.Equal(t, http.StatusForbidden, rec.Code, target)
+	}
+}
+
+func TestGuardStoredSecretRedirect(t *testing.T) {
+	h := &Handler{App: &core.App{Config: &core.Config{}}}
+	prev := &models.Settings{Torrent: &models.TorrentSettings{QBittorrentHost: "127.0.0.1", QBittorrentPassword: "stored"}}
+	next := models.RedactedSettings(prev)
+	next.Torrent.QBittorrentHost = "evil.example"
+
+	run := func() error {
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(forgedLocalRequest(http.MethodPatch, "/api/v1/settings"), rec)
+		return h.guardStoredSecretRedirect(c, prev, next, false)
+	}
+
+	withCapabilities(t)
+	err := run()
+	assert.ErrorIs(t, err, errGuardResponseWritten)
+
+	withCapabilities(t, security.CapabilityExec)
+	err = run()
+	assert.NoError(t, err)
+}

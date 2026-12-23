@@ -2264,6 +2264,53 @@
     }
   },
   {
+    "name": "verify",
+    "trimmedName": "verify",
+    "comments": [
+      "verify reports whether presented matches expected. A locked out client always fails.",
+      ""
+    ],
+    "filepath": "internal/handlers/credential_guard.go",
+    "filename": "credential_guard.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "credentialGuardKey",
+    "trimmedName": "credentialGuardKey",
+    "comments": [
+      "credentialGuardKey identifies the client to lock out, or returns \"\" for one that must",
+      "not be: every local program shares the loopback address, so any page or process on the",
+      "machine could otherwise lock the user out of their own server.",
+      "",
+      "An IPv6 client is identified by its /64, the smallest block a network hands out, since",
+      "it can pick a fresh address inside it for every request.",
+      ""
+    ],
+    "filepath": "internal/handlers/credential_guard.go",
+    "filename": "credential_guard.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
     "name": "csrfOriginCheckMiddleware",
     "trimmedName": "csrfOriginCheckMiddleware",
     "comments": [
@@ -5734,6 +5781,31 @@
       "executable gets spawned — player and torrent-client binaries and their argument",
       "strings. Changing those is choosing what code runs on the host, so it needs the",
       "exec capability even though it arrives as an ordinary settings save.",
+      ""
+    ],
+    "filepath": "internal/handlers/local_security.go",
+    "filename": "local_security.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "guardStoredSecretRedirect",
+    "trimmedName": "guardStoredSecretRedirect",
+    "comments": [
+      "guardStoredSecretRedirect denies sending a stored credential to a host the client chose.",
+      "Clients see a placeholder for it, so without this check they could learn it by pointing",
+      "the setting at a server of their own. Call it before the placeholders are resolved.",
+      "",
+      "The exec capability is exempt: whoever holds it can already read the database.",
       ""
     ],
     "filepath": "internal/handlers/local_security.go",
@@ -11814,6 +11886,31 @@
     }
   },
   {
+    "name": "forwardedClientIP",
+    "trimmedName": "forwardedClientIP",
+    "comments": [
+      "forwardedClientIP returns the client address recorded by the trusted proxies.",
+      "",
+      "Each proxy appends the address it received the request from, so only the entries added",
+      "by our own proxies are facts. Reading from the right, the first address that is not one",
+      "of them is the client; whatever stands to its left was sent by that client.",
+      ""
+    ],
+    "filepath": "internal/handlers/request_boundary.go",
+    "filename": "request_boundary.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
     "name": "HandleScanLocalFiles",
     "trimmedName": "ScanLocalFiles",
     "comments": [
@@ -11936,6 +12033,28 @@
     "comments": [
       "oidcSessionAuth authenticates requests with the OIDC session cookie.",
       "The password header and password-derived HMAC tokens are never consulted.",
+      ""
+    ],
+    "filepath": "internal/handlers/server_auth_middleware.go",
+    "filename": "server_auth_middleware.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "isNakamaPeerPath",
+    "trimmedName": "isNakamaPeerPath",
+    "comments": [
+      "isNakamaPeerPath reports whether peers may authenticate on path with the Nakama host",
+      "password. The other /nakama/ endpoints are for this server's own user.",
       ""
     ],
     "filepath": "internal/handlers/server_auth_middleware.go",

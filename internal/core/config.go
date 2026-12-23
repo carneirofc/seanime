@@ -172,6 +172,9 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, error) 
 	viper.SetConfigName(constants.ConfigFileName)
 	viper.SetConfigType("toml")
 	viper.SetConfigFile(configPath)
+	// The file holds the server password and the OIDC client secret. This applies when it is
+	// created; the mode of an existing file is the operator's choice.
+	viper.SetConfigPermissions(0600)
 
 	// Set default values
 	viper.SetDefault("version", constants.Version)

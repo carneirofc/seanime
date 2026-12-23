@@ -34,9 +34,6 @@ func newTestNakamaStream(manager *Manager, streamURL string, token string) *Naka
 			requestHeaders: http.Header{
 				"X-Seanime-Nakama-Token": []string{token},
 			},
-			headResponseHeaders: http.Header{
-				"X-Seanime-Nakama-Token": []string{token},
-			},
 			BaseStream: BaseStream{
 				manager:               manager,
 				logger:                manager.Logger,
@@ -90,7 +87,7 @@ func TestNakamaGetStreamHandlerPreservesHeadResponseToken(t *testing.T) {
 	stream.GetStreamHandler().ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Equal(t, token, rec.Header().Get("X-Seanime-Nakama-Token"))
+	require.Empty(t, rec.Header().Get("X-Seanime-Nakama-Token"), "the host password must not reach the client")
 	require.Equal(t, "video/mp4", rec.Header().Get("Content-Type"))
 	require.Equal(t, "6", rec.Header().Get("Content-Length"))
 }
@@ -108,6 +105,9 @@ func TestNakamaGetStreamHandlerProxiesWithSharedRequestHeaders(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		case http.MethodGet:
 			require.Equal(t, "bytes=0-3", r.Header.Get("Range"))
+			require.Empty(t, r.Header.Get("Cookie"))
+			require.Empty(t, r.Header.Get("X-Seanime-Token"))
+			w.Header().Set("Set-Cookie", "session=fixated")
 			w.Header().Set("Content-Type", "video/mp4")
 			w.Header().Set("Content-Length", "4")
 			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-3/%d", len(payload)))
@@ -127,12 +127,15 @@ func TestNakamaGetStreamHandlerProxiesWithSharedRequestHeaders(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/directstream/stream", nil)
 	req.Header.Set("Range", "bytes=0-3")
+	req.Header.Set("Cookie", "__Host-seanime-session=secret")
+	req.Header.Set("X-Seanime-Token", "secret")
 	rec := httptest.NewRecorder()
 
 	stream.GetStreamHandler().ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusPartialContent, rec.Code)
 	require.Equal(t, "abcd", rec.Body.String())
+	require.Empty(t, rec.Header().Get("Set-Cookie"))
 	require.Equal(t, "video/mp4", rec.Header().Get("Content-Type"))
 }
 

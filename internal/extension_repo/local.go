@@ -2,12 +2,14 @@ package extension_repo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"seanime/internal/security"
 	"strings"
 )
 
@@ -101,6 +103,18 @@ func resolveExtensionURI(base, ref string) string {
 	return ref
 }
 
+// errLocalReferenceFromRemote is returned when a remote file points at one on this machine.
+var errLocalReferenceFromRemote = errors.New("a remote source cannot reference a local file")
+
+// checkExtensionReference refuses a local file named by a remote manifest or repository.
+// Whoever hosts that file has no business choosing which files this server reads.
+func checkExtensionReference(base, resolved string) error {
+	if _, local := localFileFromURI(resolved); local && isRemoteURI(base) {
+		return errLocalReferenceFromRemote
+	}
+	return nil
+}
+
 // isRelativeURI reports whether ref is neither a URL with a scheme nor an absolute
 // filesystem path, i.e. it only means something relative to some base.
 func isRelativeURI(ref string) bool {
@@ -145,8 +159,8 @@ func (r *Repository) fetchExtensionBytes(ctx context.Context, uri string) ([]byt
 		return nil, fmt.Errorf("failed to create HTTP request, %w", err)
 	}
 
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	// The URL can come from a request or from a remote manifest
+	resp, err := security.HardenedClient(0).Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch resource, %w", err)
 	}

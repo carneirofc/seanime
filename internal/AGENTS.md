@@ -47,6 +47,35 @@ entrypoints, and how backend changes flow to the frontend.
 - Provider methods must return the error from `callClassMethod`; discarding it makes a failing
   source look like one that returned no results.
 
+## Security helpers
+
+Permissions are capabilities (`requireCapability`, `internal/security`). Use these helpers for
+untrusted input instead of writing the check again:
+
+- **A path from a request, archive or upstream name:** `util.ResolvePathWithin(root, rel)`; it
+  also resolves symlinks when the target exists. A handler that takes an absolute path calls
+  `guardStrictFilesystemPath`, which allows the configured library and download roots without
+  the `filesystem` capability.
+- **A URL from a user, extension or source:** `security.HardenedClient` (or
+  `ValidateOutboundUrl` plus `HardenedDialContext`). It blocks private addresses in hardened
+  and strict mode only.
+- **A proxied request:** `security.CopyForwardableRequestHeaders` and
+  `CopyUpstreamResponseHeaders`. Never copy the client's headers as a whole: they hold the
+  session cookie and the server and Nakama passwords.
+- **A command argument that is a path or URL:** `security.PositionalArg`, so that a leading
+  `-` is not read as an option.
+- **A password check:** `passwordGuesses.verify`, which locks out a client that guesses. It
+  uses the client IP, so it depends on `server.trustedProxies` naming every proxy in the chain.
+- **A settings field sent with a stored credential:** add its host to
+  `models.RedirectsStoredSecret`. Clients see a placeholder for the credential and must not be
+  able to send the real value to another host.
+- `untrustedContentPolicyMiddleware` (`internal/core/echo.go`) sets a no-script CSP on `/api/`
+  and the static content mounts. A new mount that serves downloaded files belongs in its list.
+- Plugins: files and commands go through `AppContextImpl` and the `Cmd` wrapper, never a raw
+  `*exec.Cmd`. HTML, attributes and icons that reach the page go through
+  `internal/plugin/ui/dom_utils.go` and `svg_icon.go`. The scripted browser is limited by
+  `goja_bindings/chromedp_policy.go`.
+
 ## Stealth gateway
 
 - `internal/stealth` replays outbound requests through the cloak-backend gateway
