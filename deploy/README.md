@@ -117,7 +117,9 @@ For an internet-facing deployment:
 - [ ] **Leave `capabilities` unset**, and if you must grant one, grant the single
       capability the deployment needs — not `"all"`.
 - [ ] **Set `externalurl`** to your canonical `https://` URL and **`trustedproxies`**
-      to the proxy's address, so secure cookies and client-IP rate limits work.
+      to the address of **every** proxy in the chain, so secure cookies and client-IP rate
+      limits work. Behind an unlisted proxy all clients share one address, so wrong
+      passwords from one of them lock everyone out for five minutes.
 - [ ] **Supply the OIDC client secret via `SEANIME_OIDC_CLIENT_SECRET`**, not in
       `config.toml`.
 - [ ] **Set `allowedsubjects`** (preferred) and/or `allowedusernames`; the server
