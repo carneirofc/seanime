@@ -138,11 +138,17 @@ func (aw *AnimeWrapperImpl) GetEpisodeMetadata(ep string) (ret metadata.EpisodeM
 	return ret
 }
 
+// These run for every episode of an entry.
+var (
+	letterRegex = regexp.MustCompile(`[A-Za-z]`)
+	numberRegex = regexp.MustCompile(`[0-9]+`)
+)
+
 func getDefaultOverview(baseAnime *anilist.BaseAnime, ep string, epNumber int) string {
 	if ep == "" {
 		return ""
 	}
-	if regexp.MustCompile(`[A-Za-z]`).MatchString(ep) {
+	if letterRegex.MatchString(ep) {
 		return "Episode " + ep + " of " + baseAnime.GetTitleSafe() + "."
 	}
 
@@ -173,11 +179,8 @@ func getOrdinal(n int) string {
 }
 
 func ExtractEpisodeInteger(s string) (int, bool) {
-	pattern := "[0-9]+"
-	regex := regexp.MustCompile(pattern)
-
 	// Find the first match in the input string.
-	match := regex.FindString(s)
+	match := numberRegex.FindString(s)
 
 	if match != "" {
 		// Convert the matched string to an integer.
@@ -195,11 +198,9 @@ func OffsetAnidbEpisode(s string, offset int) string {
 	if offset == 0 {
 		return s
 	}
-	pattern := "([0-9]+)"
-	regex := regexp.MustCompile(pattern)
 
 	// Replace the first matched integer with the incremented value.
-	result := regex.ReplaceAllStringFunc(s, func(matched string) string {
+	result := numberRegex.ReplaceAllStringFunc(s, func(matched string) string {
 		num, err := strconv.Atoi(matched)
 		if err == nil {
 			num = num + offset
