@@ -1,7 +1,9 @@
 package filecache
 
 import (
+	"bufio"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,10 +15,17 @@ import (
 )
 
 // CacheStore represents a single-process, file-based, key/value cache store.
+//
+// Values are kept as the JSON they were stored with, so a read decodes one entry and a save
+// copies bytes instead of encoding the whole bucket again.
 type CacheStore struct {
 	filePath string
 	mu       sync.Mutex
-	data     map[string]*cacheItem
+	data     map[string]*cacheItem // Items are never modified once stored
+	version  uint64                // Incremented on every change to data
+
+	saveMu       sync.Mutex // Held while writing the file, acquired before mu
+	savedVersion uint64     // Version of data the file holds
 }
 
 // Bucket represents a cache bucket with a name and TTL.
@@ -53,9 +62,13 @@ type Cacher struct {
 }
 
 type cacheItem struct {
-	Value      interface{} `json:"value"`
-	Expiration *time.Time  `json:"expiration,omitempty"`
-	UpdatedAt  *time.Time  `json:"updated_at,omitempty"`
+	Value      json.RawMessage `json:"value"`
+	Expiration *time.Time      `json:"expiration,omitempty"`
+	UpdatedAt  *time.Time      `json:"updated_at,omitempty"`
+}
+
+func (i *cacheItem) expired() bool {
+	return i.Expiration != nil && time.Now().After(*i.Expiration)
 }
 
 // NewCacher creates a new instance of Cacher.
@@ -121,14 +134,11 @@ func (c *Cacher) Set(bucket Bucket, key string, value interface{}) error {
 	if err != nil {
 		return err
 	}
-	store.mu.Lock()
-	defer store.mu.Unlock()
 	var expiration *time.Time
 	if bucket.ttl > 0 {
 		expiration = lo.ToPtr(time.Now().Add(bucket.ttl))
 	}
-	store.data[key] = &cacheItem{Value: value, Expiration: expiration}
-	return store.saveToFile()
+	return store.set(key, value, &cacheItem{Expiration: expiration})
 }
 
 func Range[T any](c *Cacher, bucket Bucket, f func(key string, value T) bool) error {
@@ -137,25 +147,25 @@ func Range[T any](c *Cacher, bucket Bucket, f func(key string, value T) bool) er
 		return err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
-
-	for key, item := range store.data {
-		if item.Expiration != nil && time.Now().After(*item.Expiration) {
-			delete(store.data, key)
-		} else {
-			itemVal, err := json.Marshal(item.Value)
-			if err != nil {
-				return err
+	err = func() error {
+		defer store.mu.Unlock()
+		for key, item := range store.data {
+			if item.expired() {
+				store.remove(key)
+				continue
 			}
 			var out T
-			err = json.Unmarshal(itemVal, &out)
-			if err != nil {
+			if err := json.Unmarshal(item.Value, &out); err != nil {
 				return err
 			}
 			if !f(key, out) {
 				break
 			}
 		}
+		return nil
+	}()
+	if err != nil {
+		return err
 	}
 
 	return store.saveToFile()
@@ -168,31 +178,24 @@ func (c *Cacher) Get(bucket Bucket, key string, out interface{}) (bool, error) {
 		return false, err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
 	item, ok := store.data[key]
-	if !ok {
-		return false, nil
+	expired := ok && item.expired()
+	if expired {
+		store.remove(key)
 	}
-	if item.Expiration != nil && time.Now().After(*item.Expiration) {
-		delete(store.data, key)
+	store.mu.Unlock()
+	if expired {
 		_ = store.saveToFile() // Ignore errors here
+	}
+	if !ok || expired {
 		return false, nil
 	}
-	data, err := json.Marshal(item.Value)
-	if err != nil {
-		return false, err
-	}
-	return true, json.Unmarshal(data, out)
+	return true, json.Unmarshal(item.Value, out)
 }
 
 func GetAll[T any](c *Cacher, bucket Bucket) (map[string]T, error) {
-	store, err := c.getStore(bucket.name)
-	if err != nil {
-		return nil, err
-	}
-
 	data := make(map[string]T)
-	err = Range(c, bucket, func(key string, value T) bool {
+	err := Range(c, bucket, func(key string, value T) bool {
 		data[key] = value
 		return true
 	})
@@ -200,10 +203,7 @@ func GetAll[T any](c *Cacher, bucket Bucket) (map[string]T, error) {
 		return nil, err
 	}
 
-	store.mu.Lock()
-	defer store.mu.Unlock()
-
-	return data, store.saveToFile()
+	return data, nil
 }
 
 // Delete deletes the value for the given key from the given bucket.
@@ -213,8 +213,8 @@ func (c *Cacher) Delete(bucket Bucket, key string) error {
 		return err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
-	delete(store.data, key)
+	store.remove(key)
+	store.mu.Unlock()
 	return store.saveToFile()
 }
 
@@ -224,21 +224,21 @@ func DeleteIf[T any](c *Cacher, bucket Bucket, cond func(key string, value T) bo
 		return err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
-
-	for key, item := range store.data {
-		itemVal, err := json.Marshal(item.Value)
-		if err != nil {
-			return err
+	err = func() error {
+		defer store.mu.Unlock()
+		for key, item := range store.data {
+			var out T
+			if err := json.Unmarshal(item.Value, &out); err != nil {
+				return err
+			}
+			if cond(key, out) {
+				store.remove(key)
+			}
 		}
-		var out T
-		err = json.Unmarshal(itemVal, &out)
-		if err != nil {
-			return err
-		}
-		if cond(key, out) {
-			delete(store.data, key)
-		}
+		return nil
+	}()
+	if err != nil {
+		return err
 	}
 
 	return store.saveToFile()
@@ -251,8 +251,9 @@ func (c *Cacher) Empty(bucket Bucket) error {
 		return err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
 	store.data = make(map[string]*cacheItem)
+	store.version++
+	store.mu.Unlock()
 	return store.saveToFile()
 }
 
@@ -278,10 +279,7 @@ func (c *Cacher) SetPerm(bucket PermanentBucket, key string, value interface{}) 
 	if err != nil {
 		return err
 	}
-	store.mu.Lock()
-	defer store.mu.Unlock()
-	store.data[key] = &cacheItem{Value: value, Expiration: nil, UpdatedAt: new(time.Now())} // No expiration
-	return store.saveToFile()
+	return store.set(key, value, &cacheItem{UpdatedAt: new(time.Now())}) // No expiration
 }
 
 // GetPerm retrieves the value for the given key from the permanent bucket (ignores expiration).
@@ -290,17 +288,11 @@ func (c *Cacher) GetPerm(bucket PermanentBucket, key string, out interface{}) (b
 	if err != nil {
 		return false, err
 	}
-	store.mu.Lock()
-	defer store.mu.Unlock()
-	item, ok := store.data[key]
+	item, ok := store.get(key)
 	if !ok {
 		return false, nil
 	}
-	data, err := json.Marshal(item.Value)
-	if err != nil {
-		return false, err
-	}
-	return true, json.Unmarshal(data, out)
+	return true, json.Unmarshal(item.Value, out)
 }
 
 // GetPermFresh retrieves the value for the given key only when it exists and was
@@ -312,9 +304,7 @@ func (c *Cacher) GetPermFresh(bucket PermanentBucket, key string, out interface{
 	if err != nil {
 		return false, err
 	}
-	store.mu.Lock()
-	defer store.mu.Unlock()
-	item, ok := store.data[key]
+	item, ok := store.get(key)
 	if !ok {
 		return false, nil
 	}
@@ -323,11 +313,7 @@ func (c *Cacher) GetPermFresh(bucket PermanentBucket, key string, out interface{
 			return false, nil
 		}
 	}
-	data, err := json.Marshal(item.Value)
-	if err != nil {
-		return false, err
-	}
-	return true, json.Unmarshal(data, out)
+	return true, json.Unmarshal(item.Value, out)
 }
 
 // DeletePerm deletes the value for the given key from the permanent bucket.
@@ -337,8 +323,8 @@ func (c *Cacher) DeletePerm(bucket PermanentBucket, key string) error {
 		return err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
-	delete(store.data, key)
+	store.remove(key)
+	store.mu.Unlock()
 	return store.saveToFile()
 }
 
@@ -363,7 +349,6 @@ func (c *Cacher) DeletePermOldest(bucket PermanentBucket) error {
 		return err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
 	oldestKey := ""
 	oldestTime := time.Now()
 	for key, item := range store.data {
@@ -376,7 +361,8 @@ func (c *Cacher) DeletePermOldest(bucket PermanentBucket) error {
 			oldestTime = updatedAt
 		}
 	}
-	delete(store.data, oldestKey)
+	store.remove(oldestKey)
+	store.mu.Unlock()
 	return store.saveToFile()
 }
 
@@ -387,8 +373,9 @@ func (c *Cacher) EmptyPerm(bucket PermanentBucket) error {
 		return err
 	}
 	store.mu.Lock()
-	defer store.mu.Unlock()
 	store.data = make(map[string]*cacheItem)
+	store.version++
+	store.mu.Unlock()
 	return store.saveToFile()
 }
 
@@ -415,19 +402,136 @@ func (cs *CacheStore) loadFromFile() error {
 		return nil
 	}
 
+	for key, item := range cs.data {
+		if item == nil {
+			delete(cs.data, key)
+		} else if len(item.Value) == 0 {
+			item.Value = json.RawMessage("null")
+		}
+	}
+
 	return nil
 }
 
+// get returns the item stored under key.
+func (cs *CacheStore) get(key string) (*cacheItem, bool) {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	item, ok := cs.data[key]
+	return item, ok
+}
+
+// set encodes value into item, stores it under key and saves the file.
+func (cs *CacheStore) set(key string, value interface{}, item *cacheItem) error {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("filecache: failed to encode cache data: %w", err)
+	}
+	item.Value = encoded
+
+	cs.mu.Lock()
+	cs.data[key] = item
+	cs.version++
+	cs.mu.Unlock()
+	return cs.saveToFile()
+}
+
+// remove deletes key from the store. The caller holds mu and saves the file afterwards.
+func (cs *CacheStore) remove(key string) {
+	if _, ok := cs.data[key]; ok {
+		delete(cs.data, key)
+		cs.version++
+	}
+}
+
+// saveToFile writes the store to its file and returns once the changes made before the call are
+// on disk. It does nothing when the file is up to date, which includes the case where a
+// concurrent call already wrote them. The caller must not hold mu.
 func (cs *CacheStore) saveToFile() error {
-	file, err := os.Create(cs.filePath)
+	cs.saveMu.Lock()
+	defer cs.saveMu.Unlock()
+
+	cs.mu.Lock()
+	version := cs.version
+	if version == cs.savedVersion {
+		cs.mu.Unlock()
+		return nil
+	}
+	data := maps.Clone(cs.data)
+	cs.mu.Unlock()
+
+	if err := writeCacheFile(cs.filePath, data); err != nil {
+		return err
+	}
+	cs.savedVersion = version
+	return nil
+}
+
+// writeCacheFile replaces the file at path in one step, so a crash or a full disk during the write
+// leaves the previous cache instead of a truncated file that would be discarded on the next load.
+func writeCacheFile(path string, data map[string]*cacheItem) (err error) {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return fmt.Errorf("filecache: failed to create cache file: %w", err)
 	}
-	defer file.Close()
+	defer func() {
+		if err != nil {
+			_ = file.Close()
+			_ = os.Remove(file.Name())
+		}
+	}()
 
-	if err := json.NewEncoder(file).Encode(cs.data); err != nil {
+	w := bufio.NewWriterSize(file, 64*1024)
+	if err := encodeCacheItems(w, data); err != nil {
 		return fmt.Errorf("filecache: failed to encode cache data: %w", err)
 	}
+	if err := w.Flush(); err != nil {
+		return fmt.Errorf("filecache: failed to write cache file: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("filecache: failed to write cache file: %w", err)
+	}
+	if err := os.Rename(file.Name(), path); err != nil {
+		return fmt.Errorf("filecache: failed to replace cache file: %w", err)
+	}
+	return nil
+}
+
+// encodeCacheItems writes data as a JSON object of cacheItem, copying the values as they are.
+func encodeCacheItems(w *bufio.Writer, data map[string]*cacheItem) error {
+	// Write errors are sticky in bufio.Writer and reported by Flush.
+	_ = w.WriteByte('{')
+	first := true
+	for key, item := range data {
+		if !first {
+			_ = w.WriteByte(',')
+		}
+		first = false
+
+		encodedKey, err := json.Marshal(key)
+		if err != nil {
+			return err
+		}
+		_, _ = w.Write(encodedKey)
+		_, _ = w.WriteString(`:{"value":`)
+		_, _ = w.Write(item.Value)
+		for _, field := range []struct {
+			name string
+			at   *time.Time
+		}{{"expiration", item.Expiration}, {"updated_at", item.UpdatedAt}} {
+			if field.at == nil {
+				continue
+			}
+			encoded, err := json.Marshal(field.at)
+			if err != nil {
+				return err
+			}
+			_, _ = w.WriteString(`,"` + field.name + `":`)
+			_, _ = w.Write(encoded)
+		}
+		_ = w.WriteByte('}')
+	}
+	_, _ = w.WriteString("}\n")
 	return nil
 }
 
