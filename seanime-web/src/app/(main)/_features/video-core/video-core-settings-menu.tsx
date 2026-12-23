@@ -602,7 +602,7 @@ export function VideoCoreSettingsMenu() {
                             }}
                             value={VOLUME_BOOST_OPTIONS.some(o => o.value === volumeBoost) ? volumeBoost : null}
                         />
-                        <p className="text-[--muted] text-sm px-2 pt-2">Shift + Up/Down to adjust</p>
+                        <p className="text-(--muted) text-sm px-2 pt-2">Shift + Up/Down to adjust</p>
                     </VideoCoreMenuOption>
                     <VideoCoreMenuOption title="Auto Play" icon={IoCaretForwardCircleOutline}>
                         <VideoCoreSettingSelect

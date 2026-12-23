@@ -22,7 +22,7 @@ export const SliderAnatomy = {
     track: cva([
         "UI-Slider__track",
         // hide overflow to make range rounded
-        "relative grow bg-[--border] h-[3px] rounded overflow-hidden",
+        "relative grow bg-(--border) h-[3px] rounded overflow-hidden",
     ]),
     thumb: cva([
         "UI-Slider__thumb",
