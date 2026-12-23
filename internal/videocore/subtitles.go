@@ -11,16 +11,24 @@ import (
 	"github.com/imroc/req/v3"
 )
 
-func (vc *VideoCore) FetchAndConvertSubsTo(url string, to int) (string, error) {
-	client := req.C()
-	client.SetTimeout(30 * time.Second)
-	resp := client.Get(url).Do()
-
-	if resp.IsErrorState() {
-		return "", errors.New("failed to fetch subtitle file")
+// downloadSubtitles returns the content of a subtitle file.
+func downloadSubtitles(url string) (string, error) {
+	resp := req.C().SetTimeout(30 * time.Second).Get(url).Do()
+	// IsErrorState is false when there was no response at all
+	if resp.Err != nil {
+		return "", fmt.Errorf("failed to fetch subtitle file: %w", resp.Err)
 	}
+	if resp.IsErrorState() {
+		return "", fmt.Errorf("failed to fetch subtitle file: %s", resp.Status)
+	}
+	return resp.String(), nil
+}
 
-	payload := resp.String()
+func (vc *VideoCore) FetchAndConvertSubsTo(url string, to int) (string, error) {
+	payload, err := downloadSubtitles(url)
+	if err != nil {
+		return "", err
+	}
 
 	from := mkvparser.SubtitleTypeUnknown
 
