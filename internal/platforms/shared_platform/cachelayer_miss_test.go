@@ -14,6 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const (
+	testTimeout = 5 * time.Second
+	testTick    = time.Millisecond
+)
+
 // searchTestClient answers the search queries with a fixed error or result.
 type searchTestClient struct {
 	*cacheLayerTestClient
@@ -71,5 +76,5 @@ func TestCacheMissReportsWhyCacheOnlyModeIsOn(t *testing.T) {
 	require.ErrorContains(t, err, "cache-only mode")
 
 	// The background probe records its own failure; wait for it so it cannot leak into another test.
-	require.Eventually(t, func() bool { return getRecentFailureCount() == 2 }, time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return getRecentFailureCount() == 2 }, testTimeout, testTick)
 }

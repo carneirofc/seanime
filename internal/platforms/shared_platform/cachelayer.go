@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"seanime/internal/api/anilist"
 	"seanime/internal/events"
 	"seanime/internal/util"
@@ -337,12 +338,7 @@ func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...s
 				if !ShouldCache.Load() {
 					return
 				}
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache custom query result")
 				}
 			}()
@@ -355,12 +351,7 @@ func (c *CacheLayer) CustomQuery(body []byte, logger *zerolog.Logger, token ...s
 			c.checkAndUpdateWorkingState(err)
 			if err == nil {
 				// Cache the result for future use with bounded size
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache background custom query result")
 				}
 			}
@@ -575,9 +566,10 @@ func (c *CacheLayer) generateCacheKey(params ...interface{}) string {
 				}
 			}
 			slices.Sort(tmp)
-			keyParts = append(keyParts, tmp...)
+			// Bracketed so that the same values in a neighbouring list give another key
+			keyParts = append(keyParts, fmt.Sprintf("%q", tmp))
 		default:
-			keyParts = append(keyParts, fmt.Sprintf("%v", param))
+			keyParts = append(keyParts, formatCacheKeyPart(reflect.ValueOf(param)))
 		}
 	}
 	return lo.Reduce(keyParts, func(acc, item string, _ int) string {
@@ -586,6 +578,26 @@ func (c *CacheLayer) generateCacheKey(params ...interface{}) string {
 		}
 		return acc + "-" + item
 	}, "")
+}
+
+// formatCacheKeyPart formats the value v points to, such as a *MediaFormat or a []*MediaSort.
+// Formatting the pointer itself would put a memory address in the key, which never matches again.
+func formatCacheKeyPart(v reflect.Value) string {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return "nil"
+		}
+		return formatCacheKeyPart(v.Elem())
+	case reflect.Slice:
+		parts := make([]string, 0, v.Len())
+		for i := range v.Len() {
+			parts = append(parts, formatCacheKeyPart(v.Index(i)))
+		}
+		return fmt.Sprintf("%q", parts)
+	default:
+		return fmt.Sprint(v)
+	}
 }
 
 // setLastCollectionUpdate / lastCollectionUpdateTime guard the collection-tracking timestamp.
@@ -790,6 +802,14 @@ func networkFirstGet[T any](c *CacheLayer, bucketName string, cacheKey string, n
 
 	c.logger.Debug().Str("bucket", bucketName).Str("key", cacheKey).Msg("anilist cache: Serving from cache")
 	return &cached, nil
+}
+
+// setBounded caches a list or search result, dropping the oldest one when the bucket is full.
+func (c *CacheLayer) setBounded(bucket filecache.PermanentBucket, cacheKey string, data interface{}) error {
+	if count, err := c.fileCacher.CountPerm(bucket); err == nil && count >= maxNonCollectionCacheEntries {
+		_ = c.fileCacher.DeletePermOldest(bucket)
+	}
+	return c.fileCacher.SetPerm(bucket, cacheKey, data)
 }
 
 // boundedCacheSet caches data with a limit on non-collection entries
@@ -1038,12 +1058,7 @@ func networkFirstGetWithBoundedCache[T any](c *CacheLayer, bucketName string, ca
 			// Cache the successful result with bounded size
 			go func() {
 				// For list/search results, always apply bounded caching
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache bounded result")
 				}
 			}()
@@ -1056,12 +1071,7 @@ func networkFirstGetWithBoundedCache[T any](c *CacheLayer, bucketName string, ca
 			c.checkAndUpdateWorkingState(err)
 			if err == nil && res != nil {
 				// Cache the result for future use with bounded size
-				allData, err := filecache.GetAll[interface{}](c.fileCacher, filecache.NewBucket(bucket.Name(), 0))
-				if err == nil && len(allData) >= maxNonCollectionCacheEntries {
-					_ = c.fileCacher.DeletePermOldest(bucket)
-				}
-
-				if err := c.fileCacher.SetPerm(bucket, cacheKey, res); err != nil {
+				if err := c.setBounded(bucket, cacheKey, res); err != nil {
 					c.logger.Warn().Err(err).Msg("anilist cache: Failed to cache background bounded result")
 				}
 			}
@@ -1239,7 +1249,7 @@ func (c *CacheLayer) AnimeDetailsByID(ctx context.Context, id *int, interceptors
 }
 
 func (c *CacheLayer) ListAnime(ctx context.Context, page *int, search *string, perPage *int, sort []*anilist.MediaSort, status []*anilist.MediaStatus, genres []*string, tags []*string, averageScoreGreater *int, season *anilist.MediaSeason, seasonYear *int, format *anilist.MediaFormat, isAdult *bool, interceptors ...clientv2.RequestInterceptor) (*anilist.ListAnime, error) {
-	cacheKey := c.generateCacheKey(page, search, perPage, sort, status, genres, averageScoreGreater, season, seasonYear, format, isAdult)
+	cacheKey := c.generateCacheKey(page, search, perPage, sort, status, genres, tags, averageScoreGreater, season, seasonYear, format, isAdult)
 	return networkFirstGetWithBoundedCache(c, ListAnimeBucket, cacheKey, func() (*anilist.ListAnime, error) {
 		return c.anilistClientRef.Get().ListAnime(ctx, page, search, perPage, sort, status, genres, tags, averageScoreGreater, season, seasonYear, format, isAdult, interceptors...)
 	})
