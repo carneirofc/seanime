@@ -202,8 +202,8 @@ start_server() {
 	# survives this script — and the browser — exiting. The inner `exec` keeps $$
 	# pointing at the server itself, so the pidfile holds the server's pid rather
 	# than a wrapper's.
-	starter=nohup
-	if have setsid; then starter=setsid; fi
+	starter='nohup'
+	if have setsid; then starter='setsid'; fi
 	"$starter" sh -c 'echo $$ >"$1"; exec "$2" --datadir "$3"' \
 		sh "$PIDFILE" "$SEANIME_BIN" "$SEANIME_DATA_DIR" \
 		>>"$logfile" 2>&1 </dev/null &
@@ -272,13 +272,18 @@ open_url() {
 			;;
 		esac
 	fi
-	for opener in xdg-open gio kde-open x-www-browser sensible-browser; do
-		have "$opener" || continue
-		if [ "$opener" = gio ]; then
-			exec gio open "$url"
+	opener=''
+	for candidate in xdg-open gio kde-open x-www-browser sensible-browser; do
+		if have "$candidate"; then
+			opener=$candidate
+			break
 		fi
-		exec "$opener" "$url"
 	done
+	case "$opener" in
+	'') ;;
+	gio) exec gio open "$url" ;;
+	*) exec "$opener" "$url" ;;
+	esac
 	die "Found no way to open a browser. Open ${url} yourself, or set SEANIME_BROWSER_CMD in ${SEANIME_ENV_FILE}."
 }
 

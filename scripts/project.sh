@@ -2,9 +2,11 @@
 # stay the cross-platform interface; these scripts are the Arch one.
 # shellcheck shell=bash
 
+# shellcheck disable=SC2034 # part of the contract in lib.sh
 NAME=seanime
 # The pacman packages setup, dev, build and install need (`scripts/setup.sh --deps`).
 # ffmpeg is for on-the-fly transcoding at run time.
+# shellcheck disable=SC2034 # read by setup.sh
 DEPS=(git go nodejs npm ffmpeg)
 
 # Whether the checkout needs scripts/setup.sh: never set up, or package-lock.json changed since.
