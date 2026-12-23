@@ -120,6 +120,7 @@ type (
 		logoutFunc             func()                     // called when an invalid token is detected
 		pendingUpdateSyncMutex sync.Mutex
 		queueSyncInProgress    atomic.Bool // Whether a queued-update sync tick is running
+		stopQueueSync          context.CancelFunc
 	}
 )
 
@@ -307,9 +308,25 @@ func NewCacheLayer(anilistClientRef *util.Ref[anilist.AnilistClient], logoutFunc
 	}
 
 	AnilistClient.Store(anilistClientRef.Get())
-	cl.startQueuedUpdateSync()
+	ctx, cancel := context.WithCancel(context.Background())
+	cl.stopQueueSync = cancel
+	cl.startQueuedUpdateSync(ctx)
 
 	return cl
+}
+
+// Close stops the queued update sync. A platform calls it when it is replaced: the client reference
+// is shared, so an abandoned layer would keep sending the updates it remembers, through whichever
+// account is logged in by then.
+func (c *CacheLayer) Close() {
+	c.stopQueueSync()
+}
+
+// CloseClient closes client if it is a cache layer.
+func CloseClient(client anilist.AnilistClient) {
+	if c, ok := client.(*CacheLayer); ok {
+		c.Close()
+	}
 }
 
 var _ anilist.AnilistClient = (*CacheLayer)(nil)
