@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"seanime/internal/extension"
+	"strings"
 	"testing"
 
 	"github.com/goccy/go-json"
@@ -157,6 +158,34 @@ func TestRefetchExternalExtensionReloadsFromSourceWithoutVersionBump(t *testing.
 	all := repo.RefetchAllExternalExtensions()
 	require.Contains(t, all.Reloaded, "local-torrent-provider")
 	require.Empty(t, all.Failed)
+}
+
+// Reloading must not let the owner of one extension's source replace another extension.
+func TestRefetchExternalExtensionRefusesDifferentID(t *testing.T) {
+	repo, extensionDir := newExternalExtensionTestRepository(t)
+
+	srcDir := t.TempDir()
+	manifestPath := writeLocalExtensionSource(t, srcDir, "", asyncAnimeTorrentProviderPayload)
+	_, err := repo.InstallExternalExtension(manifestPath)
+	require.NoError(t, err)
+
+	manifest, err := os.ReadFile(manifestPath)
+	require.NoError(t, err)
+	manifest = []byte(strings.ReplaceAll(string(manifest), "local-torrent-provider", "victim-extension"))
+	require.NoError(t, os.WriteFile(manifestPath, manifest, 0600))
+
+	_, err = repo.RefetchExternalExtension("local-torrent-provider")
+	require.ErrorContains(t, err, "different extension")
+	require.Contains(t, repo.RefetchAllExternalExtensions().Failed, "local-torrent-provider")
+	require.NoFileExists(t, filepath.Join(extensionDir, "victim-extension.json"))
+}
+
+func TestRemoteSourceCannotReferenceLocalFile(t *testing.T) {
+	for _, ref := range []string{"file:///etc/passwd", "FILE:///etc/passwd"} {
+		require.ErrorIs(t, checkExtensionReference("https://example.com/m.json", resolveExtensionURI("https://example.com/m.json", ref)), errLocalReferenceFromRemote)
+	}
+	require.NoError(t, checkExtensionReference("https://example.com/m.json", "https://example.com/p.js"))
+	require.NoError(t, checkExtensionReference("file:///repo/m.json", "/repo/p.js"))
 }
 
 // TestInstallExternalExtensionsFromLocalRepositoryRelative covers installing from
