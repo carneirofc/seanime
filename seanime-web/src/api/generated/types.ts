@@ -6019,6 +6019,7 @@ export type Updater_ReleaseAsset = {
     uploaded: boolean
     size: number
     browser_download_url: string
+    digest?: string
 }
 
 /**
