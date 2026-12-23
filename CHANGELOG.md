@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🚨 lint: Code from the upstream picks passes golangci-lint's `errcheck` again: ignored `Close`, `resolve` and `reject` errors are discarded explicitly. No behaviour change.
 - 🦺 deps: The Security workflow's vulnerability findings are fixed. Go: brotli 1.2.7, go-jose 4.1.6, gobwas/ws 1.6.1, klauspost/compress 1.20.2, echo 4.16.3, pion/dtls 3.1.14 and `golang.org/x/net` 0.64.0. CI builds on Go 1.27.5, which fixes three `net/http` vulnerabilities in 1.27.2. npm (lockfile only): cross-spawn 7.1.2, follow-redirects 1.16.3, parse5 8.1.1 and zod 4.6.7. The unused `streamcache` dependency is gone.
 - 🦺 plugins: Approving a plugin's settings change covers only that exact value. The prompt shortens long values, and the shortened text also identified the approval, so for three minutes a different value with the same beginning was saved without asking again.
 - 💄 player: The playback-speed slider's track is visible (it used Tailwind 3 class syntax).

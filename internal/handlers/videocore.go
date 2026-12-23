@@ -103,7 +103,7 @@ func (h *Handler) HandleVideoCoreSaveScreenshot(c echo.Context) error {
 	if err != nil {
 		return h.RespondWithError(c, fmt.Errorf("failed to open screenshot directory: %w", err))
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	if err := root.WriteFile(req.Filename, data, 0644); err != nil {
 		return h.RespondWithError(c, fmt.Errorf("failed to write file: %w", err))
 	}

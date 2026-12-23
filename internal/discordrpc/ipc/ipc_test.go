@@ -21,8 +21,8 @@ func TestRead(t *testing.T) {
 	activity := `{"cmd":"SET_ACTIVITY","data":{"name":"Seanime"},"evt":null,"nonce":"abc"}`
 
 	client, server := net.Pipe()
-	defer client.Close()
-	defer server.Close()
+	defer func() { _ = client.Close() }()
+	defer func() { _ = server.Close() }()
 
 	go func() {
 		// split the first frame and send the second right after it

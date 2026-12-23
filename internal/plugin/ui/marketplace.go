@@ -61,7 +61,7 @@ func (m *MarketplaceManager) jsGetMarketplaceUrl() goja.Value {
 			}
 			m.ctx.UnregisterEventListener(listener.ID)
 			m.ctx.scheduler.ScheduleAsync(func() error {
-				resolve(vm.ToValue(payload.URL))
+				_ = resolve(vm.ToValue(payload.URL))
 				return nil
 			})
 		})
@@ -110,7 +110,7 @@ func (m *MarketplaceManager) jsSetMarketplaceUrl(url string) goja.Value {
 		})
 
 		m.ctx.scheduler.ScheduleAsync(func() error {
-			resolve(vm.ToValue(true))
+			_ = resolve(vm.ToValue(true))
 			return nil
 		})
 	}()
@@ -120,7 +120,7 @@ func (m *MarketplaceManager) jsSetMarketplaceUrl(url string) goja.Value {
 
 func (m *MarketplaceManager) rejectAsync(reject func(reason interface{}) error, err error) {
 	m.ctx.scheduler.ScheduleAsync(func() error {
-		reject(goja_bindings.NewErrorString(m.ctx.vm, err.Error()))
+		_ = reject(goja_bindings.NewErrorString(m.ctx.vm, err.Error()))
 		return nil
 	})
 }
