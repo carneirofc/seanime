@@ -44,7 +44,7 @@ func EnableCrashRecording(dir string) {
 	if err != nil {
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	_ = debug.SetCrashOutput(file, debug.CrashOptions{})
 }
