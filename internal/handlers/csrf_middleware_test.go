@@ -82,6 +82,10 @@ func TestCsrfOriginCheckMiddleware(t *testing.T) {
 			headers: map[string]string{"Origin": "https://evil.example"}, wantAllow: true,
 		},
 		{
+			name: "user-facing nakama paths are checked", method: http.MethodPost, path: "/api/v1/nakama/room/create",
+			headers: map[string]string{"Origin": "https://evil.example"}, wantAllow: false,
+		},
+		{
 			name: "non-api paths exempt", method: http.MethodPost, path: "/events",
 			headers: map[string]string{"Origin": "https://evil.example"}, wantAllow: true,
 		},
