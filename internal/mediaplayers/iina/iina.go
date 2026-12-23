@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os/exec"
 	"seanime/internal/mediaplayers/mpvipc"
+	"seanime/internal/security"
 	"seanime/internal/util"
 	"seanime/internal/util/result"
 	"strings"
@@ -644,7 +645,7 @@ func (i *Iina) createCmd(filePath string, args ...string) (*exec.Cmd, error) {
 	}
 
 	if filePath != "" {
-		args = append(args, filePath)
+		args = append(args, security.PositionalArg(filePath))
 	}
 
 	binaryPath := i.GetExecutablePath()

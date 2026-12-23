@@ -89,3 +89,17 @@ func TestValidateExecutablePath(t *testing.T) {
 		assert.Equal(t, path, resolved)
 	})
 }
+
+func TestPositionalArgIsNeverAnOption(t *testing.T) {
+	for value, want := range map[string]string{
+		"--script=/tmp/x.lua":  "./--script=/tmp/x.lua",
+		"-":                    "./-",
+		"/media/- Show/01.mkv": "/media/- Show/01.mkv",
+		"https://example.com":  "https://example.com",
+		"":                     "",
+	} {
+		if got := PositionalArg(value); got != want {
+			t.Errorf("PositionalArg(%q) = %q, want %q", value, got, want)
+		}
+	}
+}

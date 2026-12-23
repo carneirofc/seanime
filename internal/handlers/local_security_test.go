@@ -870,3 +870,18 @@ func TestTorrentClientActionContainsDestination(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, rec.Code, action)
 	}
 }
+
+func TestPlaybackPlayVideoContainsPath(t *testing.T) {
+	h := &Handler{App: &core.App{Config: &core.Config{}, Settings: &models.Settings{Library: &models.LibrarySettings{LibraryPath: t.TempDir()}}}}
+	withCapabilities(t)
+
+	for _, target := range []string{"/etc/passwd", "--script=/tmp/x.lua", "http://127.0.0.1:8080/", "av://lavfi:testsrc"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/playback-manager/play", strings.NewReader(`{"path":"`+target+`"}`))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+
+		err := h.HandlePlaybackPlayVideo(echo.New().NewContext(req, rec))
+		assert.ErrorIs(t, err, errGuardResponseWritten, target)
+		assert.Equal(t, http.StatusForbidden, rec.Code, target)
+	}
+}
