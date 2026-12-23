@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goccy/go-json"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 )
@@ -89,6 +88,7 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 	}
 
 	if serveWeb {
+		e.Use(webBundleMiddlewares(app, distFS)...)
 		e.Use(middleware.StaticWithConfig(middleware.StaticConfig{
 			Filesystem: http.FS(distFS),
 			HTML5:      true,
@@ -139,18 +139,6 @@ func embeddedWebDist(webFS fs.FS) (fs.FS, bool) {
 		return nil, false
 	}
 	return distFS, true
-}
-
-type CustomJSONSerializer struct{}
-
-func (j *CustomJSONSerializer) Serialize(c echo.Context, i interface{}, indent string) error {
-	enc := json.NewEncoder(c.Response())
-	return enc.Encode(i)
-}
-
-func (j *CustomJSONSerializer) Deserialize(c echo.Context, i interface{}) error {
-	dec := json.NewDecoder(c.Request().Body)
-	return dec.Decode(i)
 }
 
 func RunEchoServer(app *App, e *echo.Echo) {

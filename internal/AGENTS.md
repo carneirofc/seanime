@@ -88,6 +88,8 @@ entrypoints, and how backend changes flow to the frontend.
 ## HTTP API + Events
 
 - Echo instantiated in `internal/core/echo.go` with JSON serialization overrides.
+- `CustomJSONSerializer` (`echo_json.go`) gzips JSON responses for non-loopback clients. There is no
+  global compression middleware on purpose: it would wrap media streams, proxies and SSE.
 - Routes registered in `internal/handlers`, mounted under `/api`.
 - Event streams served under `/events` (websocket/SSE handlers in `internal/handlers`).
 
@@ -97,6 +99,9 @@ entrypoints, and how backend changes flow to the frontend.
 - `internal/core/echo.go` mounts the embedded `web/` filesystem with HTML5 fallback routing.
   `embeddedWebDist` decides whether there is a UI by probing for `web/index.html`, since
   `fs.Sub` never fails on missing content.
+- `echo_bundle.go` sets the bundle's cache headers and compresses it. Same policy as
+  `deploy/docker/Caddyfile.decoupled`: `/static/` file names are content-hashed and cached for good,
+  everything else is revalidated (by ETag here). Keep the two in sync.
 - API-only (`-tags=noembedweb`): no static UI and no COOP/COEP headers; a separate web
   server serves the bundle on the same origin (`../deploy/README.md`, "Serving the UI
   separately"). In OIDC mode it gates the bundle through `GET /api/v1/auth/session-check`
