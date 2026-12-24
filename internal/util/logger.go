@@ -33,14 +33,19 @@ const (
 )
 
 // Stores logs from all loggers. Used to write logs to a file when WriteGlobalLogBufferToFile is called.
-// It is reset after writing to a file.
+// What was written to the file is removed from it.
 //
 // Every logger NewLogger hands out writes here, from whichever goroutine is logging, so the buffer
 // guards itself. The mutex below used to be taken only by the drain, leaving the writes themselves
 // racing — which the race detector reports against any two goroutines that log at the same time.
 var logBuffer syncBuffer
 
-// syncBuffer is a bytes.Buffer that is safe for concurrent writers.
+// maxLogBufferBytes limits the log buffer when nothing drains it: the mobile app has no log
+// file and only reads the tail for crash reports, and writing the file can keep failing. The
+// server drains it every few seconds, long before it is full.
+const maxLogBufferBytes = 8 << 20
+
+// syncBuffer is a bytes.Buffer that is safe for concurrent writers and limited in size.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -49,21 +54,27 @@ type syncBuffer struct {
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buf.Write(p)
+	n, err := b.buf.Write(p)
+	if b.buf.Len() > maxLogBufferBytes {
+		b.dropOldest()
+	}
+	return n, err
 }
 
-// WriteTo drains the buffer into w.
+// dropOldest halves the buffer, so that the next lines do not each have to make room, and
+// keeps it starting with a whole line.
+func (b *syncBuffer) dropOldest() {
+	b.buf.Next(b.buf.Len() - maxLogBufferBytes/2)
+	if i := bytes.IndexByte(b.buf.Bytes(), '\n'); i >= 0 {
+		b.buf.Next(i + 1)
+	}
+}
+
+// WriteTo drains the buffer into w. What could not be written stays in the buffer.
 func (b *syncBuffer) WriteTo(w io.Writer) (int64, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.WriteTo(w)
-}
-
-// Reset empties the buffer.
-func (b *syncBuffer) Reset() {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.buf.Reset()
 }
 
 // Tail returns a copy of the last n bytes without consuming them.
@@ -118,7 +129,6 @@ func WriteGlobalLogBufferToFile(file *os.File) {
 	if _, err := logBuffer.WriteTo(file); err != nil {
 		fmt.Print("Failed to write log buffer to file")
 	}
-	logBuffer.Reset()
 }
 
 // GlobalLogBufferTail returns a copy of the last n bytes of the log buffer without consuming it.

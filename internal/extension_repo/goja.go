@@ -9,6 +9,7 @@ import (
 	"seanime/internal/events"
 	"seanime/internal/extension"
 	goja_bindings "seanime/internal/goja/goja_bindings"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/library/anime"
 	"seanime/internal/plugin"
 	"sync"
@@ -28,7 +29,7 @@ import (
 // GojaExtension is stored in the repository extension map, giving access to the VMs.
 // Current use: Kill the VM when the extension is unloaded.
 type GojaExtension interface {
-	PutVM(*goja.Runtime)
+	PutVM(*goja_runtime.VM)
 	ClearInterrupt()
 	GetExtension() *extension.Extension
 }
@@ -59,8 +60,8 @@ func BindUserConfig(vm *goja.Runtime, ext *extension.Extension, logger *zerolog.
 }
 
 // ShareBinds binds the shared bindings to the VM
-// This is called once per VM
-func ShareBinds(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, wsEventManager events.WSEventManagerInterface) {
+// This is called once per VM. The owner runs what the bindings do asynchronously.
+func ShareBinds(vm *goja.Runtime, owner goja_runtime.Owner, logger *zerolog.Logger, ext *extension.Extension, wsEventManager events.WSEventManagerInterface) {
 	registry := new(gojarequire.Registry)
 	registry.Enable(vm)
 
@@ -74,7 +75,7 @@ func ShareBinds(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extensi
 	}{
 		{"url", func(vm *goja.Runtime) error { gojaurl.Enable(vm); return nil }},
 		{"buffer", func(vm *goja.Runtime) error { gojabuffer.Enable(vm); return nil }},
-		{"ChromeDP", func(vm *goja.Runtime) error { goja_bindings.BindChromeDP(vm); return nil }},
+		{"ChromeDP", func(vm *goja.Runtime) error { goja_bindings.BindChromeDP(vm, owner); return nil }},
 		{"console", func(vm *goja.Runtime) error {
 			goja_bindings.BindConsoleWithWS(ext, vm, logger, wsEventManager)
 			return nil
@@ -155,7 +156,7 @@ func ShareBinds(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extensi
 	})
 
 	vm.Set("$sleep", func(milliseconds int64) {
-		time.Sleep(time.Duration(milliseconds) * time.Millisecond)
+		owner.Sleep(time.Duration(milliseconds) * time.Millisecond)
 	})
 
 	vm.Set("$arrayOf", func(model any) any {

@@ -93,6 +93,94 @@ func TestRemoveReplacedFiles(t *testing.T) {
 	assert.ElementsMatch(t, []string{"seanime", "notes.old", "photos.old"}, names)
 }
 
+func writeTestFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+	}
+}
+
+func readTestFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := make(map[string]string)
+	require.NoError(t, filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || path == dir {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			files[filepath.ToSlash(rel)+"/"] = ""
+			return nil
+		}
+		content, err := os.ReadFile(path)
+		files[filepath.ToSlash(rel)] = string(content)
+		return err
+	}))
+	return files
+}
+
+func TestInstallRelease(t *testing.T) {
+	su := &SelfUpdater{logger: util.NewLogger()}
+
+	t.Run("replaces the release files only", func(t *testing.T) {
+		exeDir, newDir := t.TempDir(), t.TempDir()
+		writeTestFiles(t, exeDir, map[string]string{"seanime": "old", "LICENSE": "license", "notes": "mine"})
+		writeTestFiles(t, newDir, map[string]string{"seanime": "new", "docs/README": "readme"})
+
+		replaced, err := su.installRelease(newDir, exeDir, "seanime", 0)
+		require.NoError(t, err)
+		assert.Equal(t, []string{filepath.Join(exeDir, "seanime")}, replaced)
+		assert.Equal(t, map[string]string{
+			"seanime": "new", "seanime.old": "old", "LICENSE": "license", "notes": "mine",
+			"docs/": "", "docs/README": "readme",
+		}, readTestFiles(t, exeDir))
+	})
+
+	t.Run("restores a partly installed release", func(t *testing.T) {
+		exeDir, newDir := t.TempDir(), t.TempDir()
+		// "zlast" comes last and cannot be renamed: a directory with content is in the way.
+		installed := map[string]string{"seanime": "old", "LICENSE": "old license", "zlast": "old", "zlast.old/keep": ""}
+		writeTestFiles(t, exeDir, installed)
+		writeTestFiles(t, newDir, map[string]string{
+			"seanime": "new", "LICENSE": "new license", "docs/README": "readme", "zlast": "new",
+		})
+		before := readTestFiles(t, exeDir)
+
+		_, err := su.installRelease(newDir, exeDir, "seanime", 0)
+		require.Error(t, err)
+		assert.Equal(t, before, readTestFiles(t, exeDir))
+	})
+
+	t.Run("restores a partly written executable", func(t *testing.T) {
+		exeDir, newDir := t.TempDir(), t.TempDir()
+		writeTestFiles(t, exeDir, map[string]string{"seanime": "old"})
+		// Opening a directory works and reading it fails, after the destination was created.
+		require.NoError(t, os.Mkdir(filepath.Join(newDir, "target"), 0o700))
+		if err := os.Symlink("target", filepath.Join(newDir, "seanime")); err != nil {
+			t.Skip("symlinks are not available")
+		}
+
+		_, err := su.installRelease(newDir, exeDir, "seanime", 0)
+		require.Error(t, err)
+		assert.Equal(t, map[string]string{"seanime": "old"}, readTestFiles(t, exeDir))
+	})
+
+	t.Run("changes nothing without a new executable", func(t *testing.T) {
+		exeDir, newDir := t.TempDir(), t.TempDir()
+		writeTestFiles(t, exeDir, map[string]string{"seanime": "old", "LICENSE": "old"})
+		writeTestFiles(t, newDir, map[string]string{"LICENSE": "new"})
+
+		_, err := su.installRelease(newDir, exeDir, "seanime", 0)
+		require.ErrorIs(t, err, os.ErrNotExist)
+		assert.Equal(t, map[string]string{"seanime": "old", "LICENSE": "old"}, readTestFiles(t, exeDir))
+	})
+}
+
 func TestWithoutUpdateFlag(t *testing.T) {
 	assert.Equal(t,
 		[]string{"seanime", "--datadir", "/data", "--port=1", "update"},

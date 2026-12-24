@@ -2,9 +2,13 @@ package goja_bindings
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/dop251/goja"
 	"github.com/stretchr/testify/require"
@@ -66,15 +70,16 @@ func TestFetchRedirectOptions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			vm := goja.New()
-			fetch := BindFetch("", vm, []string{"*"})
+			owner := newTestVM(t)
+			vm := owner.Runtime
+			fetch := BindFetch("", vm, owner, []string{"*"})
 			defer fetch.Close()
 
 			val, err := vm.RunString(fmt.Sprintf(`fetch(%q, { redirect: %q })`, server.URL+"/redirect", tt.redirect))
 			require.NoError(t, err)
 
 			promise := requirePromise(t, val)
-			waitForPromiseState(t, promise, tt.expectedState)
+			awaitPromiseState(t, owner, promise, tt.expectedState)
 
 			if tt.expectedState == goja.PromiseStateRejected {
 				require.Contains(t, promise.Result().String(), tt.errorContains)
@@ -95,15 +100,85 @@ func TestFetchKeepsWorkingAfterAResponsePanics(t *testing.T) {
 	}))
 	defer server.Close()
 
-	vm := goja.New()
-	fetch := BindFetch("", vm, []string{"*"})
+	owner := newTestVM(t)
+	fetch := BindFetch("", owner.Runtime, owner, []string{"*"})
 	defer fetch.Close()
 
-	fetch.vmResponseCh <- func() { panic("broken response") }
+	fetch.respond(func() { panic("broken response") })
 
-	val, err := vm.RunString(fmt.Sprintf(`fetch(%q)`, server.URL))
+	val, err := owner.Runtime.RunString(fmt.Sprintf(`fetch(%q)`, server.URL))
 	require.NoError(t, err)
-	waitForPromiseState(t, requirePromise(t, val), goja.PromiseStateFulfilled)
+	awaitPromiseState(t, owner, requirePromise(t, val), goja.PromiseStateFulfilled)
+}
+
+// Requests overlap on the network although only one goroutine at a time runs JavaScript.
+func TestFetchSendsRequestsConcurrently(t *testing.T) {
+	const requests = 8
+	var arrived atomic.Int32
+	all := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if arrived.Add(1) == requests {
+			close(all)
+		}
+		select {
+		case <-all:
+			_, _ = w.Write([]byte(r.URL.Path))
+		case <-time.After(3 * time.Second):
+			w.WriteHeader(http.StatusGatewayTimeout)
+		}
+	}))
+	defer server.Close()
+
+	owner := newTestVM(t)
+	fetch := BindFetch("", owner.Runtime, owner)
+	defer fetch.Close()
+
+	val, err := owner.Runtime.RunString(fmt.Sprintf(`
+		Promise.all(Array.from({ length: %d }, async (_, i) => {
+			const res = await fetch(%q + "/" + i)
+			return res.status + res.text()
+		})).then(all => all.join())
+	`, requests, server.URL))
+	require.NoError(t, err)
+	promise := requirePromise(t, val)
+	awaitPromiseState(t, owner, promise, goja.PromiseStateFulfilled)
+	require.Equal(t, "200/0,200/1,200/2,200/3,200/4,200/5,200/6,200/7", promise.Result().Export())
+}
+
+func TestFetchSendsTheBodyAsItWasWhenCalled(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Read everything first: the server stops reading the request once the response starts
+		body, _ := io.ReadAll(r.Body)
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+
+	owner := newTestVM(t)
+	fetch := BindFetch("", owner.Runtime, owner)
+	defer fetch.Close()
+
+	val, err := owner.Runtime.RunString(fmt.Sprintf(`
+		(() => {
+			const body = new Uint8Array(65536).fill(97)
+			const promise = fetch(%q, { method: "POST", body }).then(r => r.text())
+			for (let i = 0; i < 20; i++) body.fill(98)
+			return promise
+		})()
+	`, server.URL))
+	require.NoError(t, err)
+	promise := requirePromise(t, val)
+	awaitPromiseState(t, owner, promise, goja.PromiseStateFulfilled)
+	require.Equal(t, strings.Repeat("a", 65536), promise.Result().Export())
+}
+
+func TestFetchDropsResponsesAfterClose(t *testing.T) {
+	posted := 0
+	fetch := NewFetch("", goja.New(), func(func()) { posted++ }, []string{"*"})
+	fetch.respond(func() {})
+	fetch.Close()
+	fetch.Close()
+	fetch.respond(func() {})
+	require.Equal(t, 1, posted)
 }
 
 func TestIsURLAllowed(t *testing.T) {
@@ -459,7 +534,7 @@ func TestIsURLAllowed(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := NewFetch("", vm, tt.allowedDomains)
+			f := NewFetch("", vm, nil, tt.allowedDomains)
 			result := f.isURLAllowed(tt.url)
 			if result != tt.expected {
 				t.Errorf("isURLAllowed(%q) with domains %v = %v, expected %v",

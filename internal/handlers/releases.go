@@ -39,6 +39,11 @@ func (h *Handler) HandleInstallLatestUpdate(c echo.Context) error {
 		return h.RespondWithError(c, err)
 	}
 
+	// StartSelfUpdate only logs a refusal, after this handler has already answered.
+	if err := h.App.SelfUpdater.Supported(); err != nil {
+		return h.RespondWithError(c, err)
+	}
+
 	go func() {
 		time.Sleep(2 * time.Second)
 		h.App.SelfUpdater.StartSelfUpdate(b.FallbackDestination, h.App.Updater.UpdateChannel)

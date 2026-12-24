@@ -12,6 +12,7 @@ import (
 	"seanime/internal/events"
 	"seanime/internal/extension"
 	"seanime/internal/extension_repo/prompt"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/library/autodownloader"
 	"seanime/internal/library/autoscanner"
 	"seanime/internal/library/fillermanager"
@@ -115,15 +116,15 @@ type AppContext interface {
 
 	BindApp(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension)
 	// BindStorage binds $storage to the Goja runtime
-	BindStorage(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler) *Storage
+	BindStorage(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler) *Storage
 	// BindAnilist binds $anilist to the Goja runtime
-	BindAnilist(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler)
+	BindAnilist(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler)
 	// BindAnilistCustomClient binds runtime client swap APIs to $anilist
-	BindAnilistCustomClient(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler)
+	BindAnilistCustomClient(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler)
 	// BindDatabase binds $database to the Goja runtime
 	BindDatabase(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension)
 	// BindSystem binds $system to the Goja runtime
-	BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler)
+	BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler)
 
 	// BindPlaybackToContextObj binds 'playback' to the UI context object
 	BindPlaybackToContextObj(vm *goja.Runtime, obj *goja.Object, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler)

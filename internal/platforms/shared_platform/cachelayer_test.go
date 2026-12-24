@@ -590,10 +590,14 @@ func TestCacheLayerIgnoresValidationErrorsForApiHealth(t *testing.T) {
 	cacheLayer := &CacheLayer{logger: util.NewLogger()}
 	for range failureThreshold + 1 {
 		cacheLayer.checkAndUpdateWorkingState(anilistBadRequestError())
+		cacheLayer.checkAndUpdateWorkingState(&anilist.CustomQueryError{StatusCode: 400, Message: "validation"})
 	}
 
 	require.Zero(t, getRecentFailureCount())
 	require.True(t, IsWorking.Load())
+
+	cacheLayer.checkAndUpdateWorkingState(&anilist.CustomQueryError{StatusCode: 502, Message: "bad gateway"})
+	require.Equal(t, 1, getRecentFailureCount(), "a server error still counts")
 }
 
 func TestShouldQueueMediaListUpdateSkipsValidationErrors(t *testing.T) {

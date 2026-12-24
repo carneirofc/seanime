@@ -5,7 +5,7 @@ import (
 	"errors"
 	"seanime/internal/database/models"
 	"seanime/internal/extension"
-	gojautil "seanime/internal/util/goja"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/util/result"
 	"strings"
 	"sync"
@@ -23,7 +23,7 @@ type Storage struct {
 	logger    *zerolog.Logger
 	runtime   *goja.Runtime
 	state     *storageState
-	scheduler *gojautil.Scheduler
+	scheduler goja_runtime.AsyncScheduler
 }
 
 type storageState struct {
@@ -96,7 +96,7 @@ func (s *storageState) stop() {
 // BindStorage binds the storage API to the Goja runtime.
 // Permissions need to be checked by the caller.
 // Permissions needed: storage
-func (a *AppContextImpl) BindStorage(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler) *Storage {
+func (a *AppContextImpl) BindStorage(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler) *Storage {
 	storage := &Storage{
 		ctx:       a,
 		ext:       ext,

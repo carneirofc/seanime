@@ -1,6 +1,7 @@
 package plugin_ui
 
 import (
+	"errors"
 	"seanime/internal/util/result"
 	"strings"
 	"sync"
@@ -785,7 +786,10 @@ func (c *WebviewChannel) jsSync(call goja.FunctionCall) goja.Value {
 	go func() {
 		for newState := range stateCh {
 			if newState.ID == stateID {
-				c.sendStateToWebview(key, newState.Value.Export())
+				c.webview.webviewManager.ctx.scheduler.ScheduleAsync(func() error {
+					c.sendStateToWebview(key, newState.Value.Export())
+					return nil
+				})
 			}
 		}
 	}()
@@ -793,23 +797,22 @@ func (c *WebviewChannel) jsSync(call goja.FunctionCall) goja.Value {
 	eventListener := c.webview.webviewManager.ctx.RegisterEventListener(ClientWebviewLoadedEvent)
 	payload := ClientWebviewLoadedEventPayload{}
 
+	sendCurrentState := func() error {
+		state, ok := c.webview.webviewManager.ctx.states.Get(stateID)
+		if !ok {
+			return errors.New("sync: state not found")
+		}
+		c.sendStateToWebview(key, state.Value.Export())
+		return nil
+	}
+
 	eventListener.SetCallback(func(event *ClientPluginEvent) {
 		if event.ParsePayloadAs(ClientWebviewLoadedEvent, &payload) && payload.Slot == string(c.webview.Slot) {
-			state, ok := c.webview.webviewManager.ctx.states.Get(stateID)
-			if !ok {
-				c.webview.webviewManager.ctx.handleTypeError("sync: state not found")
-				return
-			}
-			c.sendStateToWebview(key, state.Value.Export())
+			c.webview.webviewManager.ctx.scheduler.ScheduleAsync(sendCurrentState)
 			// send the value again just in case
 			go func() {
 				time.Sleep(1000 * time.Millisecond)
-				state, ok := c.webview.webviewManager.ctx.states.Get(stateID)
-				if !ok {
-					c.webview.webviewManager.ctx.handleTypeError("sync: state not found")
-					return
-				}
-				c.sendStateToWebview(key, state.Value.Export())
+				c.webview.webviewManager.ctx.scheduler.ScheduleAsync(sendCurrentState)
 			}()
 		}
 	})

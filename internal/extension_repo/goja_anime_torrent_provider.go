@@ -35,12 +35,7 @@ func (g *GojaAnimeTorrentProvider) Search(opts hibiketorrent.AnimeSearchOptions)
 		return nil, err
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, err
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, err
 	}
@@ -60,12 +55,7 @@ func (g *GojaAnimeTorrentProvider) SmartSearch(opts hibiketorrent.AnimeSmartSear
 		return nil, err
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, err
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, err
 	}
@@ -85,12 +75,7 @@ func (g *GojaAnimeTorrentProvider) GetTorrentInfoHash(torrent *hibiketorrent.Ani
 		return "", err
 	}
 
-	promiseRes, err := g.waitForPromise(res)
-	if err != nil {
-		return "", err
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(res, &ret)
 	if err != nil {
 		return "", err
 	}
@@ -106,12 +91,7 @@ func (g *GojaAnimeTorrentProvider) GetTorrentMagnetLink(torrent *hibiketorrent.A
 		return "", err
 	}
 
-	promiseRes, err := g.waitForPromise(res)
-	if err != nil {
-		return "", err
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(res, &ret)
 	if err != nil {
 		return "", err
 	}
@@ -127,12 +107,7 @@ func (g *GojaAnimeTorrentProvider) GetLatest() (ret []*hibiketorrent.AnimeTorren
 		return nil, err
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, err
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, err
 	}

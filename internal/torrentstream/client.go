@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"seanime/internal/mediaplayers/mediaplayer"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"strings"
 	"sync"
 	"time"
@@ -421,6 +422,9 @@ func (c *Client) addTorrentFromFile(ctx context.Context, fp string) (*torrent.To
 	return t, nil
 }
 
+// torrentFileIdleTimeout leaves time for an indexer proxy to fetch the .torrent file itself.
+const torrentFileIdleTimeout = time.Minute
+
 func (c *Client) addTorrentFromDownloadURL(ctx context.Context, url string) (*torrent.Torrent, error) {
 	if c.torrentClient.IsAbsent() {
 		return nil, errors.New("torrent client is not initialized")
@@ -430,7 +434,7 @@ func (c *Client) addTorrentFromDownloadURL(ctx context.Context, url string) (*to
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httputil.DoWithIdleTimeout(http.DefaultClient, req, torrentFileIdleTimeout)
 	if err != nil {
 		return nil, err
 	}

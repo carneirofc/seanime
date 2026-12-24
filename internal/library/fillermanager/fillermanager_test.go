@@ -5,6 +5,7 @@ import (
 	"seanime/internal/database/db"
 	"seanime/internal/util"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,4 +63,37 @@ func TestRefetchFillerDataWhileReading(t *testing.T) {
 
 	require.False(t, fm.IsEpisodeFiller(3, 1))
 	require.True(t, fm.IsEpisodeFiller(3, 2))
+}
+
+type countingFillerAPI struct {
+	fakeFillerAPI
+	active, peak atomic.Int32
+}
+
+func (f *countingFillerAPI) FindFillerData(slug string) (*filler.Data, error) {
+	active := f.active.Add(1)
+	defer f.active.Add(-1)
+	for peak := f.peak.Load(); active > peak && !f.peak.CompareAndSwap(peak, active); peak = f.peak.Load() {
+	}
+	time.Sleep(5 * time.Millisecond)
+	return f.fakeFillerAPI.FindFillerData(slug)
+}
+
+func TestRefetchFillerDataLimitsConcurrency(t *testing.T) {
+	database, err := db.NewDatabase(t.TempDir(), "filler_test", util.NewLogger())
+	require.NoError(t, err)
+	const count = 5 * maxConcurrentRefetches
+	for id := 1; id <= count; id++ {
+		require.NoError(t, database.InsertMediaFiller("test", id, "slug", time.Now(), []string{"1"}))
+	}
+
+	api := &countingFillerAPI{fakeFillerAPI: fakeFillerAPI{episodes: []string{"2"}}}
+	fm := New(&NewFillerManagerOptions{DB: database, Logger: util.NewLogger()})
+	fm.fillerApi = api
+
+	require.NoError(t, fm.RefetchFillerData())
+	require.EqualValues(t, maxConcurrentRefetches, api.peak.Load())
+	for id := 1; id <= count; id++ {
+		require.True(t, fm.IsEpisodeFiller(id, 2))
+	}
 }

@@ -13,13 +13,18 @@ import (
 	"os"
 	"path/filepath"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"strings"
+	"time"
 )
 
 var (
 	ErrExtractionFailed = errors.New("could not extract assets")
 	ErrChecksumMismatch = errors.New("downloaded release does not match its published checksum")
 )
+
+// assetIdleTimeout is how long a release download may go without receiving data.
+const assetIdleTimeout = time.Minute
 
 // DownloadLatestRelease will download the latest release assets and extract them
 // If the decompression fails, the returned string will be the directory to the compressed file
@@ -137,8 +142,7 @@ func (u *Updater) decompressZip(archivePath string, folderName string) (dest str
 			return dest, err
 		}
 
-		_, err = io.Copy(outFile, rc)
-		outFile.Close()
+		err = util.CopyAndClose(outFile, rc)
 		rc.Close()
 
 		if err != nil {
@@ -220,11 +224,9 @@ func (u *Updater) decompressTarGz(archivePath string, folderName string) (dest s
 				return dest, err
 			}
 
-			if _, err := io.Copy(outFile, tr); err != nil {
-				outFile.Close()
+			if err := util.CopyAndClose(outFile, tr); err != nil {
 				return dest, err
 			}
-			outFile.Close()
 		case tar.TypeXHeader, tar.TypeXGlobalHeader, tar.TypeGNULongName, tar.TypeGNULongLink:
 			continue
 		default:
@@ -281,11 +283,16 @@ func (u *Updater) downloadAsset(assetUrl, dest string) (fp string, err error) {
 	fp = u.getFilePath(assetUrl, dest)
 
 	// Get the data
-	client := u.client
-	if client == nil {
-		client = http.DefaultClient
+	req, err := http.NewRequest(http.MethodGet, assetUrl, nil)
+	if err != nil {
+		return "", err
 	}
-	resp, err := client.Get(assetUrl)
+	client := http.Client{}
+	if u.client != nil {
+		client = *u.client
+	}
+	client.Timeout = 0 // it is meant for API calls and would cut off a large download
+	resp, err := httputil.DoWithIdleTimeout(&client, req, assetIdleTimeout)
 	if err != nil {
 		return "", err
 	}
@@ -309,19 +316,16 @@ func (u *Updater) downloadAsset(assetUrl, dest string) (fp string, err error) {
 		u.logger.Error().Err(err).Msg("updater: Failed to download assets")
 		return "", err
 	}
-	defer out.Close()
 
 	// Write the body to file
 	hash := sha256.New()
-	_, err = io.Copy(io.MultiWriter(out, hash), resp.Body)
-	if err != nil {
+	if err := util.CopyAndClose(out, io.TeeReader(resp.Body, hash)); err != nil {
 		u.logger.Error().Err(err).Msg("updater: Failed to download assets")
 		return "", err
 	}
 
 	if err := u.verifyDigest(assetUrl, hex.EncodeToString(hash.Sum(nil))); err != nil {
 		u.logger.Error().Err(err).Msg("updater: Discarding the downloaded release")
-		_ = out.Close()
 		_ = os.Remove(fp)
 		return "", err
 	}
