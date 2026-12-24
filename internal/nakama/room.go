@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"seanime/internal/constants"
+	httputil "seanime/internal/util/http"
 	"time"
 )
 
@@ -45,7 +46,7 @@ func (m *Manager) createRoom(password string) (*Room, error) {
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	resp, err := http.Post(
+	resp, err := httputil.APIClient.Post(
 		constants.SeanimeRoomsApiUrl,
 		"application/json",
 		bytes.NewBuffer(jsonData),

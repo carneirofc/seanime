@@ -3,8 +3,8 @@ package anizip
 import (
 	"errors"
 	"io"
-	"net/http"
 	"seanime/internal/hook"
+	httputil "seanime/internal/util/http"
 	"seanime/internal/util/result"
 	"strconv"
 
@@ -94,7 +94,7 @@ func FetchAniZipMedia(from string, id int) (*Media, error) {
 	apiUrl := "https://api.ani.zip/v1/episodes?" + from + "_id=" + strconv.Itoa(id)
 
 	// Send an HTTP GET request
-	response, err := http.Get(apiUrl)
+	response, err := httputil.APIClient.Get(apiUrl)
 	if err != nil {
 		return nil, err
 	}

@@ -170,3 +170,26 @@ func TestQueueRoundTripsMetadata(t *testing.T) {
 	require.Equal(t, "Shounen", current.Metadata.Tags)
 	require.Equal(t, "Scan Group", current.Metadata.Translator)
 }
+
+func TestDownloaderRefusesIdentifiersThatLeaveTheDownloadDir(t *testing.T) {
+	downloader, _, downloadDir := newTestDownloader(t)
+
+	victim := filepath.Join(filepath.Dir(downloadDir), "victim")
+	require.NoError(t, os.MkdirAll(victim, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(victim, "keep.txt"), []byte("x"), 0o600))
+
+	for _, id := range []DownloadID{
+		{Provider: "p", MediaId: 1, ChapterId: "c", ChapterNumber: "/../../victim"},
+		{Provider: "../victim/x", MediaId: 1, ChapterId: "c", ChapterNumber: "1"},
+		{Provider: "p", MediaId: 1, ChapterId: "c", ChapterNumber: `\..\..\victim`},
+		{Provider: "", MediaId: 1, ChapterId: "c", ChapterNumber: "1"},
+	} {
+		require.ErrorIs(t, downloader.DeleteChapter(id), ErrInvalidDownloadID)
+		require.ErrorIs(t, downloader.AddToQueue(DownloadOptions{DownloadID: id}), ErrInvalidDownloadID)
+
+		queued := &QueueInfo{DownloadID: id}
+		require.ErrorIs(t, downloader.downloadChapterImages(queued), ErrInvalidDownloadID)
+		require.Equal(t, QueueStatusErrored, queued.Status)
+	}
+	require.FileExists(t, filepath.Join(victim, "keep.txt"))
+}

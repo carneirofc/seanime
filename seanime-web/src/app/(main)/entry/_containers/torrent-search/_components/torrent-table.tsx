@@ -112,7 +112,7 @@ export const TorrentTable = memo((
                                     }
                                 }
 
-                                const isBatch = torrent.isBatch ?? (!anilist_animeIsSingleEpisode(entry?.media) && (metadata?.metadata?.episode_number?.length ?? 0) > 1 || (metadata?.metadata?.episode_number?.length ?? 0) == 0)
+                                const isBatch = torrent.isBatch ?? (!anilist_animeIsSingleEpisode(entry?.media) && (metadata?.metadata?.episode_number?.length ?? 0) > 1 || (metadata?.metadata?.episode_number?.length ?? 0) === 0)
 
                                 let episodeImage: string | undefined
                                 if (!!animeMetadata && (episodeNumber ?? -1) >= 0) {
@@ -146,7 +146,7 @@ export const TorrentTable = memo((
                                             displayName: (episodeNumber ?? -1) >= 0
                                                 ? `Episode ${episodeNumber}`
                                                 : "",
-                                            isBatch: torrent.isBestRelease ? true : isBatch,
+                                            isBatch: isBatch,
                                             image: distance <= 20 ? episodeImage : undefined,
                                             fallbackImage: (entry?.media?.coverImage?.large || entry?.media?.bannerImage),
                                             confirmed: distance === 0,

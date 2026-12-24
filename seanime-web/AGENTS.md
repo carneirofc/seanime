@@ -30,6 +30,9 @@ so contributors find the right entry point fast.
   into `src/routeTree.gen.ts` by `@tanstack/router-plugin` during dev/build — never edit it.
 - `src/app/client-providers.tsx` composes global providers; `src/app/websocket-provider.tsx`
   owns the server websocket connection.
+- Whatever `_features/layout/main-layout.tsx` and `server-data-wrapper.tsx` import statically,
+  directly or not, is downloaded by every page. Load the player, editors and overlays that need a
+  click with `React.lazy`, and keep atoms that others read out of heavy component files.
 
 ## Feature Modules
 
@@ -103,6 +106,12 @@ Rules for the runtime schemas:
 - API responses are **not** runtime-validated. `requests.ts` casts the response to the
   generated type. Generated types are a compile-time contract only.
 
+### Links and markup from extensions and sources
+
+- Open an external URL with `openTab`, and check one with `isWebUrl` before using it as an
+  `href` (`src/lib/helpers/browser.ts`). Both refuse `javascript:` and similar schemes.
+- Render text from extensions and sources as text, not with `dangerouslySetInnerHTML`.
+
 ## Build Targets
 
 - `npm run dev` — Rsbuild dev server with `.env.web`. `npm run dev:mobile` uses `.env.mobile`.
@@ -110,7 +119,7 @@ Rules for the runtime schemas:
 - `npm run build` at the repo root — the full build: codegen, this build, copy into `../web/`
   for Go to embed, then the server binary.
 - `out/` can also be served by a separate web server in front of an API-only Go binary
-  (`../WEB_DEPLOYMENT.md`, "Serving the UI separately"). Keep paths root-relative and the
+  (`../deploy/README.md`, "Serving the UI separately"). Keep paths root-relative and the
   API same-origin; `out/shell/` is the OIDC login page and must stay free of app code.
 - Env vars must be prefixed `SEA_` to reach the client (`loadEnv` in `rsbuild.config.ts`).
 

@@ -382,9 +382,14 @@ func NewApp(configOpts *ConfigOptions, selfupdater *updater.SelfUpdater) *App {
 	if cfg.Server.Offline {
 		logger.Warn().Msg("app: Offline mode is active, using offline platform")
 		activePlatformRef.Set(offlinePlatform)
+		anilistPlatform.Close()
+		simulatedPlatform.Close()
 	} else if !anilistCWRef.Get().IsAuthenticated() {
 		logger.Warn().Msg("app: Anilist client is not authenticated, using simulated platform")
 		activePlatformRef.Set(simulatedPlatform)
+		anilistPlatform.Close()
+	} else {
+		simulatedPlatform.Close()
 	}
 
 	isOfflineRef := util.NewRef(cfg.Server.Offline)

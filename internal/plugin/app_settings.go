@@ -1,17 +1,18 @@
 package plugin
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"reflect"
-	"sort"
-	"strings"
-	"time"
-
 	"seanime/internal/database/models"
 	"seanime/internal/extension"
 	"seanime/internal/extension_repo/prompt"
 	"seanime/internal/goja/goja_bindings"
 	gojautil "seanime/internal/util/goja"
+	"sort"
+	"strings"
+	"time"
 
 	"github.com/dop251/goja"
 	"github.com/goccy/go-json"
@@ -134,16 +135,18 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 				return rejectNow(vm, errors.New("settings path is empty"))
 			}
 
+			details := []string{settingDetail(path, value)}
+
 			return a.settingsAction(vm, scheduler, ext, prompt.Options{
 				Kind:       "settings",
 				Action:     "edit \"" + path + "\"",
 				Resource:   "Setting: \"" + path + "\"",
 				Message:    "Allow \"" + ext.Name + "\" to edit \"" + path + "\"?",
-				Details:    []string{path},
+				Details:    details,
 				AllowLabel: "Allow",
 				DenyLabel:  "Don't Allow",
 				Cache:      cache,
-				CacheKey:   settingsCacheKey("edit", path),
+				CacheKey:   settingsEditCacheKey(value, details),
 			}, func() (interface{}, error) {
 				bundle, base, err := a.getSettingsBundleAndMap()
 				if err != nil {
@@ -181,8 +184,7 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 			return rejectNow(vm, err)
 		}
 
-		details := []string{"all settings"}
-		details = diffAppSettingsPaths(currentMap, nextMap)
+		details := settingDetails(diffAppSettingsPaths(currentMap, nextMap), nextMap)
 		if len(details) == 0 {
 			details = []string{"no setting changes"}
 		}
@@ -194,14 +196,14 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 			Message:  "Allow \"" + ext.Name + "\" to edit these settings?",
 			Details:  details,
 			Cache:    cache,
-			CacheKey: settingsCacheKey("edit", details...),
+			CacheKey: settingsEditCacheKey(nextMap, details),
 		}, func() (interface{}, error) {
 			return a.saveSettings(nextBundle, changes)
 		})
 	})
 
 	_ = settingsObj.Set("patch", func(patch map[string]interface{}) goja.Value {
-		details := settingPaths(patch)
+		details := settingDetails(settingPaths(patch), patch)
 		if len(details) == 0 {
 			details = []string{"app settings"}
 		}
@@ -213,7 +215,7 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 			Message:  "Allow \"" + ext.Name + "\" to edit these settings?",
 			Details:  details,
 			Cache:    cache,
-			CacheKey: settingsCacheKey("edit", details...),
+			CacheKey: settingsEditCacheKey(patch, details),
 		}, func() (interface{}, error) {
 			bundle, base, err := a.getSettingsBundleAndMap()
 			if err != nil {
@@ -231,6 +233,62 @@ func (a *AppContextImpl) bindSettingsObj(vm *goja.Runtime, ext *extension.Extens
 	})
 
 	return settingsObj
+}
+
+const maxSettingValueLen = 120
+
+func settingDetail(path string, value interface{}) string {
+	return strings.TrimSpace(path) + " = " + settingValueStr(value)
+}
+
+func settingDetails(paths []string, source map[string]interface{}) []string {
+	ret := make([]string, 0, len(paths))
+	for _, path := range paths {
+		value, found := getPath(source, path)
+		if !found {
+			ret = append(ret, strings.TrimSpace(path)+" = (removed)")
+			continue
+		}
+		ret = append(ret, settingDetail(path, value))
+	}
+	return ret
+}
+
+func settingValueStr(value interface{}) string {
+	if value == nil {
+		return "null"
+	}
+
+	var rendered string
+	switch typed := value.(type) {
+	case string:
+		rendered = typed
+		if strings.TrimSpace(rendered) == "" {
+			return "(empty)"
+		}
+	default:
+		bytes, err := json.Marshal(value)
+		if err != nil {
+			return "(unreadable value)"
+		}
+		rendered = string(bytes)
+	}
+
+	rendered = strings.Join(strings.Fields(rendered), " ")
+	if len(rendered) > maxSettingValueLen {
+		rendered = strings.ToValidUTF8(rendered[:maxSettingValueLen], "") + "…"
+	}
+	return rendered
+}
+
+// settingsEditCacheKey ties a cached approval to the exact value. The details only show a shortened
+// value, so on their own they would also approve a different value that starts the same way.
+func settingsEditCacheKey(value interface{}, details []string) string {
+	bytes, err := json.Marshal(value)
+	if err != nil {
+		bytes = []byte(fmt.Sprintf("%#v", value))
+	}
+	return settingsCacheKey("edit", append([]string{fmt.Sprintf("%x", sha256.Sum256(bytes))}, details...)...)
 }
 
 func settingsCacheKey(action string, parts ...string) string {

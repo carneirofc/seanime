@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"seanime/internal/constants"
 	"seanime/internal/util"
-	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -28,6 +28,7 @@ type (
 	SelfUpdater struct {
 		logger          *zerolog.Logger
 		breakLoopCh     chan struct{}
+		startOnce       sync.Once
 		originalExePath mo.Option[string]
 		updater         *Updater
 		fallbackDest    string
@@ -54,21 +55,22 @@ func NewSelfUpdater() *SelfUpdater {
 	}
 
 	go func() {
-		// Delete all files with the .old extension
-		exePath := getExePath()
-		entries, err := os.ReadDir(filepath.Dir(exePath))
-		if err != nil {
-			return
+		if exePath := getExePath(); exePath != "" {
+			removeReplacedFiles(filepath.Dir(exePath))
 		}
-		for _, entry := range entries {
-			if strings.HasSuffix(entry.Name(), ".old") {
-				_ = os.RemoveAll(filepath.Join(filepath.Dir(exePath), entry.Name()))
-			}
-		}
-
 	}()
 
 	return ret
+}
+
+// removeReplacedFiles deletes what a previous update renamed out of the way. Windows cannot
+// delete an executable while it runs, so its old version is only removable on the next start.
+// The names are spelled out because the directory may hold the user's own files too
+// (~/.local/bin, a downloads folder).
+func removeReplacedFiles(dir string) {
+	for _, name := range []string{"seanime.old", "seanime.exe.old", "LICENSE.old"} {
+		_ = os.Remove(filepath.Join(dir, name))
+	}
 }
 
 // Started returns a channel that will be closed when the app loop should be broken
@@ -76,12 +78,27 @@ func (su *SelfUpdater) Started() <-chan struct{} {
 	return su.breakLoopCh
 }
 
+// Supported returns an error explaining how to update instead when this installation cannot
+// replace its own executable.
+func (su *SelfUpdater) Supported() error {
+	return checkSelfUpdateSupported(getExePath())
+}
+
+// StartSelfUpdate stops the app loop so that Run can replace the executable. When the
+// installation cannot update itself the server is left running.
 func (su *SelfUpdater) StartSelfUpdate(fallbackDestination string, releaseChannel string) {
-	su.fallbackDest = fallbackDestination
-	if releaseChannel != "" {
-		su.updater.UpdateChannel = releaseChannel
+	if err := su.Supported(); err != nil {
+		su.logger.Error().Err(err).Msg("selfupdate: Update not started")
+		return
 	}
-	close(su.breakLoopCh)
+
+	su.startOnce.Do(func() {
+		su.fallbackDest = fallbackDestination
+		if releaseChannel != "" {
+			su.updater.UpdateChannel = releaseChannel
+		}
+		close(su.breakLoopCh)
+	})
 }
 
 // recover will just print a message and attempt to download the latest release
@@ -115,6 +132,11 @@ func getExePath() string {
 func (su *SelfUpdater) Run() error {
 
 	exePath := getExePath()
+
+	if err := checkSelfUpdateSupported(exePath); err != nil {
+		su.logger.Error().Err(err).Msg("selfupdate: Cannot update")
+		return err
+	}
 
 	su.originalExePath = mo.Some(exePath)
 
@@ -151,13 +173,16 @@ func (su *SelfUpdater) Run() error {
 		return asset.Name == assetName
 	})
 	if !ok {
-		su.logger.Error().Msg("selfupdate: Asset not found")
-		return err
+		su.logger.Error().Str("asset", assetName).Msg("selfupdate: Asset not found")
+		return fmt.Errorf("release %s has no asset named %s", release.TagName, assetName)
 	}
 
 	su.logger.Info().Msg("selfupdate: Downloading latest release")
 
-	// Download the asset to exeDir/seanime_tmp
+	// An interrupted update leaves its directory behind, and extraction refuses an existing one
+	_ = os.RemoveAll(filepath.Join(exeDir, tempReleaseDir))
+
+	// Download the asset to exeDir/seanime_new_release
 	newReleaseDir, err := su.updater.DownloadLatestReleaseN(asset.BrowserDownloadUrl, exeDir, tempReleaseDir)
 	if err != nil {
 		su.logger.Error().Err(err).Msg("selfupdate: Failed to download latest release")
@@ -281,11 +306,20 @@ func openMacOS(path string) error {
 }
 
 func openLinux(path string) error {
-	// Filter out the -update flag or we end up in an infinite update loop
-	filteredArgs := slices.DeleteFunc(os.Args, func(s string) bool { return s == "-update" })
-
 	// Replace the current process with the updated executable
-	return syscall.Exec(path, filteredArgs, os.Environ())
+	return syscall.Exec(path, withoutUpdateFlag(os.Args), os.Environ())
+}
+
+// withoutUpdateFlag drops every spelling the flag package accepts for -update. Keeping one
+// would make the new executable update itself again, forever.
+func withoutUpdateFlag(args []string) []string {
+	return lo.Reject(args, func(arg string, i int) bool {
+		if i == 0 || !strings.HasPrefix(arg, "-") {
+			return false
+		}
+		name, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+		return name == "update"
+	})
 }
 
 // moveContents moves contents of newReleaseDir to exeDir without deleting existing files

@@ -74,13 +74,11 @@ Seanime is a **media server** with a **web interface** for managing your local l
 
 ## Get started
 
-Read the installation guide to set up Seanime on your device.
+**[How to install Seanime](docs/INSTALL.md)**: Windows, Linux (Arch package, AppImage, binary),
+macOS, Docker and Podman, with how to verify, upgrade and uninstall each.
 
-<p align="center">
-<a href="https://seanime.app/docs" style="font-size:18px;" align="center">
-How to install Seanime
-</a>
-</p>
+Then open <http://127.0.0.1:43211>. For using Seanime, read the
+[upstream documentation](https://seanime.app/docs).
 
 <br>
 
@@ -114,10 +112,23 @@ The maintenance of this project is made possible by the sponsors.
 
 ## Development and Build
 
-Building from source is straightforward, you'll need [Node.js](https://nodejs.org/en/download) and [Go](https://go.dev/doc/install) installed on your system.
-Development and testing might require additional configuration.
+You need [Go](https://go.dev/doc/install) 1.27+ and [Node.js](https://nodejs.org/en/download) 24. From the repository root:
 
-[Read more here](DEVELOPMENT_AND_BUILD.md)
+```bash
+npm ci            # install dependencies
+npm run dev       # develop: Go server + web UI with reloading, open http://127.0.0.1:43210
+npm run build     # release build: dist/seanime, web UI embedded
+```
+
+| To... | Read |
+| --- | --- |
+| Build, develop, test, see every command | [DEVELOPMENT_AND_BUILD.md](DEVELOPMENT_AND_BUILD.md) |
+| Run it as a server (Docker/Podman, reverse proxy, OIDC) | [deploy/README.md](deploy/README.md) |
+| Install a release, on any platform | [docs/INSTALL.md](docs/INSTALL.md) |
+| Package it, or install your own build | [packaging/README.md](packaging/README.md) |
+| Know how releases are versioned, updated and verified | [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) |
+| Cut a release | [docs/RELEASING.md](docs/RELEASING.md) |
+| Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 <br>
 

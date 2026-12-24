@@ -9,8 +9,10 @@ import (
 	"seanime/internal/testutil"
 	"seanime/internal/util"
 	gojautil "seanime/internal/util/goja"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dop251/goja"
 	"github.com/stretchr/testify/require"
@@ -262,4 +264,25 @@ func TestAppSettingsPatchSavesSecondaryRoots(t *testing.T) {
 	require.Equal(t, 0, baseSaved)
 	require.Equal(t, 1, torrentstreamSaved)
 	require.Equal(t, 1, debridSaved)
+}
+
+func TestSettingsEditCacheKeyUsesFullValue(t *testing.T) {
+	const path = "mediaPlayer.mpvArgs"
+	prefix := strings.Repeat("a", maxSettingValueLen)
+	approved, changed := prefix+" --mute", prefix+" --script=/tmp/x.lua"
+
+	require.Equal(t, settingDetail(path, approved), settingDetail(path, changed))
+	require.NotEqual(t,
+		settingsEditCacheKey(approved, []string{settingDetail(path, approved)}),
+		settingsEditCacheKey(changed, []string{settingDetail(path, changed)}),
+	)
+	require.Equal(t,
+		settingsEditCacheKey(approved, []string{settingDetail(path, approved)}),
+		settingsEditCacheKey(approved, []string{settingDetail(path, approved)}),
+	)
+}
+
+func TestSettingValueStrKeepsValidUTF8(t *testing.T) {
+	require.True(t, utf8.ValidString(settingValueStr(strings.Repeat("é", maxSettingValueLen)+"x")))
+	require.True(t, utf8.ValidString(settingValueStr("x"+strings.Repeat("é", maxSettingValueLen))))
 }

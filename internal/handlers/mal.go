@@ -7,6 +7,7 @@ import (
 	"seanime/internal/api/mal"
 	"seanime/internal/constants"
 	"seanime/internal/database/models"
+	httputil "seanime/internal/util/http"
 	"strconv"
 	"strings"
 	"time"
@@ -43,7 +44,7 @@ func (h *Handler) HandleMALAuth(c echo.Context) error {
 		return h.RespondWithError(c, err)
 	}
 
-	client := &http.Client{}
+	client := httputil.APIClient
 
 	// Build URL
 	urlData := url.Values{}

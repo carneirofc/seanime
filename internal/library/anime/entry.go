@@ -44,6 +44,8 @@ type (
 		CompletedAt           string                   `json:"completedAt,omitempty"`
 		Private               bool                     `json:"private,omitempty"`
 		HiddenFromStatusLists bool                     `json:"hiddenFromStatusLists,omitempty"`
+		CreatedAt             *int                     `json:"createdAt,omitempty"`
+		UpdatedAt             *int                     `json:"updatedAt,omitempty"`
 	}
 )
 
@@ -194,13 +196,29 @@ func NewEntry(ctx context.Context, opts *NewEntryOptions) (*Entry, error) {
 			return nil, err
 		}
 
+		var downloadInfo *EntryDownloadInfo
+		if simpleAnimeEntry.CurrentEpisodeCount > 0 {
+			episodes := make([]int, simpleAnimeEntry.CurrentEpisodeCount)
+			for i := range episodes {
+				episodes[i] = i + 1
+			}
+			downloadInfo, _ = NewEntryDownloadInfo(&NewEntryDownloadInfoOptions{
+				LocalFiles:          simpleAnimeEntry.LocalFiles,
+				AnimeMetadata:       NewAnimeMetadataFromEpisodeCount(simpleAnimeEntry.Media, episodes),
+				Media:               simpleAnimeEntry.Media,
+				Progress:            anilistEntry.Progress,
+				Status:              anilistEntry.Status,
+				MetadataProviderRef: opts.MetadataProviderRef,
+			})
+		}
+
 		event := &AnimeEntryEvent{
 			Entry: &Entry{
 				MediaId:             simpleAnimeEntry.MediaId,
 				Media:               simpleAnimeEntry.Media,
 				EntryListData:       simpleAnimeEntry.EntryListData,
 				EntryLibraryData:    simpleAnimeEntry.EntryLibraryData,
-				EntryDownloadInfo:   nil,
+				EntryDownloadInfo:   downloadInfo,
 				Episodes:            simpleAnimeEntry.Episodes,
 				NextEpisode:         simpleAnimeEntry.NextEpisode,
 				LocalFiles:          simpleAnimeEntry.LocalFiles,
@@ -337,6 +355,8 @@ func NewEntryListData(anilistEntry *anilist.AnimeListEntry) *EntryListData {
 		CompletedAt:           anilist.FuzzyDateToString(anilistEntry.CompletedAt),
 		Private:               anilistEntry.GetPrivate() != nil && *anilistEntry.GetPrivate(),
 		HiddenFromStatusLists: anilistEntry.GetHiddenFromStatusLists() != nil && *anilistEntry.GetHiddenFromStatusLists(),
+		CreatedAt:             anilistEntry.CreatedAt,
+		UpdatedAt:             anilistEntry.UpdatedAt,
 	}
 }
 

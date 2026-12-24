@@ -3046,6 +3046,15 @@
         "comments": []
       },
       {
+        "name": "CreatedAt",
+        "jsonName": "createdAt",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
         "name": "HiddenFromStatusLists",
         "jsonName": "hiddenFromStatusLists",
         "goType": "bool",
@@ -3137,6 +3146,15 @@
         "typescriptType": "AL_MediaListStatus",
         "usedTypescriptType": "AL_MediaListStatus",
         "usedStructName": "anilist.MediaListStatus",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "UpdatedAt",
+        "jsonName": "updatedAt",
+        "goType": "int",
+        "typescriptType": "number",
         "required": false,
         "public": true,
         "comments": []
@@ -9499,6 +9517,15 @@
         "comments": []
       },
       {
+        "name": "CreatedAt",
+        "jsonName": "createdAt",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
         "name": "HiddenFromStatusLists",
         "jsonName": "hiddenFromStatusLists",
         "goType": "bool",
@@ -9590,6 +9617,15 @@
         "typescriptType": "AL_MediaListStatus",
         "usedTypescriptType": "AL_MediaListStatus",
         "usedStructName": "anilist.MediaListStatus",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "UpdatedAt",
+        "jsonName": "updatedAt",
+        "goType": "int",
+        "typescriptType": "number",
         "required": false,
         "public": true,
         "comments": []
@@ -31166,7 +31202,7 @@
         "required": true,
         "public": true,
         "comments": [
-          " also route AniList, MAL, Jikan, animap, filler and the image proxy"
+          " also route AniList, MAL, Tenrai, animap, filler and the image proxy"
         ]
       }
     ],
@@ -31251,8 +31287,8 @@
     "comments": []
   },
   {
-    "filepath": "../internal/core/echo.go",
-    "filename": "echo.go",
+    "filepath": "../internal/core/echo_json.go",
+    "filename": "echo_json.go",
     "name": "CustomJSONSerializer",
     "formattedName": "INTERNAL_CustomJSONSerializer",
     "package": "core",
@@ -31644,6 +31680,19 @@
         "required": false,
         "public": true,
         "comments": []
+      },
+      {
+        "name": "mediaFillersMu",
+        "jsonName": "mediaFillersMu",
+        "goType": "sync.Mutex",
+        "typescriptType": "Mutex",
+        "usedTypescriptType": "Mutex",
+        "usedStructName": "sync.Mutex",
+        "required": false,
+        "public": false,
+        "comments": [
+          " guards CurrMediaFillers"
+        ]
       },
       {
         "name": "CurrMediaFillers",
@@ -39676,6 +39725,17 @@
         "comments": []
       },
       {
+        "name": "subtitleSentEvents",
+        "jsonName": "subtitleSentEvents",
+        "goType": "map[string]__STRUCT__",
+        "inlineStructType": "map[string]struct{\n}",
+        "typescriptType": "Record\u003cstring, { }\u003e",
+        "usedTypescriptType": "{ }",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
         "name": "subtitleLastSent",
         "jsonName": "subtitleLastSent",
         "goType": "time.Time",
@@ -39768,17 +39828,6 @@
         "required": false,
         "public": false,
         "comments": []
-      },
-      {
-        "name": "updateProgress",
-        "jsonName": "updateProgress",
-        "goType": "sync.Once",
-        "typescriptType": "Once",
-        "usedTypescriptType": "Once",
-        "usedStructName": "sync.Once",
-        "required": false,
-        "public": false,
-        "comments": []
       }
     ],
     "comments": []
@@ -39806,49 +39855,6 @@
         "typescriptType": "number",
         "required": true,
         "public": true,
-        "comments": []
-      }
-    ],
-    "comments": []
-  },
-  {
-    "filepath": "../internal/directstream/stream_helpers.go",
-    "filename": "stream_helpers.go",
-    "name": "StreamCacheReadSeekCloser",
-    "formattedName": "Directstream_StreamCacheReadSeekCloser",
-    "package": "directstream",
-    "fields": [
-      {
-        "name": "stream",
-        "jsonName": "stream",
-        "goType": "streamcache.Stream",
-        "typescriptType": "Stream",
-        "usedTypescriptType": "Stream",
-        "usedStructName": "streamcache.Stream",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "streamReader",
-        "jsonName": "streamReader",
-        "goType": "streamcache.Reader",
-        "typescriptType": "Reader",
-        "usedTypescriptType": "Reader",
-        "usedStructName": "streamcache.Reader",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "originalReader",
-        "jsonName": "originalReader",
-        "goType": "io.ReadSeekCloser",
-        "typescriptType": "ReadSeekCloser",
-        "usedTypescriptType": "ReadSeekCloser",
-        "usedStructName": "io.ReadSeekCloser",
-        "required": false,
-        "public": false,
         "comments": []
       }
     ],
@@ -51442,6 +51448,24 @@
         "required": false,
         "public": true,
         "comments": []
+      },
+      {
+        "name": "CreatedAt",
+        "jsonName": "createdAt",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "UpdatedAt",
+        "jsonName": "updatedAt",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": false,
+        "public": true,
+        "comments": []
       }
     ],
     "comments": []
@@ -58003,15 +58027,6 @@
     "package": "scanner",
     "fields": [
       {
-        "name": "ngramSize",
-        "jsonName": "ngramSize",
-        "goType": "int",
-        "typescriptType": "number",
-        "required": true,
-        "public": false,
-        "comments": []
-      },
-      {
         "name": "caseSensitive",
         "jsonName": "caseSensitive",
         "goType": "bool",
@@ -58034,24 +58049,6 @@
         "jsonName": "ngramBufferB",
         "goType": "[]uint64",
         "typescriptType": "Array\u003cnumber\u003e",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "ngramCountMapA",
-        "jsonName": "ngramCountMapA",
-        "goType": "map[uint64]int16",
-        "typescriptType": "Record\u003cnumber, number\u003e",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "ngramCountMapB",
-        "jsonName": "ngramCountMapB",
-        "goType": "map[uint64]int16",
-        "typescriptType": "Record\u003cnumber, number\u003e",
         "required": false,
         "public": false,
         "comments": []
@@ -58852,6 +58849,19 @@
         "required": false,
         "public": false,
         "comments": []
+      },
+      {
+        "name": "mediaSeasons",
+        "jsonName": "mediaSeasons",
+        "goType": "sync.Map",
+        "typescriptType": "Map",
+        "usedTypescriptType": "Map",
+        "usedStructName": "sync.Map",
+        "required": false,
+        "public": false,
+        "comments": [
+          " *anime.NormalizedMedia -\u003e mediaSeason"
+        ]
       }
     ],
     "comments": []
@@ -65300,6 +65310,24 @@
         "jsonName": "hiddenFromStatusLists",
         "goType": "bool",
         "typescriptType": "boolean",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "CreatedAt",
+        "jsonName": "createdAt",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "UpdatedAt",
+        "jsonName": "updatedAt",
+        "goType": "int",
+        "typescriptType": "number",
         "required": false,
         "public": true,
         "comments": []
@@ -83104,6 +83132,17 @@
         "comments": [
           " Whether a queued-update sync tick is running"
         ]
+      },
+      {
+        "name": "stopQueueSync",
+        "jsonName": "stopQueueSync",
+        "goType": "context.CancelFunc",
+        "typescriptType": "CancelFunc",
+        "usedTypescriptType": "CancelFunc",
+        "usedStructName": "context.CancelFunc",
+        "required": false,
+        "public": false,
+        "comments": []
       }
     ],
     "comments": []
@@ -86319,6 +86358,155 @@
     "comments": []
   },
   {
+    "filepath": "../internal/plugin/cmd.go",
+    "filename": "cmd.go",
+    "name": "Cmd",
+    "formattedName": "Cmd",
+    "package": "plugin",
+    "fields": [
+      {
+        "name": "Path",
+        "jsonName": "Path",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Args",
+        "jsonName": "Args",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Env",
+        "jsonName": "Env",
+        "goType": "[]string",
+        "typescriptType": "Array\u003cstring\u003e",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Dir",
+        "jsonName": "Dir",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Stdin",
+        "jsonName": "Stdin",
+        "goType": "io.Reader",
+        "typescriptType": "Reader",
+        "usedTypescriptType": "Reader",
+        "usedStructName": "io.Reader",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Stdout",
+        "jsonName": "Stdout",
+        "goType": "io.Writer",
+        "typescriptType": "Writer",
+        "usedTypescriptType": "Writer",
+        "usedStructName": "io.Writer",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Stderr",
+        "jsonName": "Stderr",
+        "goType": "io.Writer",
+        "typescriptType": "Writer",
+        "usedTypescriptType": "Writer",
+        "usedStructName": "io.Writer",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ExtraFiles",
+        "jsonName": "ExtraFiles",
+        "goType": "[]os.File",
+        "typescriptType": "Array\u003cFile\u003e",
+        "usedTypescriptType": "File",
+        "usedStructName": "os.File",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Process",
+        "jsonName": "Process",
+        "goType": "os.Process",
+        "typescriptType": "Process",
+        "usedTypescriptType": "Process",
+        "usedStructName": "os.Process",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ProcessState",
+        "jsonName": "ProcessState",
+        "goType": "os.ProcessState",
+        "typescriptType": "ProcessState",
+        "usedTypescriptType": "ProcessState",
+        "usedStructName": "os.ProcessState",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Err",
+        "jsonName": "Err",
+        "goType": "error",
+        "typescriptType": "error",
+        "usedTypescriptType": "error",
+        "usedStructName": "plugin.error",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Cancel",
+        "jsonName": "Cancel",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "cmd",
+        "jsonName": "cmd",
+        "goType": "exec.Cmd",
+        "typescriptType": "Cmd",
+        "usedTypescriptType": "Cmd",
+        "usedStructName": "exec.Cmd",
+        "required": false,
+        "public": false,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " Cmd is the command handed to extension scripts by $os.cmd.",
+      "",
+      " It has the shape of exec.Cmd but keeps the real one out of reach. Scripts can assign to",
+      " every exported field, so an exec.Cmd would let one get \"ls\" authorized and then point",
+      " path and args at something else."
+    ]
+  },
+  {
     "filepath": "../internal/plugin/cron.go",
     "filename": "cron.go",
     "name": "Cron",
@@ -87316,10 +87504,10 @@
       {
         "name": "cmd",
         "jsonName": "cmd",
-        "goType": "exec.Cmd",
+        "goType": "Cmd",
         "typescriptType": "Cmd",
         "usedTypescriptType": "Cmd",
-        "usedStructName": "exec.Cmd",
+        "usedStructName": "plugin.Cmd",
         "required": false,
         "public": false,
         "comments": []
@@ -87367,17 +87555,6 @@
     "formattedName": "CmdHelper",
     "package": "plugin",
     "fields": [
-      {
-        "name": "cmd",
-        "jsonName": "cmd",
-        "goType": "exec.Cmd",
-        "typescriptType": "Cmd",
-        "usedTypescriptType": "Cmd",
-        "usedStructName": "exec.Cmd",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
       {
         "name": "stdout",
         "jsonName": "stdout",
@@ -88651,6 +88828,17 @@
         ]
       },
       {
+        "name": "modalManager",
+        "jsonName": "modalManager",
+        "goType": "ModalManager",
+        "typescriptType": "PluginUI_ModalManager",
+        "usedTypescriptType": "PluginUI_ModalManager",
+        "usedStructName": "plugin_ui.ModalManager",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
         "name": "webviewManager",
         "jsonName": "webviewManager",
         "goType": "WebviewManager",
@@ -88752,6 +88940,19 @@
         "public": false,
         "comments": [
           " Register and manage notifications"
+        ]
+      },
+      {
+        "name": "marketplaceManager",
+        "jsonName": "marketplaceManager",
+        "goType": "MarketplaceManager",
+        "typescriptType": "PluginUI_MarketplaceManager",
+        "usedTypescriptType": "PluginUI_MarketplaceManager",
+        "usedStructName": "plugin_ui.MarketplaceManager",
+        "required": false,
+        "public": false,
+        "comments": [
+          " Manage extension marketplace"
         ]
       },
       {
@@ -89288,6 +89489,7 @@
       "goType": "string",
       "typescriptType": "string",
       "declaredValues": [
+        "\"modal:closed\"",
         "\"tray:render\"",
         "\"tray:list-icons\"",
         "\"tray:opened\"",
@@ -89331,7 +89533,8 @@
         "\"dom:event-triggered\"",
         "\"dom:ready\"",
         "\"dom:main-tab-ready\"",
-        "\"dom:viewport-size\""
+        "\"dom:viewport-size\"",
+        "\"marketplace:get-url-result\""
       ]
     },
     "comments": []
@@ -89382,6 +89585,15 @@
     "filename": "events.go",
     "name": "ClientRenderTrayEventPayload",
     "formattedName": "PluginUI_ClientRenderTrayEventPayload",
+    "package": "plugin_ui",
+    "fields": [],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/plugin/ui/events.go",
+    "filename": "events.go",
+    "name": "ClientModalClosedEventPayload",
+    "formattedName": "PluginUI_ClientModalClosedEventPayload",
     "package": "plugin_ui",
     "fields": [],
     "comments": []
@@ -90186,6 +90398,34 @@
   {
     "filepath": "../internal/plugin/ui/events.go",
     "filename": "events.go",
+    "name": "ClientMarketplaceGetURLResultEventPayload",
+    "formattedName": "PluginUI_ClientMarketplaceGetURLResultEventPayload",
+    "package": "plugin_ui",
+    "fields": [
+      {
+        "name": "RequestID",
+        "jsonName": "requestId",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "URL",
+        "jsonName": "url",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/plugin/ui/events.go",
+    "filename": "events.go",
     "name": "ServerEventType",
     "formattedName": "PluginUI_ServerEventType",
     "package": "plugin_ui",
@@ -90199,6 +90439,7 @@
         "\"tray:badge-updated\"",
         "\"tray:open\"",
         "\"tray:close\"",
+        "\"modal:updated\"",
         "\"webview:updated\"",
         "\"webview:iframe\"",
         "\"webview:sidebar\"",
@@ -90238,7 +90479,9 @@
         "\"dom:get-viewport-size\"",
         "\"dom:clipboard:write\"",
         "\"debug:log\"",
-        "\"debug:clear\""
+        "\"debug:clear\"",
+        "\"marketplace:get-url\"",
+        "\"marketplace:set-url\""
       ]
     },
     "comments": []
@@ -90293,6 +90536,61 @@
     "formattedName": "PluginUI_ServerTrayUpdatedEventPayload",
     "package": "plugin_ui",
     "fields": [
+      {
+        "name": "Components",
+        "jsonName": "components",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/plugin/ui/events.go",
+    "filename": "events.go",
+    "name": "ServerModalUpdatedEventPayload",
+    "formattedName": "PluginUI_ServerModalUpdatedEventPayload",
+    "package": "plugin_ui",
+    "fields": [
+      {
+        "name": "Action",
+        "jsonName": "action",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Title",
+        "jsonName": "title",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Description",
+        "jsonName": "description",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ClassName",
+        "jsonName": "className",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
       {
         "name": "Components",
         "jsonName": "components",
@@ -91518,6 +91816,44 @@
     "comments": []
   },
   {
+    "filepath": "../internal/plugin/ui/events.go",
+    "filename": "events.go",
+    "name": "ServerMarketplaceGetURLEventPayload",
+    "formattedName": "PluginUI_ServerMarketplaceGetURLEventPayload",
+    "package": "plugin_ui",
+    "fields": [
+      {
+        "name": "RequestID",
+        "jsonName": "requestId",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/plugin/ui/events.go",
+    "filename": "events.go",
+    "name": "ServerMarketplaceSetURLEventPayload",
+    "formattedName": "PluginUI_ServerMarketplaceSetURLEventPayload",
+    "package": "plugin_ui",
+    "fields": [
+      {
+        "name": "URL",
+        "jsonName": "url",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
     "filepath": "../internal/plugin/ui/form.go",
     "filename": "form.go",
     "name": "FormManager",
@@ -91734,6 +92070,134 @@
         "usedStructName": "plugin_ui.FormField",
         "required": false,
         "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/plugin/ui/marketplace.go",
+    "filename": "marketplace.go",
+    "name": "MarketplaceManager",
+    "formattedName": "PluginUI_MarketplaceManager",
+    "package": "plugin_ui",
+    "fields": [
+      {
+        "name": "ctx",
+        "jsonName": "ctx",
+        "goType": "Context",
+        "typescriptType": "PluginUI_Context",
+        "usedTypescriptType": "PluginUI_Context",
+        "usedStructName": "plugin_ui.Context",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "cache",
+        "jsonName": "cache",
+        "goType": "",
+        "typescriptType": "any",
+        "required": false,
+        "public": false,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/plugin/ui/modal.go",
+    "filename": "modal.go",
+    "name": "ModalOptions",
+    "formattedName": "PluginUI_ModalOptions",
+    "package": "plugin_ui",
+    "fields": [
+      {
+        "name": "Title",
+        "jsonName": "title",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Description",
+        "jsonName": "description",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ClassName",
+        "jsonName": "className",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/plugin/ui/modal.go",
+    "filename": "modal.go",
+    "name": "ModalManager",
+    "formattedName": "PluginUI_ModalManager",
+    "package": "plugin_ui",
+    "fields": [
+      {
+        "name": "ctx",
+        "jsonName": "ctx",
+        "goType": "Context",
+        "typescriptType": "PluginUI_Context",
+        "usedTypescriptType": "PluginUI_Context",
+        "usedStructName": "plugin_ui.Context",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "componentManager",
+        "jsonName": "componentManager",
+        "goType": "ComponentManager",
+        "typescriptType": "PluginUI_ComponentManager",
+        "usedTypescriptType": "PluginUI_ComponentManager",
+        "usedStructName": "plugin_ui.ComponentManager",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "options",
+        "jsonName": "options",
+        "goType": "ModalOptions",
+        "typescriptType": "PluginUI_ModalOptions",
+        "usedTypescriptType": "PluginUI_ModalOptions",
+        "usedStructName": "plugin_ui.ModalOptions",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "renderFunc",
+        "jsonName": "renderFunc",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "open",
+        "jsonName": "open",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": false,
         "comments": []
       }
     ],
@@ -98805,7 +99269,7 @@
     "fields": [
       {
         "name": "Name",
-        "jsonName": "\tname",
+        "jsonName": "name",
         "goType": "string",
         "typescriptType": "string",
         "required": true,
@@ -98814,7 +99278,7 @@
       },
       {
         "name": "Size",
-        "jsonName": "\tsize",
+        "jsonName": "size",
         "goType": "int",
         "typescriptType": "number",
         "required": true,
@@ -98823,7 +99287,7 @@
       },
       {
         "name": "Progress",
-        "jsonName": "\tprogress",
+        "jsonName": "progress",
         "goType": "float64",
         "typescriptType": "number",
         "required": true,
@@ -98832,7 +99296,7 @@
       },
       {
         "name": "Priority",
-        "jsonName": "\tpriority",
+        "jsonName": "priority",
         "goType": "TorrentPriority",
         "typescriptType": "TorrentPriority",
         "usedTypescriptType": "TorrentPriority",
@@ -98843,7 +99307,7 @@
       },
       {
         "name": "IsSeed",
-        "jsonName": "\tis_seed",
+        "jsonName": "is_seed",
         "goType": "bool",
         "typescriptType": "boolean",
         "required": true,
@@ -98852,7 +99316,7 @@
       },
       {
         "name": "PieceRange",
-        "jsonName": "\tpiece_range",
+        "jsonName": "piece_range",
         "goType": "[]int",
         "typescriptType": "Array\u003cnumber\u003e",
         "required": false,
@@ -98861,7 +99325,7 @@
       },
       {
         "name": "Availability",
-        "jsonName": "\tavailability",
+        "jsonName": "availability",
         "goType": "float64",
         "typescriptType": "number",
         "required": true,
@@ -103302,9 +103766,9 @@
         "name": "Assets",
         "jsonName": "assets",
         "goType": "[]__STRUCT__",
-        "inlineStructType": "[]struct{\nUrl string `json:\"url\"`\nID int64 `json:\"id\"`\nNodeID string `json:\"node_id\"`\nName string `json:\"name\"`\nLabel string `json:\"label\"`\nContentType string `json:\"content_type\"`\nState string `json:\"state\"`\nSize int64 `json:\"size\"`\nDownloadCount int64 `json:\"download_count\"`\nCreatedAt string `json:\"created_at\"`\nUpdatedAt string `json:\"updated_at\"`\nBrowserDownloadURL string `json:\"browser_download_url\"`}",
-        "typescriptType": "Array\u003c{ url: string; id: number; node_id: string; name: string; label: string; content_type: string; state: string; size: number; download_count: number; created_at: string; updated_at: string; browser_download_url: string; }\u003e",
-        "usedTypescriptType": "{ url: string; id: number; node_id: string; name: string; label: string; content_type: string; state: string; size: number; download_count: number; created_at: string; updated_at: string; browser_download_url: string; }",
+        "inlineStructType": "[]struct{\nUrl string `json:\"url\"`\nID int64 `json:\"id\"`\nNodeID string `json:\"node_id\"`\nName string `json:\"name\"`\nLabel string `json:\"label\"`\nContentType string `json:\"content_type\"`\nState string `json:\"state\"`\nSize int64 `json:\"size\"`\nDownloadCount int64 `json:\"download_count\"`\nCreatedAt string `json:\"created_at\"`\nUpdatedAt string `json:\"updated_at\"`\nBrowserDownloadURL string `json:\"browser_download_url\"`\nDigest string `json:\"digest\"`}",
+        "typescriptType": "Array\u003c{ url: string; id: number; node_id: string; name: string; label: string; content_type: string; state: string; size: number; download_count: number; created_at: string; updated_at: string; browser_download_url: string; digest: string; }\u003e",
+        "usedTypescriptType": "{ url: string; id: number; node_id: string; name: string; label: string; content_type: string; state: string; size: number; download_count: number; created_at: string; updated_at: string; browser_download_url: string; digest: string; }",
         "required": false,
         "public": true,
         "comments": []
@@ -103519,6 +103983,15 @@
         "required": true,
         "public": true,
         "comments": []
+      },
+      {
+        "name": "Digest",
+        "jsonName": "digest",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": false,
+        "public": true,
+        "comments": []
       }
     ],
     "comments": []
@@ -103547,6 +104020,17 @@
         "goType": "",
         "typescriptType": "any",
         "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "startOnce",
+        "jsonName": "startOnce",
+        "goType": "sync.Once",
+        "typescriptType": "Once",
+        "usedTypescriptType": "Once",
+        "usedStructName": "sync.Once",
+        "required": false,
         "public": false,
         "comments": []
       },
@@ -104051,11 +104535,51 @@
         "usedStructName": "filecache.cacheItem",
         "required": false,
         "public": false,
-        "comments": []
+        "comments": [
+          " Items are never modified once stored"
+        ]
+      },
+      {
+        "name": "version",
+        "jsonName": "version",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": [
+          " Incremented on every change to data"
+        ]
+      },
+      {
+        "name": "saveMu",
+        "jsonName": "saveMu",
+        "goType": "sync.Mutex",
+        "typescriptType": "Mutex",
+        "usedTypescriptType": "Mutex",
+        "usedStructName": "sync.Mutex",
+        "required": false,
+        "public": false,
+        "comments": [
+          " Held while writing the file, acquired before mu"
+        ]
+      },
+      {
+        "name": "savedVersion",
+        "jsonName": "savedVersion",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": [
+          " Version of data the file holds"
+        ]
       }
     ],
     "comments": [
-      " CacheStore represents a single-process, file-based, key/value cache store."
+      " CacheStore represents a single-process, file-based, key/value cache store.",
+      "",
+      " Values are kept as the JSON they were stored with, so a read decodes one entry and a save",
+      " copies bytes instead of encoding the whole bucket again."
     ]
   },
   {

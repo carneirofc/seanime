@@ -45,7 +45,7 @@ func (h *Handler) webSocketEventHandler(c echo.Context) error {
 		// password hash is still accepted, for non-browser clients (the mobile
 		// build) that connect without minting one first.
 		token := c.QueryParam("token")
-		if !h.App.ValidateWebsocketTicket(token) && !secureCompare(token, h.App.ServerPasswordHash) {
+		if !h.App.ValidateWebsocketTicket(token) && !passwordGuesses.verify(req, token, h.App.ServerPasswordHash) {
 			authKey := authFailureRateLimitKey(req)
 			if !authFailureRateLimits.allow(authKey, maxAuthFailuresPerWindow, authFailureWindow) {
 				return c.JSON(http.StatusTooManyRequests, NewErrorResponse(errTooManyAuthenticationAttempts))

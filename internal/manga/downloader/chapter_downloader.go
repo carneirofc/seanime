@@ -161,6 +161,9 @@ func (cd *Downloader) AddToQueue(opts DownloadOptions) error {
 	defer cd.mu.Unlock()
 
 	downloadId := opts.DownloadID
+	if err := validateDownloadID(downloadId); err != nil {
+		return err
+	}
 
 	// Check if chapter is already downloaded
 	cbzPath := cd.getChapterCBZPath(downloadId)
@@ -184,6 +187,10 @@ func (cd *Downloader) AddToQueue(opts DownloadOptions) error {
 func (cd *Downloader) DeleteChapter(id DownloadID) error {
 	cd.mu.Lock()
 	defer cd.mu.Unlock()
+
+	if err := validateDownloadID(id); err != nil {
+		return err
+	}
 
 	cd.logger.Debug().Msgf("chapter downloader: Deleting chapter %s", id.ChapterId)
 
@@ -252,6 +259,12 @@ func (cd *Downloader) run(queueInfo *QueueInfo) {
 //	📁 {provider}_{mediaId}
 //	   └── 📄 {chapterNumber}_{chapterId}.cbz
 func (cd *Downloader) downloadChapterImages(queueInfo *QueueInfo) (err error) {
+
+	// Queue items are persisted, so one stored before this check existed can still get here.
+	if err = validateDownloadID(queueInfo.DownloadID); err != nil {
+		queueInfo.Status = QueueStatusErrored
+		return err
+	}
 
 	// Create staging directory
 	// 📁 .downloading_{provider}_{mediaId}_{chapterId}_{chapterNumber}

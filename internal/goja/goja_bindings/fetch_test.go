@@ -89,6 +89,23 @@ func TestFetchRedirectOptions(t *testing.T) {
 	}
 }
 
+func TestFetchKeepsWorkingAfterAResponsePanics(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer server.Close()
+
+	vm := goja.New()
+	fetch := BindFetch("", vm, []string{"*"})
+	defer fetch.Close()
+
+	fetch.vmResponseCh <- func() { panic("broken response") }
+
+	val, err := vm.RunString(fmt.Sprintf(`fetch(%q)`, server.URL))
+	require.NoError(t, err)
+	waitForPromiseState(t, requirePromise(t, val), goja.PromiseStateFulfilled)
+}
+
 func TestIsURLAllowed(t *testing.T) {
 	vm := goja.New()
 

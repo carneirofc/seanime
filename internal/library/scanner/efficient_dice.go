@@ -1,29 +1,24 @@
 package scanner
 
 import (
+	"slices"
 	"strings"
 	"sync"
 )
 
 // EfficientDice is Sorensen-Dice implementation that minimizes allocs
 type EfficientDice struct {
-	ngramSize      int
-	caseSensitive  bool
-	ngramBufferA   []uint64
-	ngramBufferB   []uint64
-	ngramCountMapA map[uint64]int16
-	ngramCountMapB map[uint64]int16
+	caseSensitive bool
+	ngramBufferA  []uint64
+	ngramBufferB  []uint64
 }
 
 var EfficientDicePool = sync.Pool{
 	New: func() interface{} {
 		return &EfficientDice{
-			ngramSize:      2,
-			caseSensitive:  false,
-			ngramBufferA:   make([]uint64, 0, 64),
-			ngramBufferB:   make([]uint64, 0, 64),
-			ngramCountMapA: make(map[uint64]int16, 64),
-			ngramCountMapB: make(map[uint64]int16, 64),
+			caseSensitive: false,
+			ngramBufferA:  make([]uint64, 0, 64),
+			ngramBufferB:  make([]uint64, 0, 64),
 		}
 	},
 }
@@ -40,12 +35,6 @@ func PutEfficientDice(d *EfficientDice) {
 func (d *EfficientDice) reset() {
 	d.ngramBufferA = d.ngramBufferA[:0]
 	d.ngramBufferB = d.ngramBufferB[:0]
-	for k := range d.ngramCountMapA {
-		delete(d.ngramCountMapA, k)
-	}
-	for k := range d.ngramCountMapB {
-		delete(d.ngramCountMapB, k)
-	}
 }
 
 // Compare calculates the Sorensen-Dice coefficient between two strings
@@ -64,8 +53,8 @@ func (d *EfficientDice) Compare(a, b string) float64 {
 	}
 
 	// bigrams for both strings
-	d.generateNgrams(a, &d.ngramBufferA, d.ngramCountMapA)
-	d.generateNgrams(b, &d.ngramBufferB, d.ngramCountMapB)
+	d.ngramBufferA = appendSortedBigrams(d.ngramBufferA[:0], a)
+	d.ngramBufferB = appendSortedBigrams(d.ngramBufferB[:0], b)
 
 	if len(d.ngramBufferA) == 0 && len(d.ngramBufferB) == 0 {
 		return 1.0
@@ -74,16 +63,18 @@ func (d *EfficientDice) Compare(a, b string) float64 {
 		return 0.0
 	}
 
-	// calculate intersection size
+	// calculate the size of the multiset intersection by walking both sorted lists
 	intersection := 0
-	for ngram, countA := range d.ngramCountMapA {
-		if countB, exists := d.ngramCountMapB[ngram]; exists {
-			// take minimum count for multiset intersection
-			if countA < countB {
-				intersection += int(countA)
-			} else {
-				intersection += int(countB)
-			}
+	for i, j := 0, 0; i < len(d.ngramBufferA) && j < len(d.ngramBufferB); {
+		switch ngramA, ngramB := d.ngramBufferA[i], d.ngramBufferB[j]; {
+		case ngramA == ngramB:
+			intersection++
+			i++
+			j++
+		case ngramA < ngramB:
+			i++
+		default:
+			j++
 		}
 	}
 
@@ -94,30 +85,25 @@ func (d *EfficientDice) Compare(a, b string) float64 {
 	return float64(2*intersection) / float64(totalA+totalB)
 }
 
-// generateNgrams generates bigrams from a string, stores them as uint64 hashes
-func (d *EfficientDice) generateNgrams(s string, buffer *[]uint64, countMap map[uint64]int16) {
-	*buffer = (*buffer)[:0]
-	for k := range countMap {
-		delete(countMap, k)
-	}
-
-	runes := []rune(s)
-	if len(runes) < d.ngramSize {
-		// single character strings
-		if len(runes) == 1 {
-			hash := uint64(runes[0])
-			*buffer = append(*buffer, hash)
-			countMap[hash] = 1
+// appendSortedBigrams appends the bigrams of s to buffer, encoded as uint64, and sorts them.
+// Titles are short, so sorting is much cheaper than counting the bigrams in a map.
+func appendSortedBigrams(buffer []uint64, s string) []uint64 {
+	var prev rune
+	count := 0
+	for _, r := range s {
+		if count > 0 {
+			// first rune in high 32 bits, second in low 32 bits
+			buffer = append(buffer, uint64(prev)<<32|uint64(r))
 		}
-		return
+		prev = r
+		count++
 	}
-
-	for i := 0; i <= len(runes)-d.ngramSize; i++ {
-		// encode bigram as uint64: first rune in high 32 bits, second in low 32 bits
-		hash := (uint64(runes[i]) << 32) | uint64(runes[i+1])
-		*buffer = append(*buffer, hash)
-		countMap[hash]++
+	// single character strings
+	if count == 1 {
+		return append(buffer, uint64(prev))
 	}
+	slices.Sort(buffer)
+	return buffer
 }
 
 func CompareStrings(a, b string) float64 {

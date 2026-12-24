@@ -7,6 +7,7 @@ import (
 	"github.com/rs/zerolog"
 	"io"
 	"net/http"
+	httputil "seanime/internal/util/http"
 	"strconv"
 )
 
@@ -27,7 +28,7 @@ func (vlc *VLC) url() string {
 func (vlc *VLC) RequestMaker(urlSegment string) (response string, err error) {
 
 	// Form a GET Request
-	client := &http.Client{}
+	client := httputil.LocalClient
 	request, reqErr := http.NewRequest("GET", vlc.url()+urlSegment, nil)
 	if reqErr != nil {
 		err = fmt.Errorf("http request error: %s\n", reqErr)

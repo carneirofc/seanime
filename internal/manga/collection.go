@@ -89,6 +89,8 @@ func NewCollection(opts *NewCollectionOptions) (collection *Collection, err erro
 							CompletedAt:           anilist.FuzzyDateToString(entry.CompletedAt),
 							Private:               entry.GetPrivate() != nil && *entry.GetPrivate(),
 							HiddenFromStatusLists: entry.GetHiddenFromStatusLists() != nil && *entry.GetHiddenFromStatusLists(),
+							CreatedAt:             entry.CreatedAt,
+							UpdatedAt:             entry.UpdatedAt,
 						},
 					}
 				})

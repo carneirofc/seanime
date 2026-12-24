@@ -722,6 +722,11 @@ func TestQueuedUpdateIsDroppedAfterTooManyAttempts(t *testing.T) {
 	cacheLayer := newTestCacheLayer(t, &cacheLayerTestClient{cacheDir: t.TempDir()})
 	syncErr := errors.New("AniList said no")
 
+	// Held by every caller of setQueuedUpdateSyncFailed. Without it the sync started by
+	// NewCacheLayer can deliver the update while the test is failing it.
+	cacheLayer.pendingUpdateSyncMutex.Lock()
+	defer cacheLayer.pendingUpdateSyncMutex.Unlock()
+
 	queued, err := cacheLayer.saveQueuedMediaListUpdate(queuedMediaListUpdate{
 		MediaID:  101,
 		Progress: new(3),

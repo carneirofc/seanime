@@ -1,0 +1,224 @@
+# Installing Seanime (fork builds)
+
+Every release of [carneirofc/seanime](https://github.com/carneirofc/seanime/releases) offers
+the same server, web UI included, in several forms:
+
+| You have | Use | Updates |
+| --- | --- | --- |
+| Arch Linux | [`seanime-bin` package](#arch-linux) | pacman |
+| Another Linux desktop | [AppImage](#appimage), or [binary + installer](#linux-binary) | new file / self-update |
+| A Linux server without containers | [binary + installer, `--system`](#as-a-system-service) | re-run the installer |
+| Docker or Podman | [`ghcr.io/carneirofc/seanime`](#container) | pull the new tag |
+| Windows | [`seanime-setup-<version>.exe`](#windows) | self-update or new setup |
+| macOS | [binary](#macos) | self-update |
+| None of these fit | [build from source](#from-source) | `git pull`, rebuild |
+
+> [!NOTE]
+> Checksums, attestations, AppImages, the `PKGBUILD`, the Linux installer archive and the
+> container image exist from the first release after v3.10.2-fork.2. Older releases carry
+> only the archives and the Windows setup. The self-updater in v3.9.1-fork.2 and earlier
+> looks at the upstream project, so update those by hand once.
+
+`ffmpeg` is optional and enables transcoding; the container image includes it.
+
+## Download and verify
+
+The Linux and macOS commands below assume a POSIX shell with the version in `V`:
+
+```sh
+V=3.10.5-fork.1        # without the leading v; see the releases page
+base=https://github.com/carneirofc/seanime/releases/download/v$V
+```
+
+After downloading, check the files against the release's checksums, in the same directory:
+
+```sh
+curl -fLO "$base/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS          # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+```
+
+That catches a broken download. To check who built a file, use the
+[GitHub CLI](https://cli.github.com/) (`gh auth login` first). It proves that this
+repository's release workflow produced exactly these bytes:
+
+```sh
+gh attestation verify <file> --repo carneirofc/seanime \
+  --signer-workflow carneirofc/seanime/.github/workflows/release-draft-new.yml
+```
+
+## Arch Linux
+
+Each release has a `PKGBUILD` with its checksums filled in. It installs the release binary,
+a menu entry, icons and a systemd user unit; nothing is compiled.
+
+```sh
+mkdir -p ~/seanime-bin && cd ~/seanime-bin
+curl -fLO https://github.com/carneirofc/seanime/releases/latest/download/PKGBUILD
+makepkg -si
+```
+
+Start it from the application menu, or as a service:
+
+```sh
+systemctl --user enable --now seanime.service
+```
+
+- **Upgrade**: repeat the commands, then `systemctl --user try-restart seanime.service`.
+- **Uninstall**: `systemctl --user disable --now seanime.service; sudo pacman -Rs seanime-bin`.
+
+`seanime-git`, built from source together with the stealth gateway, is in
+[`packaging/arch`](../packaging/arch/). It needs access to the private `seanime-extensions`
+repository.
+
+## AppImage
+
+For `x86_64` and `arm64`. It needs no installation, runs with a tray icon and opens the web
+interface once the server is ready.
+
+```sh
+curl -fLO "$base/seanime-${V}_Linux_x86_64.AppImage"
+chmod +x "seanime-${V}_Linux_x86_64.AppImage"
+"./seanime-${V}_Linux_x86_64.AppImage"
+```
+
+If your system has no FUSE, put `APPIMAGE_EXTRACT_AND_RUN=1` in front of the last command.
+
+- **Upgrade**: quit Seanime from the tray, download the new file, delete the old one.
+- **Uninstall**: delete the file.
+
+## Linux binary
+
+One static executable, for `x86_64` and `arm64` (replace `x86_64` below).
+
+```sh
+mkdir -p "seanime-$V" && cd "seanime-$V"
+curl -fLO "$base/seanime-${V}_Linux_x86_64.tar.gz"
+curl -fLO "$base/seanime-${V}_Linux_install.tar.gz"
+curl -fLO "$base/SHA256SUMS" && sha256sum -c --ignore-missing SHA256SUMS
+tar -xzf "seanime-${V}_Linux_x86_64.tar.gz"
+./seanime                                         # run it in place, or install it:
+
+tar -xzf "seanime-${V}_Linux_install.tar.gz"
+packaging/linux/install.sh --systemd              # ~/.local/bin, menu entry, user service
+```
+
+`packaging/linux/install.sh --help` lists the options; without `--systemd` you get the menu
+entry only. See [`packaging/linux/README.md`](../packaging/linux/README.md) for what goes where.
+
+- **Upgrade**: use *Update now* in the web interface, `seanime --update`, or repeat the
+  steps with the new version. The installer keeps your settings and restarts a running service.
+- **Uninstall**: `packaging/linux/install.sh --uninstall`.
+
+### As a system service
+
+With the two archives extracted as above:
+
+```sh
+sudo packaging/linux/install.sh --system
+systemctl status seanime
+```
+
+This creates a `seanime` user, keeps the data in `/var/lib/seanime` and runs a sandboxed unit
+that listens on loopback only. Read [`deploy/README.md`](../deploy/README.md) before making it
+reachable from other machines. It cannot update itself: repeat the steps with the new version.
+Uninstall with `sudo packaging/linux/install.sh --system --uninstall`.
+
+## Container
+
+Images are `linux/amd64` and `linux/arm64`, tagged with the version. `latest` is the newest
+published release. The commands are the same for `docker` and `podman`:
+
+```sh
+podman run -d --name seanime --restart unless-stopped \
+  -p 127.0.0.1:43211:43211 \
+  -v seanime-data:/data \
+  -v /path/to/media:/media:ro \
+  "ghcr.io/carneirofc/seanime:$V"
+```
+
+- The container runs as uid 10001. A named volume works as it is. To use a host directory
+  with rootless Podman, add `--userns=keep-id:uid=10001,gid=10001`; with Docker,
+  `sudo chown 10001:10001` it.
+- Drop `:ro` if Seanime should download into the library.
+- `-p 43211:43211` would expose a server without a login to your network. For that, use the
+  Compose stack with TLS and OIDC in [`deploy/README.md`](../deploy/README.md#docker-and-podman).
+
+Verify the image with
+`gh attestation verify "oci://ghcr.io/carneirofc/seanime:$V" --repo carneirofc/seanime`.
+
+- **Upgrade**: `podman pull` the new tag, `podman rm -f seanime`, and run the command again.
+  The data stays in the volume.
+- **Uninstall**: `podman rm -f seanime`. `podman volume rm seanime-data` also deletes the data.
+
+## Windows
+
+Download `seanime-setup-<version>.exe` from the
+[latest release](https://github.com/carneirofc/seanime/releases/latest) and run it. It
+installs for the current user, without administrator rights. The files are not code-signed,
+so SmartScreen warns: check the file first, then choose *More info > Run anyway*.
+
+```powershell
+$V = "3.10.5-fork.1"
+$base = "https://github.com/carneirofc/seanime/releases/download/v$V"
+Invoke-WebRequest "$base/seanime-setup-$V.exe" -OutFile "seanime-setup-$V.exe"
+Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS
+$hash = (Get-FileHash "seanime-setup-$V.exe" -Algorithm SHA256).Hash
+if (Select-String -Quiet -SimpleMatch "$hash  seanime-setup-$V.exe" SHA256SUMS) { "OK" } else { "MISMATCH" }
+```
+
+`seanime-<version>_Windows_x86_64.zip` is the bare executable, if you prefer to place it
+yourself. Windows on Arm runs the same files through its x64 emulation.
+
+- **Upgrade**: use *Update now* in the web interface, or run the new setup. After a
+  self-update, *Installed apps* keeps showing the version the setup installed.
+- **Uninstall**: *Settings > Apps > Installed apps*. The data is left in place.
+
+## macOS
+
+```sh
+arch=arm64             # Apple silicon; x86_64 for Intel
+curl -fLO "$base/seanime-${V}_MacOS_$arch.tar.gz"
+tar -xzf "seanime-${V}_MacOS_$arch.tar.gz"
+./seanime
+```
+
+The binary is not notarized. If you downloaded it with a browser, macOS blocks it until you
+run `xattr -d com.apple.quarantine seanime`; files fetched with `curl` are not affected.
+
+- **Upgrade**: *Update now* in the web interface, `./seanime --update`, or download again.
+  A self-update starts the new version without your command-line flags.
+- **Uninstall**: delete the file.
+
+## From source
+
+Needs [Go](https://go.dev/doc/install) 1.27+, [Node.js](https://nodejs.org/) 24 and git.
+
+```sh
+git clone https://github.com/carneirofc/seanime.git && cd seanime
+npm ci
+npm run build            # dist/seanime (dist\seanime-windows-amd64.exe on Windows)
+npm run install:linux    # or install:windows; or run the binary where it is
+```
+
+To build a release instead of the current state, `git checkout v$V` before `npm ci`. More in
+[`DEVELOPMENT_AND_BUILD.md`](../DEVELOPMENT_AND_BUILD.md). Upgrade with `git pull` and the last
+three commands.
+
+## First run
+
+Open <http://127.0.0.1:43211>. The first start takes longer while the database is created.
+
+Everything Seanime stores (`config.toml`, database, logs, extensions) is in its data directory:
+
+| Installed as | Data directory |
+| --- | --- |
+| Linux, any per-user form | `~/.config/Seanime` |
+| Linux, `--system` | `/var/lib/seanime` |
+| Container | `/data`, the `seanime-data` volume above |
+| Windows setup | `data` in the installation directory (`%LOCALAPPDATA%\Programs\Seanime`) |
+| Windows, bare executable | `%APPDATA%\Seanime` |
+| macOS | `~/Library/Application Support/Seanime` |
+
+`--datadir` or `SEANIME_DATA_DIR` choose another one. To change the address or port, edit
+`[server]` in `config.toml` and restart. Uninstalling never deletes the data directory; back it
+up before an upgrade if you want to be able to go back, since newer versions migrate it.

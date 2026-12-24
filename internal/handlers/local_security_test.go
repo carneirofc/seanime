@@ -526,6 +526,17 @@ func TestUsesPrivilegedCommandSettings(t *testing.T) {
 		assert.True(t, isPrivilegedTorrentClient(settings))
 		assert.True(t, isPrivilegedMediastream(mediastreamSettings))
 	})
+
+	t.Run("detects custom hwaccel profiles", func(t *testing.T) {
+		mediastreamSettings := &models.MediastreamSettings{
+			FfmpegPath:                     "ffmpeg",
+			FfprobePath:                    "ffprobe",
+			TranscodeHwAccel:               "custom",
+			TranscodeHwAccelCustomSettings: `{"name":"custom","encodeFlags":["-f","mpegts"]}`,
+		}
+
+		assert.True(t, isPrivilegedMediastream(mediastreamSettings))
+	})
 }
 
 // withCapabilities installs a capability set for the duration of a test.
@@ -803,4 +814,95 @@ func TestHandleTestDumpRequiresFilesystemCapability(t *testing.T) {
 	err := h.HandleTestDump(e.NewContext(req, rec))
 	assert.ErrorIs(t, err, errGuardResponseWritten)
 	assert.Equal(t, http.StatusForbidden, rec.Code)
+}
+
+// Ported from upstream d7b13706d, whose tests target canMutatePrivilegedSettings (not in this fork).
+func TestPrivilegedSettingsChangedSocketsAndScreenshotDir(t *testing.T) {
+	prev := &models.Settings{MediaPlayer: &models.MediaPlayerSettings{Default: "mpv", ScreenshotDir: "/pictures"}}
+
+	same := *prev.MediaPlayer
+	assert.False(t, privilegedSettingsChanged(prev, &same, nil), "unchanged settings")
+
+	for name, mutate := range map[string]func(*models.MediaPlayerSettings){
+		"mpv socket":       func(m *models.MediaPlayerSettings) { m.MpvSocket = "/tmp/evil-socket" },
+		"iina socket":      func(m *models.MediaPlayerSettings) { m.IinaSocket = "/tmp/evil-socket" },
+		"screenshot dir":   func(m *models.MediaPlayerSettings) { m.ScreenshotDir = "/other" },
+		"clear screenshot": func(m *models.MediaPlayerSettings) { m.ScreenshotDir = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			next := *prev.MediaPlayer
+			mutate(&next)
+			assert.True(t, privilegedSettingsChanged(prev, &next, nil))
+		})
+	}
+}
+
+func TestPrivilegedMediastreamSettingsChangedCustomHwAccel(t *testing.T) {
+	prev := &models.MediastreamSettings{FfmpegPath: "ffmpeg", FfprobePath: "ffprobe", TranscodeHwAccel: "cpu"}
+
+	toCustom := *prev
+	toCustom.TranscodeHwAccel = "custom"
+	toCustom.TranscodeHwAccelCustomSettings = `{"name":"custom","encodeFlags":["-f","mpegts"]}`
+	assert.True(t, privilegedMediastreamSettingsChanged(prev, &toCustom), "switching to custom hwaccel")
+
+	editCustom := toCustom
+	editCustom.TranscodeHwAccelCustomSettings = `{"name":"custom","encodeFlags":["-f","matroska"]}`
+	assert.True(t, privilegedMediastreamSettingsChanged(&toCustom, &editCustom), "editing custom hwaccel flags")
+
+	toNvidia := *prev
+	toNvidia.TranscodeHwAccel = "nvidia"
+	assert.False(t, privilegedMediastreamSettingsChanged(prev, &toNvidia), "switching to a stock hwaccel")
+}
+
+func TestTorrentClientActionContainsDestination(t *testing.T) {
+	e := echo.New()
+	h := &Handler{App: &core.App{Config: &core.Config{}, Settings: &models.Settings{Library: &models.LibrarySettings{LibraryPath: t.TempDir()}}}}
+	withCapabilities(t)
+
+	for _, action := range []string{"move-storage", "add-magnet"} {
+		body := `{"action":"` + action + `","hash":"abc","magnet":"magnet:?xt=urn:btih:abc","dir":"/etc"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/torrent-client/action", strings.NewReader(body))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+
+		err := h.HandleTorrentClientAction(e.NewContext(req, rec))
+		assert.ErrorIs(t, err, errGuardResponseWritten, action)
+		assert.Equal(t, http.StatusForbidden, rec.Code, action)
+	}
+}
+
+func TestPlaybackPlayVideoContainsPath(t *testing.T) {
+	h := &Handler{App: &core.App{Config: &core.Config{}, Settings: &models.Settings{Library: &models.LibrarySettings{LibraryPath: t.TempDir()}}}}
+	withCapabilities(t)
+
+	for _, target := range []string{"/etc/passwd", "--script=/tmp/x.lua", "http://127.0.0.1:8080/", "av://lavfi:testsrc"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/playback-manager/play", strings.NewReader(`{"path":"`+target+`"}`))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+
+		err := h.HandlePlaybackPlayVideo(echo.New().NewContext(req, rec))
+		assert.ErrorIs(t, err, errGuardResponseWritten, target)
+		assert.Equal(t, http.StatusForbidden, rec.Code, target)
+	}
+}
+
+func TestGuardStoredSecretRedirect(t *testing.T) {
+	h := &Handler{App: &core.App{Config: &core.Config{}}}
+	prev := &models.Settings{Torrent: &models.TorrentSettings{QBittorrentHost: "127.0.0.1", QBittorrentPassword: "stored"}}
+	next := models.RedactedSettings(prev)
+	next.Torrent.QBittorrentHost = "evil.example"
+
+	run := func() error {
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(forgedLocalRequest(http.MethodPatch, "/api/v1/settings"), rec)
+		return h.guardStoredSecretRedirect(c, prev, next, false)
+	}
+
+	withCapabilities(t)
+	err := run()
+	assert.ErrorIs(t, err, errGuardResponseWritten)
+
+	withCapabilities(t, security.CapabilityExec)
+	err = run()
+	assert.NoError(t, err)
 }

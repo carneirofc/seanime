@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goccy/go-json"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 )
@@ -41,6 +40,8 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 		app.Logger.Debug().Msg("app: OIDC mode, adding security headers middleware")
 		e.Use(securityHeadersMiddleware(app))
 	}
+
+	e.Use(untrustedContentPolicyMiddleware)
 
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
@@ -89,6 +90,7 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 	}
 
 	if serveWeb {
+		e.Use(webBundleMiddlewares(app, distFS)...)
 		e.Use(middleware.StaticWithConfig(middleware.StaticConfig{
 			Filesystem: http.FS(distFS),
 			HTML5:      true,
@@ -124,6 +126,41 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 	return e
 }
 
+// untrustedContentPrefixes serve bytes this server did not author: proxied responses,
+// attachments out of a media file, manga pages, user uploads.
+var untrustedContentPrefixes = []string{"/api/", "/assets/", "/manga-downloads/", "/offline-assets/"}
+
+// untrustedContentPolicy lets a response opened as a document display itself and
+// nothing more. In particular it runs no script, which on this origin could call the API
+// with the user's session.
+const untrustedContentPolicy = "default-src 'none'; img-src 'self' data: blob:; media-src 'self' data: blob:; " +
+	"style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+
+// untrustedContentPolicyMiddleware keeps those responses from becoming same-origin pages.
+//
+// Several of them carry a content type chosen elsewhere (an image host, the MKV's
+// attachment list), so an HTML or SVG body would otherwise run script on this origin when
+// the URL is opened directly. The policy only applies to documents: images, media and
+// fetches made by the web UI are unaffected.
+func untrustedContentPolicyMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		for _, prefix := range untrustedContentPrefixes {
+			if !strings.HasPrefix(c.Request().URL.Path, prefix) {
+				continue
+			}
+			headers := c.Response().Header()
+			policy := untrustedContentPolicy
+			if existing := headers.Get(echo.HeaderContentSecurityPolicy); existing != "" {
+				policy += "; " + existing
+			}
+			headers.Set(echo.HeaderContentSecurityPolicy, policy)
+			headers.Set(echo.HeaderXContentTypeOptions, "nosniff")
+			break
+		}
+		return next(c)
+	}
+}
+
 // embeddedWebDist returns the built web UI inside webFS, and whether there is one to
 // serve. fs.Sub only rejects malformed names, so an empty FS (a noembedweb build)
 // must be detected by probing for the entry document.
@@ -139,18 +176,6 @@ func embeddedWebDist(webFS fs.FS) (fs.FS, bool) {
 		return nil, false
 	}
 	return distFS, true
-}
-
-type CustomJSONSerializer struct{}
-
-func (j *CustomJSONSerializer) Serialize(c echo.Context, i interface{}, indent string) error {
-	enc := json.NewEncoder(c.Response())
-	return enc.Encode(i)
-}
-
-func (j *CustomJSONSerializer) Deserialize(c echo.Context, i interface{}) error {
-	dec := json.NewDecoder(c.Request().Body)
-	return dec.Decode(i)
 }
 
 func RunEchoServer(app *App, e *echo.Echo) {

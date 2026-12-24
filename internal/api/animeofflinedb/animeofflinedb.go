@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/goccy/go-json"
 )
@@ -39,6 +40,9 @@ const (
 	malPrefix     = "https://myanimelist.net/anime/"
 )
 
+// databaseClient allows for a slow connection, the database is tens of megabytes.
+var databaseClient = &http.Client{Timeout: 10 * time.Minute}
+
 var (
 	normalizedMediaCache   []*anime.NormalizedMedia
 	normalizedMediaCacheMu sync.RWMutex
@@ -58,7 +62,7 @@ func FetchAndConvertDatabase(existingMediaIDs map[int]bool) ([]*anime.Normalized
 	}
 	normalizedMediaCacheMu.RUnlock()
 
-	resp, err := http.Get(DatabaseURL)
+	resp, err := databaseClient.Get(DatabaseURL)
 	if err != nil {
 		return nil, err
 	}

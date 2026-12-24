@@ -26,6 +26,14 @@ entrypoints, and how backend changes flow to the frontend.
 - `internal/updater` checks `api.github.com/repos/carneirofc/seanime/releases/latest` only; the
   upstream `seanime.app` channels are not used, and a stored `updateChannel` is ignored.
 - `util.ValidateReleaseUrl` accepts only `carneirofc` GitHub release assets.
+- `managed.go` decides whether the executable may be replaced. Installs owned by something else
+  (package directories, AppImage, container, unwritable directory) get `ErrSelfUpdateUnsupported`
+  before anything is changed. A new packaging format that updates itself needs a case there, and
+  a row in `docs/DISTRIBUTION.md`.
+- Archive names come from `GetReleaseName` and must match `packaging/release/build.sh`; the
+  download is checked against the SHA-256 `digest` GitHub publishes for the asset.
+- `constants.Version` and `BuildTime` are `var`s because release builds set them with
+  `-ldflags -X`. Do not turn them back into constants: `-X` then does nothing, silently.
 - `constants.AnnouncementURL` is empty (no fork feed yet), which disables announcements.
 
 ## Extensions
@@ -38,6 +46,35 @@ entrypoints, and how backend changes flow to the frontend.
 - Plugins are not covered: they have no single call path.
 - Provider methods must return the error from `callClassMethod`; discarding it makes a failing
   source look like one that returned no results.
+
+## Security helpers
+
+Permissions are capabilities (`requireCapability`, `internal/security`). Use these helpers for
+untrusted input instead of writing the check again:
+
+- **A path from a request, archive or upstream name:** `util.ResolvePathWithin(root, rel)`; it
+  also resolves symlinks when the target exists. A handler that takes an absolute path calls
+  `guardStrictFilesystemPath`, which allows the configured library and download roots without
+  the `filesystem` capability.
+- **A URL from a user, extension or source:** `security.HardenedClient` (or
+  `ValidateOutboundUrl` plus `HardenedDialContext`). It blocks private addresses in hardened
+  and strict mode only.
+- **A proxied request:** `security.CopyForwardableRequestHeaders` and
+  `CopyUpstreamResponseHeaders`. Never copy the client's headers as a whole: they hold the
+  session cookie and the server and Nakama passwords.
+- **A command argument that is a path or URL:** `security.PositionalArg`, so that a leading
+  `-` is not read as an option.
+- **A password check:** `passwordGuesses.verify`, which locks out a client that guesses. It
+  uses the client IP, so it depends on `server.trustedProxies` naming every proxy in the chain.
+- **A settings field sent with a stored credential:** add its host to
+  `models.RedirectsStoredSecret`. Clients see a placeholder for the credential and must not be
+  able to send the real value to another host.
+- `untrustedContentPolicyMiddleware` (`internal/core/echo.go`) sets a no-script CSP on `/api/`
+  and the static content mounts. A new mount that serves downloaded files belongs in its list.
+- Plugins: files and commands go through `AppContextImpl` and the `Cmd` wrapper, never a raw
+  `*exec.Cmd`. HTML, attributes and icons that reach the page go through
+  `internal/plugin/ui/dom_utils.go` and `svg_icon.go`. The scripted browser is limited by
+  `goja_bindings/chromedp_policy.go`.
 
 ## Stealth gateway
 
@@ -53,7 +90,7 @@ entrypoints, and how backend changes flow to the frontend.
     `fallback` (direct first, one gateway retry when `stealth.IsChallenge` matches and the
     body can be resent) or `always`. A per-call `fetch(url, {stealth})` overrides it.
   - `CategoryOfficialAPI` (opt-in `officialAPIs`): AniList (`officialHTTPClient` in
-    `api/anilist/request_provider.go`), MAL, animap, Jikan (`jikanClient` in
+    `api/anilist/request_provider.go`), MAL, animap, Tenrai (`characterClient` in
     `mediacore`/`mpvcore`/`videocore` insight), filler, and the image proxy.
 - Wire a new first-party client with `stealth.Client(base, cat)` (net/http) or
   `stealth.WrapReq(c, cat)` (req). Debrid, torrent clients, media players, the updater,
@@ -88,6 +125,8 @@ entrypoints, and how backend changes flow to the frontend.
 ## HTTP API + Events
 
 - Echo instantiated in `internal/core/echo.go` with JSON serialization overrides.
+- `CustomJSONSerializer` (`echo_json.go`) gzips JSON responses for non-loopback clients. There is no
+  global compression middleware on purpose: it would wrap media streams, proxies and SSE.
 - Routes registered in `internal/handlers`, mounted under `/api`.
 - Event streams served under `/events` (websocket/SSE handlers in `internal/handlers`).
 
@@ -97,8 +136,11 @@ entrypoints, and how backend changes flow to the frontend.
 - `internal/core/echo.go` mounts the embedded `web/` filesystem with HTML5 fallback routing.
   `embeddedWebDist` decides whether there is a UI by probing for `web/index.html`, since
   `fs.Sub` never fails on missing content.
+- `echo_bundle.go` sets the bundle's cache headers and compresses it. Same policy as
+  `deploy/docker/Caddyfile.decoupled`: `/static/` file names are content-hashed and cached for good,
+  everything else is revalidated (by ETag here). Keep the two in sync.
 - API-only (`-tags=noembedweb`): no static UI and no COOP/COEP headers; a separate web
-  server serves the bundle on the same origin (`../WEB_DEPLOYMENT.md`, "Serving the UI
+  server serves the bundle on the same origin (`../deploy/README.md`, "Serving the UI
   separately"). In OIDC mode it gates the bundle through `GET /api/v1/auth/session-check`
   (`App.WebSessionGate` in `echo_gate.go`, the same decision as `webBundleGateMiddleware`).
   That route is registered outside the `/api/v1` auth middleware, which would answer with a
@@ -106,6 +148,16 @@ entrypoints, and how backend changes flow to the frontend.
 - Static mounts from config: `/assets` → `app.Config.Web.AssetDir`,
   `/manga-downloads` → `app.Config.Manga.DownloadDir`, `/offline-assets` → `app.Config.Offline.AssetDir`.
 - Don't edit `web/` by hand; it is a build artifact from `seanime-web/`, written by `npm run build` (or `build:embed`) at the repo root.
+
+## Database
+
+- SQLite through `glebarez/sqlite`. Connection settings must be written as
+  `_pragma=name(value)`; the driver ignores the `_name=value` form of `mattn/go-sqlite3` without
+  an error. Check a new setting with `PRAGMA name` in a test.
+- The journal mode is SQLite's default, so every write is an fsync and blocks readers while it
+  commits. Avoid writes in loops and on request paths that only read.
+- What `db` and `db_bridge` return from memory (local files, media fillers) is shared and
+  read-only. Change it through `MutateLocalFiles` or `SaveMediaFillerItems`, with copies.
 
 ## Backend → Frontend Codegen
 
@@ -159,10 +211,12 @@ Three separate causes:
   Affects: `api/anilist`, `library/anime`, `library/autodownloader`, `library/scanner`, `local`.
 - **Missing local config.** `testutil` needs `test/config.toml`, which is gitignored; copy
   `test/config.example.toml` to create it.
-- **Failing on main for their own reasons** — genuine pre-existing failures, not
-  environmental: `notifier`, `goja/goja_bindings`, `handlers`,
-  `platforms/shared_platform` (nil-logger panic in `CacheLayer.checkAndUpdateWorkingState`),
-  `platforms/simulated_platform`.
+- **Failing for their own reasons**, not environmental: `notifier` and
+  `platforms/simulated_platform` (its refresh tests expect paused and planned entries to be
+  refreshed, which `shouldRefreshSimulatedMedia` skips on purpose).
+
+`goja/goja_bindings`, `handlers` and `platforms/shared_platform` pass, but are still in the CI
+exclusion list. Run them locally when you touch them.
 
 Note that `playlist` passes in isolation but fails in a full `./...` run — the excluded
 packages above pollute shared state. Fixing any of these should come with removing it from

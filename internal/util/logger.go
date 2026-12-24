@@ -66,6 +66,17 @@ func (b *syncBuffer) Reset() {
 	b.buf.Reset()
 }
 
+// Tail returns a copy of the last n bytes without consuming them.
+func (b *syncBuffer) Tail(n int) []byte {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	data := b.buf.Bytes()
+	if len(data) > n {
+		data = data[len(data)-n:]
+	}
+	return bytes.Clone(data)
+}
+
 func NewLogger() *zerolog.Logger {
 
 	timeFormat := fmt.Sprintf("%s", time.DateTime)
@@ -74,7 +85,8 @@ func NewLogger() *zerolog.Logger {
 
 	// Set up logger
 	consoleOutput := zerolog.ConsoleWriter{
-		Out:           os.Stdout,
+		// Wrapped because zerolog closes writers that implement io.Closer on Fatal
+		Out:           struct{ io.Writer }{os.Stdout},
 		TimeFormat:    timeFormat,
 		FormatLevel:   ZerologFormatLevelPretty,
 		FormatMessage: ZerologFormatMessagePretty,
@@ -107,6 +119,11 @@ func WriteGlobalLogBufferToFile(file *os.File) {
 		fmt.Print("Failed to write log buffer to file")
 	}
 	logBuffer.Reset()
+}
+
+// GlobalLogBufferTail returns a copy of the last n bytes of the log buffer without consuming it.
+func GlobalLogBufferTail(n int) []byte {
+	return logBuffer.Tail(n)
 }
 
 func SetupLoggerSignalHandling(file *os.File) {

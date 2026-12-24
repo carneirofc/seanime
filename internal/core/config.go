@@ -96,7 +96,7 @@ type Config struct {
 		URL           string // gateway base URL, defaults to http://127.0.0.1:47541
 		Token         string // X-Cloak-Token; can be supplied via SEANIME_STEALTH_TOKEN
 		ExtensionMode string // "off", "fallback" (default) or "always"
-		OfficialAPIs  bool   // also route AniList, MAL, Jikan, animap, filler and the image proxy
+		OfficialAPIs  bool   // also route AniList, MAL, Tenrai, animap, filler and the image proxy
 	}
 	Experimental struct {
 		BuiltinTorrentClient bool
@@ -172,6 +172,9 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, error) 
 	viper.SetConfigName(constants.ConfigFileName)
 	viper.SetConfigType("toml")
 	viper.SetConfigFile(configPath)
+	// The file holds the server password and the OIDC client secret. This applies when it is
+	// created; the mode of an existing file is the operator's choice.
+	viper.SetConfigPermissions(0600)
 
 	// Set default values
 	viper.SetDefault("version", constants.Version)

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"seanime/internal/util"
+
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 )
@@ -94,4 +96,21 @@ func writeTestArchive(t *testing.T, path string, entries map[string]string) {
 	}
 	require.NoError(t, writer.Close())
 	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o644))
+}
+
+func TestLocalProviderRefusesPathsOutsideTheSourceDirectory(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "manga")
+	require.NoError(t, os.MkdirAll(filepath.Join(parent, "private", "Chapter 1"), 0o755))
+	require.NoError(t, os.MkdirAll(root, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(parent, "private", "Chapter 1", "001.png"), []byte("x"), 0o600))
+
+	logger := zerolog.Nop()
+	provider := NewLocal(root, &logger).(*Local)
+
+	_, err := provider.FindChapters("../private")
+	require.ErrorIs(t, err, util.ErrPathOutsideRoot)
+
+	_, err = provider.FindChapterPages("../private/Chapter 1")
+	require.ErrorIs(t, err, util.ErrPathOutsideRoot)
 }

@@ -41,7 +41,7 @@ func (h *Handler) OptionalAuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc
 
 			if path == "/api/v1/status" {
 				// allow status requests by all clients but mark as unauthenticated
-				if !secureCompare(passwordHash, h.App.ServerPasswordHash) {
+				if !passwordGuesses.verify(req, passwordHash, h.App.ServerPasswordHash) {
 					c.Set("unauthenticated", true)
 				}
 			}
@@ -49,7 +49,7 @@ func (h *Handler) OptionalAuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc
 			return next(c)
 		}
 
-		if secureCompare(passwordHash, h.App.ServerPasswordHash) {
+		if passwordGuesses.verify(req, passwordHash, h.App.ServerPasswordHash) {
 			authFailureRateLimits.reset(authKey)
 			return next(c)
 		}
@@ -68,7 +68,7 @@ func (h *Handler) OptionalAuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc
 			return next(c)
 		}
 
-		if !authFailureRateLimits.allow(authKey, maxAuthFailuresPerWindow, authFailureWindow) {
+		if passwordGuesses.locked(req) || !authFailureRateLimits.allow(authKey, maxAuthFailuresPerWindow, authFailureWindow) {
 			return h.RespondWithStatusError(c, http.StatusTooManyRequests, errTooManyAuthenticationAttempts)
 		}
 
@@ -133,6 +133,12 @@ func (h *Handler) oidcSessionAuth(next echo.HandlerFunc, c echo.Context) error {
 	return h.RespondWithStatusError(c, http.StatusUnauthorized, errUnauthenticated)
 }
 
+// isNakamaPeerPath reports whether peers may authenticate on path with the Nakama host
+// password. The other /nakama/ endpoints are for this server's own user.
+func isNakamaPeerPath(path string) bool {
+	return path == "/api/v1/nakama/ws" || strings.HasPrefix(path, "/api/v1/nakama/host/")
+}
+
 // tryNakamaAuth authenticates Nakama peer connections on their dedicated paths
 // using the Nakama host password header. Works in both password and OIDC modes.
 //
@@ -161,11 +167,11 @@ func (h *Handler) tryNakamaAuth(c echo.Context) bool {
 
 	req := c.Request()
 	path := req.URL.Path
-	if path != "/api/v1/nakama/ws" && !strings.HasPrefix(path, "/api/v1/nakama/host/") {
+	if !isNakamaPeerPath(path) {
 		return false
 	}
 
-	if !secureCompare(req.Header.Get("X-Seanime-Nakama-Token"), nakama.HostPassword) {
+	if !passwordGuesses.verify(req, req.Header.Get("X-Seanime-Nakama-Token"), nakama.HostPassword) {
 		return false
 	}
 

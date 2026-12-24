@@ -45,15 +45,20 @@ type queuedMediaListUpdate struct {
 	NextAttemptAt         *time.Time               `json:"nextAttemptAt,omitempty"`
 }
 
-func (c *CacheLayer) startQueuedUpdateSync() {
+func (c *CacheLayer) startQueuedUpdateSync(ctx context.Context) {
 	go func() {
-		c.syncQueuedUpdates(context.Background())
+		c.syncQueuedUpdates(ctx)
 
 		ticker := time.NewTicker(queueSyncInterval)
 		defer ticker.Stop()
 
-		for range ticker.C {
-			c.syncQueuedUpdates(context.Background())
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				c.syncQueuedUpdates(ctx)
+			}
 		}
 	}()
 }
@@ -306,7 +311,7 @@ func (c *CacheLayer) syncQueuedUpdates(ctx context.Context) {
 		if c.syncOneQueuedUpdate(ctx, update) {
 			synced++
 		}
-		if !IsWorking.Load() {
+		if !IsWorking.Load() || ctx.Err() != nil {
 			break
 		}
 	}
@@ -326,6 +331,10 @@ func (c *CacheLayer) syncOneQueuedUpdate(ctx context.Context, update queuedMedia
 	c.pendingUpdateSyncMutex.Lock()
 	defer c.pendingUpdateSyncMutex.Unlock()
 
+	if ctx.Err() != nil {
+		return false
+	}
+
 	var current queuedMediaListUpdate
 	found, err := c.fileCacher.GetPerm(c.buckets[PendingMediaListUpdatesBucket], strconv.Itoa(update.MediaID), &current)
 	if err != nil || !found || !sameQueuedUpdate(current, update) {
@@ -335,6 +344,9 @@ func (c *CacheLayer) syncOneQueuedUpdate(ctx context.Context, update queuedMedia
 	updateCtx, cancel := context.WithTimeout(ctx, queueSyncTimeout)
 	err = c.syncQueuedUpdate(updateCtx, update)
 	cancel()
+	if err != nil && ctx.Err() != nil {
+		return false // The layer was closed, which says nothing about the update
+	}
 
 	c.checkAndUpdateWorkingState(err)
 	if err != nil {
@@ -557,6 +569,7 @@ func applyQueuedUpdateToMangaCollection(collection *anilist.MangaCollection, upd
 }
 
 func applyUpdateToAnimeEntry(entry *anilist.AnimeCollection_MediaListCollection_Lists_Entries, update queuedMediaListUpdate) {
+	entry.UpdatedAt = new(int(update.UpdatedAt.Unix()))
 	if update.Status != nil {
 		entry.Status = newCloned(update.Status)
 	}
@@ -583,6 +596,7 @@ func applyUpdateToAnimeEntry(entry *anilist.AnimeCollection_MediaListCollection_
 }
 
 func applyUpdateToMangaEntry(entry *anilist.MangaCollection_MediaListCollection_Lists_Entries, update queuedMediaListUpdate) {
+	entry.UpdatedAt = new(int(update.UpdatedAt.Unix()))
 	if update.Status != nil {
 		entry.Status = newCloned(update.Status)
 	}

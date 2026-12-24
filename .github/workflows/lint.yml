@@ -19,14 +19,20 @@ concurrency:
   group: lint-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    # Also sets pipefail, which the default shell does not.
+    shell: bash
+
 jobs:
   go-lint:
     name: Go (vet + golangci-lint)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Full history so golangci-lint can diff against the upstream merge-base.
           fetch-depth: 0
 
@@ -36,18 +42,21 @@ jobs:
           git fetch --no-tags upstream main
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.2'
-          cache: true
+          # Newest patch release of the Go version in go.mod: standard-library fixes
+          # arrive without a commit.
+          go-version-file: go.mod
+          check-latest: true
 
       - name: go vet
         run: go vet ./...
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v7
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
-          version: latest
+          # Pinned so that a new release cannot fail an unrelated PR; bump it on its own.
+          version: v2.16.0
           # Enforce the standard linter set on this fork's own changes only. The large
           # inherited upstream backlog is excluded by diffing against the upstream merge
           # base; new fork code is held to the full set. See .golangci.yml.
@@ -56,22 +65,21 @@ jobs:
   web-lint:
     name: Web (typecheck)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: seanime-web
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: seanime-web/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm ci
 
       - name: Typecheck
         run: npm run typecheck
@@ -81,50 +89,70 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Full history so Biome can diff against the base ref.
           fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: seanime-web/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        working-directory: seanime-web
-        run: npm ci || npm install
+        run: npm ci
 
       # Biome's --changed works at FILE granularity, unlike golangci-lint's line-level
       # --new-from-merge-base. Diffing against upstream/main would therefore re-lint every
       # file this fork has ever touched (325 errors remain in the inherited tree even with
       # the backlog rules disabled in biome.jsonc). So the diff base here is the PR's own
       # base ref: a file you modify in a PR must be clean, and untouched legacy files are
-      # left alone. The formatter is intentionally not gated - see biome.jsonc.
-      - name: Resolve diff base
-        id: base
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "ref=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
-          fi
-
+      # left alone. A manual run on a branch compares with main, like its PR would.
+      # The formatter is intentionally not gated - see biome.jsonc.
       - name: Biome (changed files)
         working-directory: seanime-web
+        env:
+          # Empty on workflow_dispatch.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          BASE='${{ steps.base.outputs.ref }}'
-          # github.event.before is all-zeroes on a branch's first push, and empty on
-          # workflow_dispatch; fall back to linting nothing rather than the whole tree.
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          BASE=${BASE:-$(git merge-base origin/main HEAD)}
+          # github.event.before is all-zeroes on a branch's first push and unreachable after
+          # a force-push; fall back to linting nothing rather than the whole tree.
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "No usable diff base; skipping."
             exit 0
           fi
-          # Biome exits 1 when no files match, so only invoke it when something changed.
-          if ! git diff --name-only "$BASE"...HEAD -- seanime-web/src | grep -q .; then
-            echo "No seanime-web/src changes; skipping."
-            exit 0
-          fi
-          npx @biomejs/biome lint --changed --since="$BASE"
+          # biome.jsonc ignores generated files, so a change may leave nothing to check.
+          npx --no-install biome lint --changed --since="$BASE" --no-errors-on-unmatched
+
+  workflow-lint:
+    name: Workflows and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install linters
+        run: |
+          pipx install actionlint-py==1.7.12.25
+          pipx install shellcheck-py==0.12.0.1
+          pipx install zizmor==1.33.1
+
+      - name: actionlint
+        run: actionlint -shellcheck "$(pipx environment --value PIPX_BIN_DIR)/shellcheck"
+
+      - name: zizmor
+        env:
+          # For its online audits: known-vulnerable actions, SHAs that are not in the repository.
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor .
+
+      - name: shellcheck
+        run: |
+          git ls-files -z 'scripts/*.sh' 'packaging/*.sh' packaging/appimage/AppRun |
+            xargs -0 "$(pipx environment --value PIPX_BIN_DIR)/shellcheck" -x

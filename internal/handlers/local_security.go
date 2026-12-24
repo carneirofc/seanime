@@ -349,6 +349,20 @@ func (h *Handler) guardPrivilegedSettingsMutation(c echo.Context, prev *models.S
 	return h.requireCapability(c, security.CapabilityExec)
 }
 
+var errStoredSecretRedirect = errors.New("enter the password again to use it with a different host")
+
+// guardStoredSecretRedirect denies sending a stored credential to a host the client chose.
+// Clients see a placeholder for it, so without this check they could learn it by pointing
+// the setting at a server of their own. Call it before the placeholders are resolved.
+//
+// The exec capability is exempt: whoever holds it can already read the database.
+func (h *Handler) guardStoredSecretRedirect(c echo.Context, prev *models.Settings, next *models.Settings, partial bool) error {
+	if security.Allows(security.CapabilityExec) || !models.RedirectsStoredSecret(next, prev, partial) {
+		return nil
+	}
+	return respondWithAbort(c, http.StatusForbidden, errStoredSecretRedirect)
+}
+
 // guardPrivilegedExtensionManagement denies installing, updating or reloading
 // third-party extensions. Extension code runs in-process with whatever the manifest
 // declares, so installation is equivalent to code execution.
@@ -741,6 +755,9 @@ func privilegedSettingsChanged(prev *models.Settings, nextMedia *models.MediaPla
 			prevMedia.MpvArgs != nextMedia.MpvArgs ||
 			prevMedia.IinaPath != nextMedia.IinaPath ||
 			prevMedia.IinaArgs != nextMedia.IinaArgs ||
+			prevMedia.MpvSocket != nextMedia.MpvSocket ||
+			prevMedia.IinaSocket != nextMedia.IinaSocket ||
+			prevMedia.ScreenshotDir != nextMedia.ScreenshotDir ||
 			translateEndpointChanged(prevMedia, nextMedia) {
 			return true
 		}
@@ -786,7 +803,11 @@ func privilegedMediastreamSettingsChanged(prev *models.MediastreamSettings, next
 		return isPrivilegedMediastream(next)
 	}
 
-	return prev.FfmpegPath != next.FfmpegPath || prev.FfprobePath != next.FfprobePath
+	if prev.FfmpegPath != next.FfmpegPath || prev.FfprobePath != next.FfprobePath {
+		return true
+	}
+
+	return isCustomHwAccel(next) && (prev.TranscodeHwAccel != next.TranscodeHwAccel || prev.TranscodeHwAccelCustomSettings != next.TranscodeHwAccelCustomSettings)
 }
 
 func isPrivilegedMediaPlayer(settings *models.Settings) bool {
@@ -824,7 +845,11 @@ func isPrivilegedMediastream(settings *models.MediastreamSettings) bool {
 		return false
 	}
 
-	return hasCustomExecutablePath(settings.FfmpegPath, defaultFFmpegPaths()...) || hasCustomExecutablePath(settings.FfprobePath, defaultFFprobePaths()...)
+	return isCustomHwAccel(settings) || hasCustomExecutablePath(settings.FfmpegPath, defaultFFmpegPaths()...) || hasCustomExecutablePath(settings.FfprobePath, defaultFFprobePaths()...)
+}
+
+func isCustomHwAccel(settings *models.MediastreamSettings) bool {
+	return settings.TranscodeHwAccel == "custom"
 }
 
 // hasCustomExecutablePath checks if the given path differs from the provided default executable paths. Returns true if a custom path is detected, false otherwise.

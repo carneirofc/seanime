@@ -64,12 +64,11 @@ func (fm *FillerManager) RefetchFillerData() error {
 		return err
 	}
 
-	for _, mf := range mediaFillers {
-		wg.Add(1)
-		go func(*db.MediaFillerItem) {
-			defer wg.Done()
-			// Fetch the db data
+	var mu sync.Mutex
+	updated := make([]*db.MediaFillerItem, 0, len(mediaFillers))
 
+	for _, mf := range mediaFillers {
+		wg.Go(func() {
 			// Fetch the filler data
 			fillerData, err := fm.fillerApi.FindFillerData(mf.Slug)
 			if err != nil {
@@ -77,14 +76,18 @@ func (fm *FillerManager) RefetchFillerData() error {
 				return
 			}
 
-			// Update the filler data
-			mf.FillerEpisodes = fillerData.FillerEpisodes
+			// Update a copy, the cached item is being read by others
+			item := *mf
+			item.FillerEpisodes = fillerData.FillerEpisodes
 
-		}(mf)
+			mu.Lock()
+			updated = append(updated, &item)
+			mu.Unlock()
+		})
 	}
 	wg.Wait()
 
-	err = fm.db.SaveCachedMediaFillerItems()
+	err = fm.db.SaveMediaFillerItems(updated)
 	if err != nil {
 		return err
 	}

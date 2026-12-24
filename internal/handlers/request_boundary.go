@@ -38,10 +38,8 @@ func createRequestBoundaryView(req *http.Request) requestBoundaryView {
 		if forwardedHost := firstForwardedValue(req.Header.Get("X-Forwarded-Host")); forwardedHost != "" {
 			host = forwardedHost
 		}
-		if forwardedFor := firstForwardedValue(req.Header.Get("X-Forwarded-For")); forwardedFor != "" {
-			if clientIP, ok := parseIPToken(forwardedFor); ok {
-				view.clientIP = clientIP
-			}
+		if clientIP, ok := forwardedClientIP(req.Header.Values("X-Forwarded-For")); ok {
+			view.clientIP = clientIP
 		}
 	}
 
@@ -65,6 +63,27 @@ func createRequestBoundaryView(req *http.Request) requestBoundaryView {
 	}
 
 	return view
+}
+
+// forwardedClientIP returns the client address recorded by the trusted proxies.
+//
+// Each proxy appends the address it received the request from, so only the entries added
+// by our own proxies are facts. Reading from the right, the first address that is not one
+// of them is the client; whatever stands to its left was sent by that client.
+func forwardedClientIP(headers []string) (netip.Addr, bool) {
+	var client netip.Addr
+	hops := strings.Split(strings.Join(headers, ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		hop, ok := parseIPToken(hops[i])
+		if !ok {
+			break
+		}
+		client = hop
+		if !isTrustedProxyAddr(hop) {
+			break
+		}
+	}
+	return client, client.IsValid()
 }
 
 func firstForwardedValue(raw string) string {

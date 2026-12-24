@@ -247,7 +247,7 @@ func (h *Handler) VideoProxy(c echo.Context) (err error) {
 	}
 	defer resp.Body.Close()
 
-	proxy.copyHeaders(c.Response().Header(), resp.Header)
+	security.CopyUpstreamResponseHeaders(c.Response().Header(), resp.Header)
 	proxy.setCORS(c.Response().Header())
 
 	// always use get upstream, even for head requests since some servers don't handle head requests properly
@@ -470,19 +470,6 @@ func (p *videoProxy) newRequest(c echo.Context, targetURL string, headerMap map[
 
 ////////////////////////////// Helpers
 
-func (p *videoProxy) copyHeaders(dst http.Header, src http.Header) {
-	for key, values := range src {
-		if p.isHopHeader(key) {
-			continue
-		}
-
-		dst.Del(key)
-		for _, value := range values {
-			dst.Add(key, value)
-		}
-	}
-}
-
 func (p *videoProxy) setCORS(header http.Header) {
 	header.Set("Access-Control-Allow-Origin", "*")
 	header.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
@@ -508,11 +495,6 @@ func (p *videoProxy) isBlockedHeader(key string) bool {
 		return true
 	}
 	_, ok := videoProxyBlockedRequestHeaders[key]
-	return ok
-}
-
-func (p *videoProxy) isHopHeader(key string) bool {
-	_, ok := videoProxyHopHeaders[strings.ToLower(strings.TrimSpace(key))]
 	return ok
 }
 

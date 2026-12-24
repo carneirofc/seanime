@@ -63,6 +63,7 @@ func (ap *AnilistPlatform) ClearCache() {
 
 func (ap *AnilistPlatform) Close() {
 	ap.helper.Close()
+	shared_platform.CloseClient(ap.anilistClient)
 }
 
 func (ap *AnilistPlatform) GetCustomSourceManager() *customsource.Manager {

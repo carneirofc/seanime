@@ -15,5 +15,5 @@ case ${1:-} in
 esac
 
 if needs_setup; then "$ROOT/scripts/setup.sh"; fi
-cd "$ROOT"
+cd "$ROOT" || exit
 exec npm run "$script"

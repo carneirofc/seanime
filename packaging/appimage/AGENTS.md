@@ -19,7 +19,8 @@ Builds the Linux AppImages attached to every release (`seanime-<v>_Linux_x86_64.
   downloads into `dist/appimage-tools/` and verifies every use.
 - `AppRun`, `seanime.desktop` — AppImage entrypoint and desktop entry.
 - Repo-root `.gitleaks.toml` — the scan config shared by both scans.
-- CI: jobs `secret-scan` and `build-appimage` in `.github/workflows/release-draft-new.yml`.
+- CI: jobs `secret-scan` and `build-appimage` in `.github/workflows/release-draft-new.yml`. The
+  release carries one `SHA256SUMS` for all assets instead of the `.sha256` files.
 
 ## Local Contracts
 
@@ -33,8 +34,10 @@ Builds the Linux AppImages attached to every release (`seanime-<v>_Linux_x86_64.
   skips a matching file entirely, ignoring `condition = "AND"`.
 - Build jobs reference no secrets and run with `contents: read`. The only secrets are the
   optional `APPIMAGE_GPG_PRIVATE_KEY` / `APPIMAGE_GPG_PASSPHRASE`, used in the `release` job
-  after verification to write detached `.asc` signatures. Unset means unsigned (sha256 only).
-- Self-update does not apply to an AppImage (its executable is read-only); users replace the file.
+  after verification to write detached `.asc` signatures. Unset means no `.asc` files; checksums and
+  attestations are there either way.
+- `internal/updater` recognizes an AppImage by the `APPIMAGE` and `APPDIR` variables and refuses
+  to self-update it (the executable is read-only); users replace the file.
 
 ## Work Guidance
 

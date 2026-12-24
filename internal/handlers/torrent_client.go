@@ -92,6 +92,13 @@ func (h *Handler) HandleTorrentClientAction(c echo.Context) error {
 		return h.RespondWithError(c, errors.New("missing torrent hash"))
 	}
 
+	// The client creates this directory and writes torrent content into it.
+	if b.Action == "move-storage" || b.Action == "add-magnet" {
+		if err := h.guardStrictFilesystemPath(c, b.Dir); err != nil {
+			return err
+		}
+	}
+
 	switch b.Action {
 	case "pause":
 		err := h.App.TorrentClientRepository.PauseTorrents([]string{b.Hash})
@@ -220,6 +227,13 @@ func (h *Handler) HandleTorrentClientGetFiles(c echo.Context) error {
 		return h.RespondWithError(c, errors.New("missing arguments"))
 	}
 
+	if err := h.guardPrivilegedTorrentClient(c, h.App.Settings); err != nil {
+		return err
+	}
+	if !h.App.TorrentClientRepository.Start() {
+		return h.RespondWithError(c, errors.New("could not contact torrent client, verify your settings or make sure it's running"))
+	}
+
 	tempDir, err := os.MkdirTemp("", "torrent-")
 	if err != nil {
 		return h.RespondWithError(c, err)
@@ -239,7 +253,7 @@ func (h *Handler) HandleTorrentClientGetFiles(c echo.Context) error {
 		// Add the torrent
 		err = h.App.TorrentClientRepository.AddMagnets([]string{magnet}, tempDir)
 		if err != nil {
-			return err
+			return h.RespondWithError(c, err)
 		}
 	}
 

@@ -24,7 +24,19 @@ func TestContainsDangerousHTML(t *testing.T) {
 		{"Event Handler Mixed", "<div oNcLiCk='alert(1)'>", true},
 		{"Event Handler Suffix", "<div onmouseover='alert(1)'>", true},
 
+		{"Event Handler Newline", "<img src=x onerror\n=alert(1)>", true},
+		{"Event Handler Second Occurrence", "onclick is an event <div onclick=alert(1)>", true},
+		{"Event Handler Recent", "<div onpointerover='alert(1)'>", true},
+		{"Event Handler Unknown", "<div onsomethingnew='alert(1)'>", true},
+		{"Event Handler Slash", "<svg/onload=alert(1)>", true},
+		{"Event Handler In SVG Style", "<svg><style><img onpointerenter=alert(1)></style></svg>", true},
+		{"Iframe Srcdoc", "<iframe srcdoc='&lt;script&gt;alert(1)&lt;/script&gt;'>", true},
+		{"Entity Encoded Protocol", "<a href='&#106;avascript:alert(1)'>", true},
+		{"Split Protocol", "<a href='java\nscript:alert(1)'>", true},
+		{"Base", "<base href='https://example.com/'>", true},
+
 		{"False Positive Check", "This contains onclick text but no equals", false},
+		{"False Positive Word", "<p>only = 1, one = 2</p>", false},
 	}
 
 	for _, tt := range tests {
@@ -47,6 +59,8 @@ func TestIsDangerousAttribute(t *testing.T) {
 		{"Safe Attribute Href", "href", false},
 
 		{"Dangerous OnClick", "onclick", true},
+		{"Dangerous Recent Handler", "onpointerover", true},
+		{"Dangerous Srcdoc", "srcDoc", true},
 		{"Dangerous OnClick Mixed", "oNcLiCk", true},
 		{"Dangerous OnLoad", "onload", true},
 		{"Dangerous OnError", "onerror", true},
@@ -79,6 +93,10 @@ func TestIsDangerousAttributeValue(t *testing.T) {
 		{"Data HTML Href", "href", "data:text/html,<b>hi</b>", true},
 		{"Data HTML Mixed", "href", "DaTa:TeXt/HtMl,<b>hi</b>", true},
 
+		{"Javascript Form Action", "formaction", "java\tscript:alert(1)", true},
+		{"Javascript Animation", "values", "#;javascript:alert(1)", true},
+		{"Title Text", "title", "JavaScript: an introduction", false},
+
 		{"Wrong Attribute Name", "class", "javascript:alert(1)", false}, // class allows weird values
 	}
 
@@ -100,6 +118,8 @@ func TestIsDangerousProperty(t *testing.T) {
 		{"innerHTML", "innerHTML", true},
 		{"outerHTML", "outerHTML", true},
 		{"onclick", "onclick", true},
+		{"onpointerover", "onpointerover", true},
+		{"srcdoc", "srcdoc", true},
 		{"textContent", "textContent", false},
 		{"innerText", "innerText", false},
 	}

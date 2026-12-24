@@ -1,45 +1,19 @@
 package plugin_ui
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"unsafe"
+
+	"golang.org/x/net/html"
 )
 
-var (
-	dangerousAttributes = map[string]struct{}{
-		"onclick": {}, "ondblclick": {}, "onmousedown": {}, "onmouseup": {},
-		"onmouseover": {}, "onmousemove": {}, "onmouseout": {}, "onkeydown": {},
-		"onkeyup": {}, "onkeypress": {}, "onload": {}, "onunload": {},
-		"onabort": {}, "onerror": {}, "onresize": {}, "onscroll": {},
-		"onblur": {}, "onchange": {}, "onfocus": {}, "onreset": {},
-		"onselect": {}, "onsubmit": {}, "ondrag": {}, "ondragend": {},
-		"ondragenter": {}, "ondragleave": {}, "ondragover": {}, "ondragstart": {},
-		"ondrop": {}, "onanimationstart": {}, "onanimationend": {},
-		"onanimationiteration": {}, "ontransitionend": {},
-	}
-
-	dangerousProperties = map[string]struct{}{
-		"innerhtml": {}, "outerhtml": {},
-		"onclick": {}, "ondblclick": {}, "onmousedown": {}, "onmouseup": {},
-		"onmouseover": {}, "onmousemove": {}, "onmouseout": {}, "onkeydown": {},
-		"onkeyup": {}, "onkeypress": {}, "onload": {}, "onunload": {},
-		"onabort": {}, "onerror": {}, "onresize": {}, "onscroll": {},
-		"onblur": {}, "onchange": {}, "onfocus": {}, "onreset": {},
-		"onselect": {}, "onsubmit": {}, "ondrag": {}, "ondragend": {},
-		"ondragenter": {}, "ondragleave": {}, "ondragover": {}, "ondragstart": {},
-		"ondrop": {},
-	}
-
-	eventHandlerKeywords = []string{
-		"onclick", "ondblclick", "onmousedown", "onmouseup", "onmouseover", "onmousemove", "onmouseout",
-		"onkeydown", "onkeyup", "onkeypress",
-		"onload", "onunload", "onabort", "onerror",
-		"onresize", "onscroll",
-		"onblur", "onchange", "onfocus", "onreset", "onselect", "onsubmit",
-		"ondrag", "ondragend", "ondragenter", "ondragleave", "ondragover", "ondragstart", "ondrop",
-	}
-)
+// eventHandlerNames lists the event handler attributes. Parsed markup is checked for any
+// attribute starting with "on"; this list is for the raw text, where that would also match
+// words such as "one = 1".
+var eventHandlerNames = regexp.MustCompile(`\bon(?:abort|afterprint|animation(?:cancel|end|iteration|start)|auxclick|before(?:copy|cut|input|match|paste|print|toggle|unload|xrselect)|begin|blur|cancel|canplay(?:through)?|change|click|close|command|content(?:visibilityautostatechange)|contextmenu|copy|cuechange|cut|dblclick|drag(?:end|enter|exit|leave|over|start)?|drop|durationchange|emptied|end(?:ed)?|error|focus(?:in|out)?|formdata|fullscreen(?:change|error)|gotpointercapture|hashchange|input|invalid|key(?:down|press|up)|languagechange|load(?:eddata|edmetadata|start)?|lostpointercapture|message(?:error)?|mouse(?:down|enter|leave|move|out|over|up|wheel)|offline|online|page(?:hide|reveal|show|swap)|paste|pause|play(?:ing)?|pointer(?:cancel|down|enter|leave|move|out|over|rawupdate|up)|popstate|progress|ratechange|repeat|reset|resize|scroll(?:end|snapchange|snapchanging)?|search|securitypolicyviolation|seek(?:ed|ing)|select(?:ionchange|start)?|slotchange|stalled|storage|submit|suspend|timeupdate|toggle|touch(?:cancel|end|move|start)|transition(?:cancel|end|run|start)|unhandledrejection|unload|volumechange|waiting|webkit(?:animation(?:end|iteration|start)|transitionend)|wheel)[\s\x00]*=`)
 
 // bufferPool reuses byte slices for lowercasing
 var bufferPool = sync.Pool{
@@ -73,125 +47,90 @@ func toLowerBuffer(s string, buf []byte) []byte {
 	return buf
 }
 
-// isDangerousAttribute checks if an attribute name is dangerous (event handler)
+// isDangerousAttribute checks if an attribute runs script: an event handler, or the
+// document of an iframe, which shares the origin of the page.
 func isDangerousAttribute(name string) bool {
-	// This covers the case where the input is lowercase
-	if _, ok := dangerousAttributes[name]; ok {
-		return true
-	}
-
-	// fast fail: the string has no uppercase letters, step 1 covered it
-	hasUpper := false
-	for i := 0; i < len(name); i++ {
-		if name[i] >= 'A' && name[i] <= 'Z' {
-			hasUpper = true
-			break
-		}
-	}
-	if !hasUpper {
-		return false
-	}
-
-	// lower using pool + unsafe lookup
-	bufPtr := bufferPool.Get().([]byte)
-	defer bufferPool.Put(bufPtr) // Return to pool
-
-	lowerBuf := toLowerBuffer(name, bufPtr)
-
-	_, ok := dangerousAttributes[unsafeString(lowerBuf)]
-	return ok
+	return isEventHandlerName(name) || strings.EqualFold(name, "srcdoc")
 }
 
 // isDangerousProperty checks if a property name is dangerous
 func isDangerousProperty(name string) bool {
-	if _, ok := dangerousProperties[name]; ok {
-		return true
-	}
+	return isDangerousAttribute(name) || strings.EqualFold(name, "innerHTML") || strings.EqualFold(name, "outerHTML")
+}
 
-	// fast fail: no uppercase
-	hasUpper := false
-	for i := 0; i < len(name); i++ {
-		if name[i] >= 'A' && name[i] <= 'Z' {
-			hasUpper = true
-			break
-		}
-	}
-	if !hasUpper {
-		return false
-	}
-
-	// lower using pool + unsafe lookup
-	bufPtr := bufferPool.Get().([]byte)
-	defer bufferPool.Put(bufPtr)
-
-	lowerBuf := toLowerBuffer(name, bufPtr)
-	_, ok := dangerousProperties[unsafeString(lowerBuf)]
-	return ok
+// isEventHandlerName matches by prefix, since browsers keep adding events and no other
+// attribute starts with "on".
+func isEventHandlerName(name string) bool {
+	return len(name) > 2 && name[0]|0x20 == 'o' && name[1]|0x20 == 'n'
 }
 
 // containsDangerousHTML checks if HTML contains script tags or event handlers
-func containsDangerousHTML(html string) bool {
-	if len(html) == 0 {
+func containsDangerousHTML(markup string) bool {
+	if !strings.ContainsAny(markup, "<=jJ") {
 		return false
 	}
 
-	// the string doesn't contain '<', 'j' (javascript), or '=' (event handlers usually have =),
-	hasTrigger := false
-	for i := 0; i < len(html); i++ {
-		b := html[i]
-		// Check for '<', '=', or 'j'/'J' (for javascript:) or 's'/'S' (for script)
-		// can be a bit loose here to be fast
-		if b == '<' || b == '=' || b == 'j' || b == 'J' {
-			hasTrigger = true
-			break
-		}
-	}
-	if !hasTrigger {
-		return false
-	}
-
-	bufPtr := bufferPool.Get().([]byte)
-	defer bufferPool.Put(bufPtr)
-
-	// convert the whole string to lowercase
-	lowerBuf := toLowerBuffer(html, bufPtr)
-	lowerHTML := unsafeString(lowerBuf)
-
-	if strings.Contains(lowerHTML, "<script") {
-		return true
-	}
-	if strings.Contains(lowerHTML, "javascript:") {
+	lower := strings.ToLower(markup)
+	if strings.Contains(lower, "<script") || strings.Contains(lower, "javascript:") {
 		return true
 	}
 
-	// check event handlers
-	for _, handler := range eventHandlerKeywords {
-		// we check for "onclick=" or "onclick ="
-		idx := strings.Index(lowerHTML, handler)
-		if idx != -1 {
-			rest := lowerHTML[idx+len(handler):]
-			if len(rest) > 0 {
-				if rest[0] == '=' {
+	// The text is searched as well as the parsed tags because the two can disagree: what is
+	// raw text to the tokenizer, such as a style element, is markup inside an SVG.
+	if eventHandlerNames.MatchString(lower) {
+		return true
+	}
+
+	tokenizer := html.NewTokenizer(strings.NewReader(markup))
+	for {
+		switch tokenizer.Next() {
+		case html.ErrorToken:
+			return false
+		case html.StartTagToken, html.SelfClosingTagToken:
+			token := tokenizer.Token()
+			// Lazy loaded scripts are requested relative to the document base
+			if token.Data == "base" {
+				return true
+			}
+			for _, attr := range token.Attr {
+				if isDangerousAttribute(attr.Key) || isDangerousAttributeValue(attr.Key, attr.Val) {
 					return true
-				}
-				if rest[0] == ' ' {
-					// Handle "onclick =" case
-					trimmed := strings.TrimLeft(rest, " ")
-					if len(trimmed) > 0 && trimmed[0] == '=' {
-						return true
-					}
 				}
 			}
 		}
 	}
+}
 
+// isLinkAttribute reports whether browsers navigate to the value of an attribute. The last
+// three set the link of an SVG element through an animation.
+func isLinkAttribute(name string) bool {
+	switch strings.ToLower(name) {
+	case "href", "src", "xlink:href", "action", "formaction", "data", "to", "from", "values":
+		return true
+	}
 	return false
+}
+
+// hasScriptURL checks if a value is a script URL. Browsers drop control characters and
+// whitespace from a scheme, so "java\nscript:" is one too.
+func hasScriptURL(value string) bool {
+	scheme, _, found := strings.Cut(value, ":")
+	if !found {
+		return false
+	}
+	scheme = strings.Map(func(r rune) rune {
+		if r <= ' ' {
+			return -1
+		}
+		return r
+	}, scheme)
+	return strings.EqualFold(scheme, "javascript") || strings.EqualFold(scheme, "vbscript")
 }
 
 // isDangerousAttributeValue checks if an attribute value contains dangerous content
 func isDangerousAttributeValue(name, value string) bool {
-	if len(value) < 11 { // shortest dangerous is "data:..." or "javascript:"
-		return false
+	if isLinkAttribute(name) && slices.ContainsFunc(strings.Split(value, ";"), hasScriptURL) {
+		return true
 	}
 
 	nameLen := len(name)
@@ -213,10 +152,6 @@ func isDangerousAttributeValue(name, value string) bool {
 		start++
 	}
 	valTrimmed := value[start:]
-
-	if hasPrefixCaseInsensitive(valTrimmed, "javascript:") {
-		return true
-	}
 
 	if hasPrefixCaseInsensitive(valTrimmed, "data:") {
 		// If data protocol, check for html content type

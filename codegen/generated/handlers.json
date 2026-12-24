@@ -860,74 +860,6 @@
     }
   },
   {
-    "name": "decodeTagMapResponse",
-    "trimmedName": "decodeTagMapResponse",
-    "comments": [
-      "decodeTagMapResponse reads the MediaTagMap out of the SeaResponse envelope.",
-      ""
-    ],
-    "filepath": "internal/handlers/anilist_tags_test.go",
-    "filename": "anilist_tags_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestRespondWithCollectionTagsServesAnEmptyMapWhenSignedOut",
-    "trimmedName": "TestRespondWithCollectionTagsServesAnEmptyMapWhenSignedOut",
-    "comments": [
-      "TestRespondWithCollectionTagsServesAnEmptyMapWhenSignedOut pins the short-circuit: a",
-      "simulated (offline) user has no AniList collection, so neither the collection read nor",
-      "the tags query may run. The response is still a map rather than an error, because the",
-      "filter UI renders it unconditionally.",
-      ""
-    ],
-    "filepath": "internal/handlers/anilist_tags_test.go",
-    "filename": "anilist_tags_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "TestRespondWithCollectionTagsDoesNotCacheTheSignedOutMap",
-    "trimmedName": "TestRespondWithCollectionTagsDoesNotCacheTheSignedOutMap",
-    "comments": [
-      "TestRespondWithCollectionTagsDoesNotCacheTheSignedOutMap guards against the empty map",
-      "being written under a cache key: the key would be built from an empty username, and the",
-      "next signed-in request would be served an empty tag map.",
-      ""
-    ],
-    "filepath": "internal/handlers/anilist_tags_test.go",
-    "filename": "anilist_tags_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleGetAnimeEpisodeCollection",
     "trimmedName": "GetAnimeEpisodeCollection",
     "comments": [
@@ -2329,6 +2261,53 @@
       "returns": "continuity.WatchHistory",
       "returnGoType": "continuity.WatchHistory",
       "returnTypescriptType": "Continuity_WatchHistory"
+    }
+  },
+  {
+    "name": "verify",
+    "trimmedName": "verify",
+    "comments": [
+      "verify reports whether presented matches expected. A locked out client always fails.",
+      ""
+    ],
+    "filepath": "internal/handlers/credential_guard.go",
+    "filename": "credential_guard.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "credentialGuardKey",
+    "trimmedName": "credentialGuardKey",
+    "comments": [
+      "credentialGuardKey identifies the client to lock out, or returns \"\" for one that must",
+      "not be: every local program shares the loopback address, so any page or process on the",
+      "machine could otherwise lock the user out of their own server.",
+      "",
+      "An IPv6 client is identified by its /64, the smallest block a network hands out, since",
+      "it can pick a fresh address inside it for every request.",
+      ""
+    ],
+    "filepath": "internal/handlers/credential_guard.go",
+    "filename": "credential_guard.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
     }
   },
   {
@@ -5819,6 +5798,31 @@
     }
   },
   {
+    "name": "guardStoredSecretRedirect",
+    "trimmedName": "guardStoredSecretRedirect",
+    "comments": [
+      "guardStoredSecretRedirect denies sending a stored credential to a host the client chose.",
+      "Clients see a placeholder for it, so without this check they could learn it by pointing",
+      "the setting at a server of their own. Call it before the placeholders are resolved.",
+      "",
+      "The exec capability is exempt: whoever holds it can already read the database.",
+      ""
+    ],
+    "filepath": "internal/handlers/local_security.go",
+    "filename": "local_security.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
     "name": "guardPrivilegedExtensionManagement",
     "trimmedName": "guardPrivilegedExtensionManagement",
     "comments": [
@@ -6072,51 +6076,6 @@
     ],
     "filepath": "internal/handlers/local_security.go",
     "filename": "local_security.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "withCapabilities",
-    "trimmedName": "withCapabilities",
-    "comments": [
-      "withCapabilities installs a capability set for the duration of a test.",
-      ""
-    ],
-    "filepath": "internal/handlers/local_security_test.go",
-    "filename": "local_security_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
-    "name": "forgedLocalRequest",
-    "trimmedName": "forgedLocalRequest",
-    "comments": [
-      "forgedLocalRequest is the shape an attacker uses to look like a local admin: a",
-      "private source address (every in-cluster peer has one), a loopback Host, a",
-      "matching Origin, and no forwarding headers. Every input here is chosen by the",
-      "caller, which is exactly why none of them may grant anything.",
-      ""
-    ],
-    "filepath": "internal/handlers/local_security_test.go",
-    "filename": "local_security_test.go",
     "api": {
       "summary": "",
       "descriptions": [],
@@ -10027,30 +9986,6 @@
     }
   },
   {
-    "name": "TestTryNakamaAuth",
-    "trimmedName": "TestTryNakamaAuth",
-    "comments": [
-      "Nakama host endpoints authenticate with a shared static password instead of the",
-      "session, and tryNakamaAuth runs before the 401 in both password and OIDC modes.",
-      "Everything it opens — library listings, file streams, debrid URLs — is therefore",
-      "reachable without a session, so an empty password must never authenticate.",
-      ""
-    ],
-    "filepath": "internal/handlers/nakama_auth_test.go",
-    "filename": "nakama_auth_test.go",
-    "api": {
-      "summary": "",
-      "descriptions": [],
-      "endpoint": "",
-      "methods": null,
-      "params": [],
-      "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
-    }
-  },
-  {
     "name": "HandleOAuthListClients",
     "trimmedName": "OAuthListClients",
     "comments": [
@@ -11951,6 +11886,31 @@
     }
   },
   {
+    "name": "forwardedClientIP",
+    "trimmedName": "forwardedClientIP",
+    "comments": [
+      "forwardedClientIP returns the client address recorded by the trusted proxies.",
+      "",
+      "Each proxy appends the address it received the request from, so only the entries added",
+      "by our own proxies are facts. Reading from the right, the first address that is not one",
+      "of them is the client; whatever stands to its left was sent by that client.",
+      ""
+    ],
+    "filepath": "internal/handlers/request_boundary.go",
+    "filename": "request_boundary.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
     "name": "HandleScanLocalFiles",
     "trimmedName": "ScanLocalFiles",
     "comments": [
@@ -12073,6 +12033,28 @@
     "comments": [
       "oidcSessionAuth authenticates requests with the OIDC session cookie.",
       "The password header and password-derived HMAC tokens are never consulted.",
+      ""
+    ],
+    "filepath": "internal/handlers/server_auth_middleware.go",
+    "filename": "server_auth_middleware.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
+    "name": "isNakamaPeerPath",
+    "trimmedName": "isNakamaPeerPath",
+    "comments": [
+      "isNakamaPeerPath reports whether peers may authenticate on path with the Nakama host",
+      "password. The other /nakama/ endpoints are for this server's own user.",
       ""
     ],
     "filepath": "internal/handlers/server_auth_middleware.go",

@@ -22,6 +22,11 @@ concurrency:
   group: security-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    # Also sets pipefail, which the default shell does not.
+    shell: bash
+
 jobs:
   # ---- Go: official vulnerability database scan ----
   govulncheck:
@@ -29,16 +34,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.2'
-          cache: true
+          # Newest patch release of the Go version in go.mod: standard-library fixes
+          # arrive without a commit.
+          go-version-file: go.mod
+          check-latest: true
 
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
       - name: Run govulncheck
         run: govulncheck ./...
@@ -47,22 +56,21 @@ jobs:
   npm-audit:
     name: Web dep audit (npm)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: seanime-web
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version-file: .node-version
           cache: npm
-          cache-dependency-path: seanime-web/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm ci
 
       - name: npm audit (production deps, high+)
         run: npm audit --omit=dev --audit-level=high
@@ -73,17 +81,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.2'
-          cache: true
+          # Newest patch release of the Go version in go.mod: standard-library fixes
+          # arrive without a commit.
+          go-version-file: go.mod
+          check-latest: true
 
       - name: Install OSV-Scanner
         # v2 module path; the v1 path is EOL.
-        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
+        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
 
       - name: Run OSV-Scanner
         # Scan the Go module only. npm dependencies are gated by the npm-audit job
@@ -98,6 +110,8 @@ jobs:
           GODEBUG: gotypesalias=1
 
   # ---- Trivy: vuln + secret + IaC/config scanning ----
+  # Keep this action pinned by SHA: most of its tags were moved to credential-stealing code in
+  # March 2026 (GHSA-69fq-xp46-6x23). v0.35.0 and later are unaffected.
   trivy:
     name: Trivy (vuln + secret + config)
     runs-on: ubuntu-latest
@@ -106,10 +120,12 @@ jobs:
       security-events: write # upload SARIF to the Security tab (no-op without GHAS)
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Trivy filesystem scan (SARIF)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -125,12 +141,12 @@ jobs:
       - name: Upload Trivy SARIF
         if: always()
         continue-on-error: true # tolerated on repos without code scanning enabled
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy-results.sarif
 
       - name: Trivy filesystem scan (fail on HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .

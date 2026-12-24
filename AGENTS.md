@@ -12,6 +12,26 @@ nearest `AGENTS.md`.
 - Linux AppImages (release build, artifact verification, secret scanning):
   `packaging/appimage/AGENTS.md`.
 
+## Layout
+
+Build, dev and test commands are `npm run` scripts at the root (cross-platform);
+`scripts/*.sh` wrap them for Arch automation. `DEVELOPMENT_AND_BUILD.md` is the
+command reference. Keep the root to source, manifests and top-level docs:
+
+- `deploy/` — running Seanime as a server: `config.example.toml`, `docker/`
+  (Dockerfiles, Compose, Caddyfiles; build context is the repo root).
+  `deploy/README.md` is the deployment and security guide.
+- `packaging/` — installing it on a machine: `linux/` (install script + `*.in` templates
+  shared with the Arch PKGBUILD), `windows/` (install script + Inno Setup), `arch/`,
+  `arch-bin/`, `appimage/`, `release/` (what the release workflow runs). Index in
+  `packaging/README.md`.
+- `docs/` — `INSTALL.md` for users, `DISTRIBUTION.md` for channels, versioning and
+  verification, `RELEASING.md` for the release procedure. A channel added or dropped changes
+  all three.
+- A new deployment or packaging artifact goes in one of those, not at the root. Moving one
+  means updating `package.json`, `scripts/`, the PKGBUILD, the workflows and the docs that
+  reference it (`git grep` the old path).
+
 ## Scope
 
 - Repo-level coordination only.
@@ -39,7 +59,12 @@ disclosure — live in `CONTRIBUTING.md`. This section covers only the automated
 | Vitest | `.github/workflows/test.yml` | Whole frontend |
 | Codegen freshness | `.github/workflows/test.yml` | Fails if `go generate ./codegen` changes the tree |
 | Vulnerability + secret scanning | `.github/workflows/security.yml` | Whole repo, plus a weekly schedule |
+| actionlint, zizmor, shellcheck | `.github/workflows/lint.yml` | All workflows and Dependabot config; `scripts/` and `packaging/` shell scripts |
 | Release secret scan (gitleaks) | `.github/workflows/release-draft-new.yml` | Source tree + fork commits before publishing; every AppImage's contents |
+
+Workflows pin actions by full commit SHA with a version comment (Dependabot moves both), grant
+permissions per job, and pass expressions to `run:` through `env:`. Every workflow except
+`release-published.yml` can be started by hand on a branch.
 
 Two gates are deliberately narrower than they look, and both are documented where they live:
 

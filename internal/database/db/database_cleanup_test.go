@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"seanime/internal/database/models"
 	"seanime/internal/util"
+	"sync"
 	"testing"
-	"time"
 
 	"github.com/dustin/go-humanize"
 )
@@ -44,12 +44,16 @@ func TestDatabaseCleanupManager(t *testing.T) {
 	//}()
 
 	t.Log("Launching many write operations...")
-	time.Sleep(100 * time.Millisecond)
-	for i := 0; i < 1000; i++ {
-		go database.Gorm().Create(&models.ScanSummary{Value: []byte(fmt.Sprintf("scan summary data %d - %s", i, generateCleanupTestData(5000)))})
+	var wg sync.WaitGroup
+	for i := range 200 {
+		wg.Go(func() {
+			err := database.Gorm().Create(&models.ScanSummary{Value: fmt.Appendf(nil, "scan summary data %d - %s", i, generateCleanupTestData(5000))}).Error
+			if err != nil {
+				t.Errorf("Concurrent write %d failed: %v", i, err)
+			}
+		})
 	}
-
-	time.Sleep(20 * time.Second)
+	wg.Wait()
 
 	checkTableCounts(t, database, "after cleanup")
 
@@ -62,10 +66,26 @@ func TestDatabaseCleanupManager(t *testing.T) {
 	t.Log("Cleanup manager test completed successfully")
 }
 
+// The driver ignores connection parameters it does not know, so check what the connection really uses.
+func TestNewDatabaseAppliesBusyTimeout(t *testing.T) {
+	database, err := NewDatabase(t.TempDir(), "settings_test", util.NewLogger())
+	if err != nil {
+		t.Fatalf("Failed to create test database: %v", err)
+	}
+
+	var timeout int
+	if err := database.Gorm().Raw("PRAGMA busy_timeout").Scan(&timeout).Error; err != nil {
+		t.Fatalf("Failed to read the busy timeout: %v", err)
+	}
+	if timeout != 30000 {
+		t.Errorf("Expected a busy timeout of 30000 ms, got %d", timeout)
+	}
+}
+
 func populateCleanupTestData(t *testing.T, database *Database) {
-	for i := 0; i < 10000; i++ {
+	for i := 0; i < 50; i++ {
 		scanSummary := &models.ScanSummary{
-			Value: []byte(fmt.Sprintf("scan summary data %d - %s", i, generateCleanupTestData(50000))),
+			Value: []byte(fmt.Sprintf("scan summary data %d - %s", i, generateCleanupTestData(5000))),
 		}
 		err := database.Gorm().Create(scanSummary).Error
 		if err != nil {
@@ -73,9 +93,9 @@ func populateCleanupTestData(t *testing.T, database *Database) {
 		}
 	}
 
-	for i := 0; i < 10000; i++ {
+	for i := 0; i < 50; i++ {
 		localFiles := &models.LocalFiles{
-			Value: []byte(fmt.Sprintf("local files data %d - %s", i, generateCleanupTestData(500000))),
+			Value: []byte(fmt.Sprintf("local files data %d - %s", i, generateCleanupTestData(5000))),
 		}
 		err := database.Gorm().Create(localFiles).Error
 		if err != nil {
@@ -83,10 +103,10 @@ func populateCleanupTestData(t *testing.T, database *Database) {
 		}
 	}
 
-	for i := 0; i < 1000; i++ {
+	for i := 0; i < 100; i++ {
 		history := &models.TorrentstreamHistory{
 			MediaId: i % 10,
-			Torrent: []byte(fmt.Sprintf("torrent data %d - %s", i, generateCleanupTestData(50000))),
+			Torrent: []byte(fmt.Sprintf("torrent data %d - %s", i, generateCleanupTestData(5000))),
 		}
 		err := database.Gorm().Create(history).Error
 		if err != nil {
@@ -137,15 +157,15 @@ func checkTableCounts(t *testing.T, database *Database, phase string) {
 		var minLocalFiles models.LocalFiles
 		if err := database.Gorm().Order("id asc").First(&minLocalFiles).Error; err != nil {
 			t.Errorf("Failed to get min local files: %v", err)
-		} else if minLocalFiles.ID != 9996 {
-			t.Errorf("Expected min local files ID to be 991, got %d", minLocalFiles.ID)
+		} else if minLocalFiles.ID != 46 {
+			t.Errorf("Expected min local files ID to be 46, got %d", minLocalFiles.ID)
 		}
 
 		var minTorrentHistory models.TorrentstreamHistory
 		if err := database.Gorm().Order("id asc").First(&minTorrentHistory).Error; err != nil {
 			t.Errorf("Failed to get min torrent history: %v", err)
-		} else if minTorrentHistory.ID != 961 {
-			t.Errorf("Expected min torrent history ID to be 951, got %d", minTorrentHistory.ID)
+		} else if minTorrentHistory.ID != 61 {
+			t.Errorf("Expected min torrent history ID to be 61, got %d", minTorrentHistory.ID)
 		}
 	}
 }

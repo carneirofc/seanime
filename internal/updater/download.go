@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -11,10 +13,12 @@ import (
 	"os"
 	"path/filepath"
 	"seanime/internal/util"
+	"strings"
 )
 
 var (
 	ErrExtractionFailed = errors.New("could not extract assets")
+	ErrChecksumMismatch = errors.New("downloaded release does not match its published checksum")
 )
 
 // DownloadLatestRelease will download the latest release assets and extract them
@@ -308,13 +312,46 @@ func (u *Updater) downloadAsset(assetUrl, dest string) (fp string, err error) {
 	defer out.Close()
 
 	// Write the body to file
-	_, err = io.Copy(out, resp.Body)
+	hash := sha256.New()
+	_, err = io.Copy(io.MultiWriter(out, hash), resp.Body)
 	if err != nil {
 		u.logger.Error().Err(err).Msg("updater: Failed to download assets")
 		return "", err
 	}
 
+	if err := u.verifyDigest(assetUrl, hex.EncodeToString(hash.Sum(nil))); err != nil {
+		u.logger.Error().Err(err).Msg("updater: Discarding the downloaded release")
+		_ = out.Close()
+		_ = os.Remove(fp)
+		return "", err
+	}
+
 	return
+}
+
+// verifyDigest compares the SHA-256 of a downloaded asset with the one GitHub publishes for
+// it. Assets uploaded before GitHub computed digests have none and are accepted.
+func (u *Updater) verifyDigest(assetUrl, sum string) error {
+	if u.LatestRelease == nil {
+		return nil
+	}
+
+	for _, asset := range u.LatestRelease.Assets {
+		if asset.BrowserDownloadUrl != assetUrl {
+			continue
+		}
+		expected, ok := strings.CutPrefix(asset.Digest, "sha256:")
+		if !ok {
+			u.logger.Warn().Str("asset", asset.Name).Msg("updater: No published checksum for this asset, skipping verification")
+			return nil
+		}
+		if !strings.EqualFold(expected, sum) {
+			return fmt.Errorf("%w: %s: expected %s, got %s", ErrChecksumMismatch, asset.Name, expected, sum)
+		}
+		return nil
+	}
+
+	return nil
 }
 
 func (u *Updater) getFilePath(url, dest string) string {

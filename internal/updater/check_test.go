@@ -87,10 +87,38 @@ func TestUpdater_CompareVersion(t *testing.T) {
 			latestVersion: "0.2.1",
 			shouldUpdate:  false,
 		},
+		// Fork releases are vX.Y.Z-fork.N, see docs/DISTRIBUTION.md
+		{
+			currVersion:   "3.10.2-fork.2",
+			latestVersion: "3.10.5-fork.1",
+			shouldUpdate:  true,
+		},
+		{
+			currVersion:   "3.10.5-fork.9",
+			latestVersion: "3.10.5-fork.10",
+			shouldUpdate:  true,
+		},
+		{
+			currVersion:   "3.10.5-fork.10",
+			latestVersion: "3.10.5-fork.9",
+			shouldUpdate:  false,
+		},
+		{
+			// The upstream release a fork build is based on is not an update
+			currVersion:   "3.10.5-fork.1",
+			latestVersion: "3.10.5",
+			shouldUpdate:  false,
+		},
+		{
+			// A "release candidate" identifier would outrank the release it precedes
+			currVersion:   "3.10.5-fork.3-rc.1",
+			latestVersion: "3.10.5-fork.3",
+			shouldUpdate:  false,
+		},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.latestVersion, func(t *testing.T) {
+		t.Run(tt.currVersion+" to "+tt.latestVersion, func(t *testing.T) {
 			updateType, shouldUpdate := util.CompareVersion(tt.currVersion, tt.latestVersion)
 			assert.Equal(t, tt.shouldUpdate, shouldUpdate)
 			t.Log(tt.latestVersion, updateType)

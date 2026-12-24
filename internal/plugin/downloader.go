@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"seanime/internal/extension"
+	"seanime/internal/security"
 	gojautil "seanime/internal/util/goja"
 	"sync"
 	"time"
@@ -53,6 +55,19 @@ type progressSubscriber struct {
 	Channel  chan map[string]interface{}
 	Cancel   context.CancelFunc
 	LastSent time.Time
+}
+
+// validateDownloadURL gives a plugin a clear error for a target the hardened client
+// would refuse to connect to.
+func validateDownloadURL(rawURL string) error {
+	parsed, err := neturl.Parse(rawURL)
+	if err != nil {
+		return err
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return fmt.Errorf("unsupported download url scheme: %q", parsed.Scheme)
+	}
+	return security.ValidateOutboundUrl(rawURL)
 }
 
 func (a *AppContextImpl) BindDownloaderToContextObj(vm *goja.Runtime, obj *goja.Object, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler) {
@@ -136,6 +151,9 @@ func (a *AppContextImpl) BindDownloaderToContextObj(vm *goja.Runtime, obj *goja.
 		if !a.isAllowedPath(ext, destination, AllowPathWrite) {
 			return "", ErrPathNotAuthorized
 		}
+		if err := validateDownloadURL(url); err != nil {
+			return "", err
+		}
 		if err := a.secureDownload(ext, secureCache, url, destination); err != nil {
 			return "", err
 		}
@@ -195,8 +213,7 @@ func (a *AppContextImpl) BindDownloaderToContextObj(vm *goja.Runtime, obj *goja.
 			}
 
 			// Execute request
-			client := &http.Client{}
-			resp, err := client.Do(req)
+			resp, err := security.HardenedClient(0).Do(req)
 			if err != nil {
 				progress.Status = string(DownloadStatusError)
 				progress.Error = err.Error()

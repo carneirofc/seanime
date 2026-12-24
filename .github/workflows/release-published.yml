@@ -1,0 +1,38 @@
+name: Release Published
+
+# Moves ghcr.io/<repository>:latest to a release once its draft is published. The image itself
+# was built, pushed and attested by release-draft-new.yml when the tag was pushed.
+on:
+  release:
+    types: [released]
+
+permissions: {}
+
+concurrency:
+  group: release-published
+  cancel-in-progress: false
+
+jobs:
+  promote-image:
+    name: Tag image as latest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Log in to GHCR
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+
+      - name: Point latest at the release
+        run: |
+          # Publishing an older release must not move the tag backwards.
+          LATEST=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$LATEST" != "$TAG" ]; then
+            echo "$TAG is not the latest release ($LATEST is); leaving the tag alone."
+            exit 0
+          fi
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:${TAG#v}"

@@ -79,6 +79,52 @@ func RedactedSettings(s *Settings) *Settings {
 	return &out
 }
 
+// RedirectsStoredSecret reports whether next sends a credential stored in prev to another
+// host than the one it was entered for, on behalf of a client that did not provide it.
+//
+// The placeholder keeps the credential from being read, but the server presents it to
+// whatever host the settings name. Changing only the host would hand it to that host.
+//
+// Set partial when next is prev with some fields changed. A credential the client left out
+// then holds the stored value instead of the placeholder.
+func RedirectsStoredSecret(next *Settings, prev *Settings, partial bool) bool {
+	if next == nil || prev == nil {
+		return false
+	}
+
+	reused := func(next, prev string) bool {
+		return prev != "" && (IsRedactedSecret(next) || (partial && next == prev))
+	}
+
+	if next.MediaPlayer != nil {
+		n, p := next.MediaPlayer, prev.GetMediaPlayer()
+		if reused(n.VlcPassword, p.VlcPassword) && (n.Host != p.Host || n.VlcPort != p.VlcPort) {
+			return true
+		}
+	}
+
+	if next.Torrent != nil {
+		n, p := next.Torrent, prev.GetTorrent()
+		if reused(n.QBittorrentPassword, p.QBittorrentPassword) &&
+			(n.QBittorrentHost != p.QBittorrentHost || n.QBittorrentPort != p.QBittorrentPort) {
+			return true
+		}
+		if reused(n.TransmissionPassword, p.TransmissionPassword) &&
+			(n.TransmissionHost != p.TransmissionHost || n.TransmissionPort != p.TransmissionPort) {
+			return true
+		}
+	}
+
+	if next.Nakama != nil {
+		n, p := next.Nakama, prev.GetNakama()
+		if reused(n.RemoteServerPassword, p.RemoteServerPassword) && n.RemoteServerURL != p.RemoteServerURL {
+			return true
+		}
+	}
+
+	return false
+}
+
 // RestoreSettingsSecrets replaces placeholder credentials in an incoming settings
 // payload with the stored values. Call it immediately after binding the request
 // body, before validation and before persisting — validation that runs on the

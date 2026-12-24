@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"seanime/internal/database/models"
+	"sync"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -17,12 +18,27 @@ import (
 type Database struct {
 	gormdb           *gorm.DB
 	Logger           *zerolog.Logger
+	mediaFillersMu   sync.Mutex // guards CurrMediaFillers
 	CurrMediaFillers mo.Option[map[int]*MediaFillerItem]
 	cleanupManager   *CleanupManager
 }
 
 func (db *Database) Gorm() *gorm.DB {
 	return db.gormdb
+}
+
+// createPrivateFile creates the database file readable by its owner only, since it holds
+// account tokens and passwords. SQLite would create it with the default permissions, and
+// gives its journal files the mode of the database. An existing file is left as it is.
+func createPrivateFile(path string) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if os.IsExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("db: failed to create database file: %w", err)
+	}
+	return file.Close()
 }
 
 func NewDatabase(appDataDir, dbName string, logger *zerolog.Logger) (*Database, error) {
@@ -33,10 +49,17 @@ func NewDatabase(appDataDir, dbName string, logger *zerolog.Logger) (*Database, 
 		sqlitePath = ":memory:"
 	} else {
 		sqlitePath = filepath.Join(appDataDir, dbName+".db")
+		if err := createPrivateFile(sqlitePath); err != nil {
+			return nil, err
+		}
 	}
 
-	// Connect to the SQLite database with optimized settings
-	db, err := gorm.Open(sqlite.Open(sqlitePath+"?_busy_timeout=30000&_journal_mode=WAL&_synchronous=NORMAL&_cache_size=1000&_foreign_keys=on"), &gorm.Config{
+	// Connect to the SQLite database.
+	//
+	// This driver only reads settings from _pragma parameters and ignores the rest without an error.
+	// The journal mode is therefore SQLite's default (a rollback journal, not WAL) and foreign keys
+	// are not enforced.
+	db, err := gorm.Open(sqlite.Open(sqlitePath+"?_pragma=busy_timeout(30000)"), &gorm.Config{
 		Logger: gormlogger.New(
 			logger,
 			gormlogger.Config{

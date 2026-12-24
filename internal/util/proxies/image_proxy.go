@@ -1,9 +1,11 @@
 package util
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"seanime/internal/security"
 	"seanime/internal/stealth"
@@ -20,14 +22,30 @@ const imageRequestTimeout = 60 * time.Second
 
 type ImageProxy struct{}
 
+// imageTransport is shared by all image requests so that they reuse connections. With a transport per
+// request, every page of a chapter paid for a new TCP and TLS handshake to the same host, and left
+// its idle connection open until it timed out.
+var imageTransport = newImageTransport(security.HardenedDialContext(30*time.Second, 30*time.Second))
+
+func newImageTransport(dial func(ctx context.Context, network, addr string) (net.Conn, error)) http.RoundTripper {
+	transport := stealth.WrapReq(req.C().SetDial(dial), stealth.CategoryOfficialAPI).GetTransport()
+	transport.MaxIdleConnsPerHost = 16 // The default of 2 closes most connections of a page preload
+	return transport
+}
+
+// newImageClient returns a client for one image. Clients are not shared because each has a cookie jar.
+func newImageClient() *req.Client {
+	client := req.C().
+		SetTimeout(imageRequestTimeout).
+		DisableAutoReadResponse()
+	client.GetClient().Transport = imageTransport
+	return client
+}
+
 func (ip *ImageProxy) GetImage(url string, headers map[string]string) ([]byte, string, error) {
 	// The URL was pre-checked by the caller, but the address it resolves to at
 	// connect time — and after any redirect — is only enforceable here.
-	request := stealth.WrapReq(req.C().
-		SetTimeout(imageRequestTimeout).
-		SetDial(security.HardenedDialContext(30*time.Second, 30*time.Second)).
-		DisableAutoReadResponse(), stealth.CategoryOfficialAPI).
-		NewRequest()
+	request := newImageClient().NewRequest()
 
 	for key, value := range headers {
 		request.SetHeader(key, value)

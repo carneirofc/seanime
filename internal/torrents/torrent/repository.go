@@ -67,16 +67,9 @@ func (r *Repository) OnExtensionReloaded() {
 
 // This is called each time a new extension is added or removed
 func (r *Repository) reloadExtensions() {
-	// Clear the search caches
-	r.animeProviderSearchCaches = result.NewMap[string, *result.Cache[string, *SearchData]]()
-
-	go func() {
-		// Create new caches for each provider
-		extension.RangeExtensions(r.extensionBankRef.Get(), func(provider string, value extension.AnimeTorrentProviderExtension) bool {
-			r.animeProviderSearchCaches.Set(provider, result.NewCache[string, *SearchData]())
-			return true
-		})
-	}()
+	// Searches create the cache of a provider when they need it. The map itself is never replaced,
+	// because searches read it without holding the lock.
+	r.animeProviderSearchCaches.Clear()
 
 	// Check if the default provider is in the list of providers
 	//if r.settings.DefaultAnimeProvider != "" && r.settings.DefaultAnimeProvider != "none" {
