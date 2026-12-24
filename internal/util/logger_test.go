@@ -2,6 +2,7 @@ package util
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"sync"
 	"testing"
@@ -44,8 +45,50 @@ func TestGlobalLogBufferConcurrentWrites(t *testing.T) {
 	}
 }
 
+// A line logged while the buffer is being written out must end up in the file.
+func TestWriteGlobalLogBufferToFileKeepsConcurrentLines(t *testing.T) {
+	_, _ = logBuffer.WriteTo(io.Discard)
+	file, err := os.CreateTemp(t.TempDir(), "log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+
+	const writers, lines = 16, 2000
+	var wg sync.WaitGroup
+	for range writers {
+		wg.Go(func() {
+			for range lines {
+				_, _ = logBuffer.Write([]byte("line\n"))
+			}
+		})
+	}
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	for running := true; running; {
+		select {
+		case <-done:
+			running = false
+		default:
+		}
+		WriteGlobalLogBufferToFile(file)
+	}
+
+	content, err := os.ReadFile(file.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bytes.Count(content, []byte("line\n")); got != writers*lines {
+		t.Fatalf("%d of %d lines were written", got, writers*lines)
+	}
+}
+
 func TestGlobalLogBufferTail(t *testing.T) {
-	logBuffer.Reset()
+	_, _ = logBuffer.WriteTo(io.Discard)
 	if _, err := logBuffer.Write([]byte("first\nsecond\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +101,7 @@ func TestGlobalLogBufferTail(t *testing.T) {
 	}
 
 	remaining := len(GlobalLogBufferTail(100))
-	logBuffer.Reset()
+	_, _ = logBuffer.WriteTo(io.Discard)
 
 	if remaining != len("first\nsecond\n") {
 		t.Fatalf("tail consumed the buffer, %d bytes left", remaining)

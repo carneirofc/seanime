@@ -33,7 +33,7 @@ const (
 )
 
 // Stores logs from all loggers. Used to write logs to a file when WriteGlobalLogBufferToFile is called.
-// It is reset after writing to a file.
+// What was written to the file is removed from it.
 //
 // Every logger NewLogger hands out writes here, from whichever goroutine is logging, so the buffer
 // guards itself. The mutex below used to be taken only by the drain, leaving the writes themselves
@@ -52,18 +52,11 @@ func (b *syncBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
-// WriteTo drains the buffer into w.
+// WriteTo drains the buffer into w. What could not be written stays in the buffer.
 func (b *syncBuffer) WriteTo(w io.Writer) (int64, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.WriteTo(w)
-}
-
-// Reset empties the buffer.
-func (b *syncBuffer) Reset() {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.buf.Reset()
 }
 
 // Tail returns a copy of the last n bytes without consuming them.
@@ -118,7 +111,6 @@ func WriteGlobalLogBufferToFile(file *os.File) {
 	if _, err := logBuffer.WriteTo(file); err != nil {
 		fmt.Print("Failed to write log buffer to file")
 	}
-	logBuffer.Reset()
 }
 
 // GlobalLogBufferTail returns a copy of the last n bytes of the log buffer without consuming it.
