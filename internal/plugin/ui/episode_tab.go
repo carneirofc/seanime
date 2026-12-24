@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"seanime/internal/library/anime"
-	gojautil "seanime/internal/util/goja"
 	"seanime/internal/util/result"
+	"time"
 
 	"github.com/dop251/goja"
 	"github.com/goccy/go-json"
@@ -338,6 +338,9 @@ func (m *EpisodeTabManager) callVoidHandler(callback goja.Callable, payload map[
 	return err
 }
 
+// promisePollInterval is how often a handler's promise is checked
+const promisePollInterval = 10 * time.Millisecond
+
 func (m *EpisodeTabManager) callHandler(callback goja.Callable, payload map[string]interface{}) (interface{}, error) {
 	var promise *goja.Promise
 	var exported interface{}
@@ -364,23 +367,27 @@ func (m *EpisodeTabManager) callHandler(callback goja.Callable, payload map[stri
 		return exported, nil
 	}
 
-	if err = gojautil.WaitForPromise(context.Background(), promise); err != nil {
-		return nil, err
-	}
-
-	err = m.ctx.scheduler.Schedule(func() error {
-		if promise.State() == goja.PromiseStateRejected {
-			return fmt.Errorf("promise rejected: %v", promise.Result().Export())
+	for {
+		settled := false
+		err = m.ctx.scheduler.Schedule(func() error {
+			switch promise.State() {
+			case goja.PromiseStatePending:
+				return nil
+			case goja.PromiseStateRejected:
+				return fmt.Errorf("promise rejected: %v", promise.Result().Export())
+			}
+			settled = true
+			exported = promise.Result().Export()
+			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
-
-		exported = promise.Result().Export()
-		return nil
-	})
-	if err != nil {
-		return nil, err
+		if settled {
+			return exported, nil
+		}
+		time.Sleep(promisePollInterval)
 	}
-
-	return exported, nil
 }
 
 func (m *EpisodeTabManager) getOptions(obj *goja.Object) (*episodeTabOptions, error) {

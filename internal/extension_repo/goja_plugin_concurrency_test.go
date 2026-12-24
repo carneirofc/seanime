@@ -194,3 +194,48 @@ func TestPluginUIChromeDPSettles(t *testing.T) {
 }
 
 // An effect that changes its own dependency while it runs must not run again because of it.
+func TestPluginUIEffectIgnoresChangesMadeWhileItRuns(t *testing.T) {
+	p, err := loadConcurrencyTestPlugin(t, `function init() {
+		$ui.register((ctx) => {
+			const state = ctx.state({ n: 0 })
+			let runs = 0
+			ctx.effect(() => {
+				runs++
+				state.set({ n: runs })
+				$sleep(60)
+				$store.set("runs", runs)
+			}, [state])
+			state.set({ n: -1 })
+		})
+	}`)
+	require.NoError(t, err)
+	time.Sleep(400 * time.Millisecond)
+	requireStoreValue(t, p, "runs", int64(1))
+}
+
+func TestPluginUIStatesAreReadOnlyInJobs(t *testing.T) {
+	p, err := loadConcurrencyTestPlugin(t, `function init() {
+		$ui.register((ctx) => {
+			const value = { n: 0 }
+			const state = ctx.state(value)
+			const double = ctx.computed(() => state.get().n * 2, [state])
+			ctx.effect(() => { $store.set("effect", true) }, [state])
+
+			// Subscribers compare the state while this keeps changing the object it holds
+			ctx.setTimeout(() => {
+				state.set(value)
+				const end = Date.now() + 200
+				while (Date.now() < end) {
+					value.n++
+					value["key" + value.n % 50] = value.n
+				}
+				value.n = 21
+				state.set({ n: 21 })
+			}, 10)
+			ctx.setTimeout(() => { $store.set("double", double.get()) }, 600)
+		})
+	}`)
+	require.NoError(t, err)
+	requireStoreValue(t, p, "double", int64(42))
+	requireStoreValue(t, p, "effect", true)
+}
