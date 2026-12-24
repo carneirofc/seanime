@@ -7,12 +7,12 @@ import (
 )
 
 func (c *Context) bindChromeDP(obj *goja.Object) {
-	cdp := goja_bindings.NewChromeDP(c.vm)
+	cdp := goja_bindings.NewChromeDP(c.vm, c.owner.Post)
 
 	_ = obj.Set("chromeDP", cdp)
 
 	c.registerOnCleanup(func() {
-		c.logger.Debug().Msg("plugin: Terminating fetch")
+		c.logger.Debug().Msg("plugin: Terminating ChromeDP")
 		cdp.Close()
 	})
 }

@@ -16,7 +16,6 @@ import (
 	gojautil "seanime/internal/util/goja"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/parser"
@@ -76,7 +75,7 @@ func (p *GojaPlugin) ListAnimeEntryEpisodeTabs() []*plugin_ui.EpisodeTabItem {
 	return p.ui.ListAnimeEntryEpisodeTabs()
 }
 
-func (p *GojaPlugin) PutVM(vm *goja.Runtime) {
+func (p *GojaPlugin) PutVM(vm *goja_runtime.VM) {
 	p.pool.Put(vm)
 }
 
@@ -153,7 +152,10 @@ func NewGojaPlugin(
 
 	// 2. Create a new loader for the plugin
 	// Bind shared APIs to the loader
-	ShareBinds(p.loader, logger, ext, wsEventManager)
+	loaderOwner := goja_runtime.NewVM(p.loader)
+	loaderOwner.TryAcquire()
+	defer loaderOwner.Release()
+	ShareBinds(p.loader, loaderOwner, logger, ext, wsEventManager)
 	BindUserConfig(p.loader, ext, logger)
 	p.sharedModules.Bind(p.loader, true)
 	// Bind hooks to the loader
@@ -172,14 +174,13 @@ func NewGojaPlugin(
 
 	// 4. Create a new pool for the plugin hooks (must be deleted when unloading)
 	var err error
-	p.pool, err = runtimeManager.GetOrCreatePrivatePool(ext.ID, func() *goja.Runtime {
-		runtime := goja.New()
-		ShareBinds(runtime, logger, ext, wsEventManager)
-		goja_bindings.BindFetch(ext.ID, runtime, ext.Plugin.Permissions.GetNetworkAccessAllowedDomains())
+	p.pool, err = runtimeManager.GetOrCreatePrivatePool(ext.ID, func(owner *goja_runtime.VM) {
+		runtime := owner.Runtime
+		ShareBinds(runtime, owner, logger, ext, wsEventManager)
+		goja_bindings.BindFetch(ext.ID, runtime, owner, ext.Plugin.Permissions.GetNetworkAccessAllowedDomains())
 		BindUserConfig(runtime, ext, logger)
 		p.sharedModules.Bind(runtime, false)
-		p.BindPluginAPIs(runtime, logger)
-		return runtime
+		p.BindPluginAPIs(runtime, owner, owner.Scheduler(p.reportHookException), logger)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -192,12 +193,13 @@ func NewGojaPlugin(
 	uiVM := goja.New()
 	uiVM.SetParserOptions(parser.WithDisableSourceMaps)
 	// Bind shared APIs
-	ShareBinds(uiVM, logger, ext, wsEventManager)
-	goja_bindings.BindFetch(ext.ID, uiVM, ext.Plugin.Permissions.GetNetworkAccessAllowedDomains())
+	uiOwner := goja_runtime.NewScheduledVM(p.scheduler)
+	ShareBinds(uiVM, uiOwner, logger, ext, wsEventManager)
+	goja_bindings.BindFetch(ext.ID, uiVM, uiOwner, ext.Plugin.Permissions.GetNetworkAccessAllowedDomains())
 	BindUserConfig(uiVM, ext, logger)
 	p.sharedModules.Bind(uiVM, false)
 	// Bind the store to the UI VM
-	p.BindPluginAPIs(uiVM, logger)
+	p.storage = p.BindPluginAPIs(uiVM, uiOwner, p.scheduler, logger)
 	// Create a new UI instance
 	p.ui = plugin_ui.NewUI(plugin_ui.NewUIOptions{
 		Extension: ext,
@@ -205,6 +207,7 @@ func NewGojaPlugin(
 		VM:        uiVM,
 		WSManager: wsEventManager,
 		Scheduler: p.scheduler,
+		Owner:     uiOwner,
 		Store:     p.store,
 		Storage:   p.storage,
 		OnCrash:   onCrash,
@@ -244,8 +247,14 @@ func NewGojaPlugin(
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// BindPluginAPIs adds plugin-specific APIs
-func (p *GojaPlugin) BindPluginAPIs(vm *goja.Runtime, logger *zerolog.Logger) {
+// reportHookException reports the exception of a callback that ran in a hook runtime the same way as one from the UI.
+func (p *GojaPlugin) reportHookException(err error) {
+	p.scheduler.ScheduleAsync(func() error { return err })
+}
+
+// BindPluginAPIs adds plugin-specific APIs. The owner and the scheduler must be the ones of this runtime.
+// It returns the storage of the runtime, or nil without the storage permission.
+func (p *GojaPlugin) BindPluginAPIs(vm *goja.Runtime, owner goja_runtime.Owner, scheduler goja_runtime.AsyncScheduler, logger *zerolog.Logger) (storage *plugin.Storage) {
 	// Bind the app context
 	//_ = vm.Set("$ctx", hook.GlobalHookManager.AppContext())
 
@@ -253,11 +262,11 @@ func (p *GojaPlugin) BindPluginAPIs(vm *goja.Runtime, logger *zerolog.Logger) {
 	vm.SetFieldNameMapper(fm)
 
 	// Bind the store
-	p.store.Bind(vm, p.scheduler)
+	p.store.Bind(vm, scheduler)
 	// Bind mutable bindings
 	gojautil.BindMutable(vm)
 	// Bind await bindings
-	gojautil.BindAwait(vm)
+	goja_runtime.BindAwait(vm, owner)
 	// Bind console bindings
 	_ = goja_bindings.BindConsoleWithWS(p.ext, vm, logger, p.wsEventManager)
 	plugin_ui.BindDebug(vm, p.ext, p.wsEventManager)
@@ -270,24 +279,26 @@ func (p *GojaPlugin) BindPluginAPIs(vm *goja.Runtime, logger *zerolog.Logger) {
 		for _, permission := range p.ext.Plugin.Permissions.Scopes {
 			switch permission {
 			case extension.PluginPermissionStorage: // Storage
-				p.storage = plugin.GlobalAppContext.BindStorage(vm, logger, p.ext, p.scheduler)
+				storage = plugin.GlobalAppContext.BindStorage(vm, logger, p.ext, scheduler)
 
 			case extension.PluginPermissionAnilist: // Anilist
-				plugin.GlobalAppContext.BindAnilist(vm, logger, p.ext, p.scheduler)
+				plugin.GlobalAppContext.BindAnilist(vm, logger, p.ext, scheduler)
 
 			case extension.PluginPermissionCustomClient: // Custom client
-				plugin.GlobalAppContext.BindAnilistCustomClient(vm, logger, p.ext, p.scheduler)
+				plugin.GlobalAppContext.BindAnilistCustomClient(vm, logger, p.ext, scheduler)
 
 			case extension.PluginPermissionDatabase: // Database
 				plugin.GlobalAppContext.BindDatabase(vm, logger, p.ext)
 
 			case extension.PluginPermissionSystem: // System
 				if !security.IsStrict() {
-					plugin.GlobalAppContext.BindSystem(vm, logger, p.ext, p.scheduler)
+					plugin.GlobalAppContext.BindSystem(vm, logger, p.ext, scheduler)
 				}
 			}
 		}
 	}
+
+	return storage
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -441,17 +452,6 @@ func normalizeException(err error) error {
 	}
 
 	return err
-}
-
-// handlePromiseResult waits for a promise to resolve and returns the appropriate error
-func (p *GojaPlugin) handlePromiseResult(promise *goja.Promise) error {
-	// force stop after 30 seconds
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	_ = gojautil.WaitForPromise(ctx, promise)
-
-	return nil
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

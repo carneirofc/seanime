@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"seanime/internal/events"
 	"seanime/internal/extension"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/plugin"
 	"seanime/internal/security"
 	gojautil "seanime/internal/util/goja"
@@ -54,6 +55,7 @@ type Context struct {
 	states           *result.Map[string, *State]
 	stateSubscribers *result.Map[string, *StateSubscriber]
 	scheduler        *gojautil.Scheduler // Schedule VM executions concurrently and execute them in order.
+	owner            *goja_runtime.ScheduledVM
 	wsSubscriber     *events.ClientEventSubscriber
 	eventBus         *result.Map[ClientEventType, *result.Map[string, *EventListener]] // map[string]map[string]*EventListener (event -> listenerID -> listener)
 	contextObj       *goja.Object
@@ -147,6 +149,7 @@ func NewContext(ui *UI) *Context {
 	}
 
 	ret.scheduler = ui.scheduler
+	ret.owner = ui.owner
 	ret.updateBatchTimer = time.AfterFunc(time.Duration(StateUpdateBatchInterval)*time.Millisecond, ret.flushStateUpdates)
 	ret.updateBatchTimer.Stop() // Start in stopped state
 
@@ -515,9 +518,10 @@ func (c *Context) registerOnCleanup(fn func()) {
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // subscribeToDependencies sets up a subscription to watch for changes in dependencies
-// and executes the callback when any dependency changes
+// and executes the callback when any dependency changes. The callback runs in a scheduler job.
+// If isBusy is set, it is called when the change is published, and its result is passed to the callback.
 // Returns the cancel function
-func (c *Context) subscribeToDependencies(depsObj *goja.Object, callback func(updatedStateID string)) context.CancelFunc {
+func (c *Context) subscribeToDependencies(depsObj *goja.Object, isBusy func() bool, callback func(wasBusy bool)) context.CancelFunc {
 	lengthVal := depsObj.Get("length")
 	depsLen := int(lengthVal.ToInteger())
 
@@ -564,11 +568,18 @@ func (c *Context) subscribeToDependencies(depsObj *goja.Object, callback func(up
 					// Check if the updated state is one of our dependencies
 					for i, depID := range dropIDs {
 						if depID == updatedState.ID {
-							newVal := deps[i].Get("value")
-							if !reflect.DeepEqual(oldValues[i].Export(), newVal.Export()) {
-								oldValues[i] = newVal
-								callback(updatedState.ID)
-							}
+							wasBusy := isBusy != nil && isBusy()
+							c.scheduler.ScheduleAsync(func() error {
+								if ctx.Err() != nil {
+									return nil
+								}
+								newVal := deps[i].Get("value")
+								if !reflect.DeepEqual(oldValues[i].Export(), newVal.Export()) {
+									oldValues[i] = newVal
+									callback(wasBusy)
+								}
+								return nil
+							})
 							break
 						}
 					}
@@ -879,7 +890,7 @@ func (c *Context) jsComputed(call goja.FunctionCall) goja.Value {
 	stateObj := c.createStateObject(id, jsGetState, nil)
 
 	// Set up subscription to recompute when dependencies change
-	c.subscribeToDependencies(depsObj, func(updatedStateID string) {
+	c.subscribeToDependencies(depsObj, nil, func(bool) {
 		// Recompute the value
 		c.scheduler.ScheduleAsync(func() error {
 			computedVal, err := computeFn(goja.Undefined())
@@ -950,10 +961,15 @@ func (c *Context) jsEffect(call goja.FunctionCall) goja.Value {
 	globalObj := c.vm.GlobalObject()
 
 	// Subscribe to dependencies and execute effect when they change
-	cancel := c.subscribeToDependencies(depsObj, func(updatedStateID string) {
+	isRunning := func() bool {
+		c.mu.RLock()
+		defer c.mu.RUnlock()
+		return c.effectStack[effectID]
+	}
+	cancel := c.subscribeToDependencies(depsObj, isRunning, func(wasRunning bool) {
 		// Check for infinite loops
 		c.mu.Lock()
-		if c.effectStack[effectID] {
+		if wasRunning || c.effectStack[effectID] {
 			c.logger.Warn().Msgf("Detected potential infinite loop in effect %s, skipping execution", effectID)
 			c.mu.Unlock()
 			return
@@ -1327,6 +1343,7 @@ func (c *Context) Stop() {
 	// Stop the scheduler
 	c.logger.Trace().Msg("plugin: Stopping scheduler")
 	c.scheduler.Stop()
+	c.owner.Stop()
 
 	// Stop the cron
 	if cron, hasCron := c.cron.Get(); hasCron {

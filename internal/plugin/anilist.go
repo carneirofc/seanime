@@ -7,9 +7,9 @@ import (
 	"seanime/internal/extension"
 	"seanime/internal/extension_repo/prompt"
 	"seanime/internal/goja/goja_bindings"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/library/anime"
 	"seanime/internal/platforms/platform"
-	gojautil "seanime/internal/util/goja"
 	"strings"
 
 	"github.com/dop251/goja"
@@ -20,13 +20,13 @@ type Anilist struct {
 	ctx       *AppContextImpl
 	ext       *extension.Extension
 	logger    *zerolog.Logger
-	scheduler *gojautil.Scheduler
+	scheduler goja_runtime.AsyncScheduler
 }
 
 // BindAnilist binds the anilist API to the Goja runtime.
 // Permissions need to be checked by the caller.
 // Permissions needed: anilist
-func (a *AppContextImpl) BindAnilist(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler) {
+func (a *AppContextImpl) BindAnilist(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler) {
 	al := &Anilist{
 		ctx:       a,
 		ext:       ext,
@@ -122,7 +122,7 @@ func (a *AppContextImpl) BindAnilist(vm *goja.Runtime, logger *zerolog.Logger, e
 // BindAnilistCustomClient binds runtime AniList client swap APIs to the Goja runtime.
 // Permissions need to be checked by the caller.
 // Permissions needed: custom-client
-func (a *AppContextImpl) BindAnilistCustomClient(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler) {
+func (a *AppContextImpl) BindAnilistCustomClient(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler) {
 	al := &Anilist{
 		ctx:       a,
 		ext:       ext,

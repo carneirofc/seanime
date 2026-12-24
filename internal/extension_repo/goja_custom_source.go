@@ -47,12 +47,7 @@ func (g *GojaCustomSource) ListAnime(ctx context.Context, search string, page in
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal result: %w", err)
 	}
@@ -70,12 +65,7 @@ func (g *GojaCustomSource) ListManga(ctx context.Context, search string, page in
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal result: %w", err)
 	}
@@ -111,12 +101,7 @@ func (g *GojaCustomSource) GetAnime(ctx context.Context, id []int) (ret []*anili
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal result: %w", err)
 	}
@@ -134,12 +119,7 @@ func (g *GojaCustomSource) GetAnimeWithRelations(ctx context.Context, id int) (r
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal result: %w", err)
 	}
@@ -161,12 +141,7 @@ func (g *GojaCustomSource) GetAnimeMetadata(ctx context.Context, id int) (ret *m
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal result: %w", err)
 	}
@@ -184,12 +159,7 @@ func (g *GojaCustomSource) GetAnimeDetails(ctx context.Context, id int) (ret *an
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return &anilist.AnimeDetailsById_Media{}, nil
 	}
@@ -207,12 +177,7 @@ func (g *GojaCustomSource) GetManga(ctx context.Context, id []int) (ret []*anili
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal result: %w", err)
 	}
@@ -230,12 +195,7 @@ func (g *GojaCustomSource) GetMangaDetails(ctx context.Context, id int) (ret *an
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return &anilist.MangaDetailsById_Media{}, nil
 	}

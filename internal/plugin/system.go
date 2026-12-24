@@ -14,9 +14,9 @@ import (
 	"regexp"
 	"runtime"
 	"seanime/internal/extension"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/security"
 	"seanime/internal/util"
-	gojautil "seanime/internal/util/goja"
 	"slices"
 	"strings"
 	"sync"
@@ -46,7 +46,7 @@ type AsyncCmd struct {
 	cmd *Cmd
 
 	appContext *AppContextImpl
-	scheduler  *gojautil.Scheduler
+	scheduler  goja_runtime.AsyncScheduler
 	vm         *goja.Runtime
 }
 
@@ -55,13 +55,12 @@ type CmdHelper struct {
 	stderr io.ReadCloser
 
 	appContext *AppContextImpl
-	scheduler  *gojautil.Scheduler
 	vm         *goja.Runtime
 }
 
 // BindSystem binds the system module to the Goja runtime.
 // Permissions needed: system + allowlist
-func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler *gojautil.Scheduler) {
+func (a *AppContextImpl) BindSystem(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension, scheduler goja_runtime.AsyncScheduler) {
 	secureCache := newPromptCache()
 
 	//////////////////////////////////////

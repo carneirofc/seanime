@@ -1,6 +1,7 @@
 package goja_bindings
 
 import (
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/util"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func TestGojaTorrentUtils(t *testing.T) {
 	gojabuffer.Enable(vm)
 	BindTorrentUtils(vm)
 	BindConsole(vm, util.NewLogger())
-	BindFetch("test", vm)
+	BindFetch("test", vm, goja_runtime.NewVM(vm))
 
 	_, err := vm.RunString(`
 async function run() {

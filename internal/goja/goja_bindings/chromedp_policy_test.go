@@ -4,7 +4,6 @@ import (
 	"seanime/internal/security"
 	"testing"
 
-	"github.com/dop251/goja"
 	"github.com/stretchr/testify/require"
 )
 
@@ -41,8 +40,9 @@ func TestCDPCommandPolicy(t *testing.T) {
 
 // The policy has to hold on the functions scripts call, not just in the helper.
 func TestChromeDPRefusesLocalFiles(t *testing.T) {
-	vm := goja.New()
-	chrome := BindChromeDP(vm)
+	owner := newTestVM(t)
+	vm := owner.Runtime
+	chrome := BindChromeDP(vm, owner)
 	defer chrome.Close()
 
 	for _, script := range []string{
