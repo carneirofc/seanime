@@ -87,6 +87,30 @@ func TestWriteGlobalLogBufferToFileKeepsConcurrentLines(t *testing.T) {
 	}
 }
 
+func TestLogBufferDropsOldestLines(t *testing.T) {
+	var buffer syncBuffer
+	line := append(bytes.Repeat([]byte("x"), 1023), '\n')
+	for range 3 * maxLogBufferBytes / len(line) {
+		if _, err := buffer.Write(line); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := buffer.Write([]byte("newest\n")); err != nil {
+		t.Fatal(err)
+	}
+
+	content := buffer.Tail(4 * maxLogBufferBytes)
+	if len(content) > maxLogBufferBytes || len(content) < maxLogBufferBytes/4 {
+		t.Fatalf("buffer holds %d bytes", len(content))
+	}
+	if !bytes.HasPrefix(content, line) {
+		t.Fatal("the buffer starts in the middle of a line")
+	}
+	if !bytes.HasSuffix(content, []byte("\nnewest\n")) {
+		t.Fatal("the newest line is missing")
+	}
+}
+
 func TestGlobalLogBufferTail(t *testing.T) {
 	_, _ = logBuffer.WriteTo(io.Discard)
 	if _, err := logBuffer.Write([]byte("first\nsecond\n")); err != nil {
