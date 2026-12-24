@@ -27,7 +27,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
+
+// readSeekerIdleTimeout bounds how long a read waits for a silent server. Read holds the mutex, so
+// without a limit Close would wait for that server as well.
+var readSeekerIdleTimeout = 2 * time.Minute
 
 // HttpReadSeeker implements io.ReadSeeker for HTTP responses
 // It allows seeking within an HTTP response by using HTTP Range requests
@@ -94,7 +99,7 @@ func NewHttpReadSeekerFromURLWithHeaders(url string, headers http.Header) (*Http
 	}
 	overrideHeaders(req.Header, headers)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := DoWithIdleTimeout(http.DefaultClient, req, readSeekerIdleTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("httprs: failed to get URL %s: %w", url, err)
 	}
@@ -237,7 +242,7 @@ func (hrs *HttpReadSeeker) makeRangeRequest() error {
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-", hrs.offset))
 
 	// Make the request
-	resp, err := hrs.client.Do(req)
+	resp, err := DoWithIdleTimeout(hrs.client, req, readSeekerIdleTimeout)
 	if err != nil {
 		return err
 	}
@@ -280,7 +285,7 @@ func (hrs *HttpReadSeeker) determineSize() error {
 	}
 	overrideHeaders(req.Header, hrs.headers)
 
-	resp, err := hrs.client.Do(req)
+	resp, err := DoWithIdleTimeout(hrs.client, req, readSeekerIdleTimeout)
 	if err != nil {
 		return err
 	}

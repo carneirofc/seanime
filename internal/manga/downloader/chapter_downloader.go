@@ -8,7 +8,6 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
-	"io"
 	"os"
 	"path/filepath"
 	"seanime/internal/database/db"
@@ -364,17 +363,8 @@ func (cd *Downloader) downloadPage(page *hibikemanga.ChapterPage, destination st
 
 	// Create the file
 	filePath := filepath.Join(destination, filename)
-	file, err := os.Create(filePath)
-	if err != nil {
-		cd.logger.Error().Err(err).Msgf("chapter downloader: Failed to create file for image %s", imgID)
-		return
-	}
-	defer file.Close()
-
-	// Copy the image data to the file
-	_, err = io.Copy(file, bytes.NewReader(buf))
-	if err != nil {
-		cd.logger.Error().Err(err).Msgf("image downloader: Failed to write image data to file for image from %s", page.URL)
+	if err := os.WriteFile(filePath, buf, 0666); err != nil {
+		cd.logger.Error().Err(err).Msgf("chapter downloader: Failed to write image data to file for image from %s", page.URL)
 		return
 	}
 

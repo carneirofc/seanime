@@ -13809,6 +13809,38 @@
     "comments": []
   },
   {
+    "filepath": "../internal/api/anilist/custom_query.go",
+    "filename": "custom_query.go",
+    "name": "CustomQueryError",
+    "formattedName": "AL_CustomQueryError",
+    "package": "anilist",
+    "fields": [
+      {
+        "name": "StatusCode",
+        "jsonName": "StatusCode",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Message",
+        "jsonName": "Message",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": [
+          " what AniList said about the error, or the status when it said nothing"
+        ]
+      }
+    ],
+    "comments": [
+      " CustomQueryError is returned when AniList answers a custom query with an error status."
+    ]
+  },
+  {
     "filepath": "../internal/api/anilist/hook_events.go",
     "filename": "hook_events.go",
     "name": "ListMissedSequelsRequestedEvent",

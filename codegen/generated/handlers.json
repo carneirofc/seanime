@@ -11865,6 +11865,28 @@
     }
   },
   {
+    "name": "decodeIssueReport",
+    "trimmedName": "decodeIssueReport",
+    "comments": [
+      "decodeIssueReport decodes a report of at most limit bytes. A larger one is answered with",
+      "status 413, because the error wraps *http.MaxBytesError.",
+      ""
+    ],
+    "filepath": "internal/handlers/report.go",
+    "filename": "report.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
     "name": "createRequestBoundaryView",
     "trimmedName": "createRequestBoundaryView",
     "comments": [

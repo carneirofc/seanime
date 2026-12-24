@@ -3,9 +3,13 @@ package util
 import (
 	"archive/zip"
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/require"
 )
@@ -166,4 +170,29 @@ func TestResolvePathWithin(t *testing.T) {
 	}
 	_, err := ResolvePathWithin(root, "link/secret")
 	require.ErrorIs(t, err, ErrPathOutsideRoot)
+}
+
+// fullDiskFile accepts every write and reports the lack of space on Close.
+type fullDiskFile struct {
+	bytes.Buffer
+	closed bool
+}
+
+func (f *fullDiskFile) Close() error {
+	f.closed = true
+	return syscall.ENOSPC
+}
+
+func TestCopyAndClose(t *testing.T) {
+	t.Run("reports the close error", func(t *testing.T) {
+		file := &fullDiskFile{}
+		require.ErrorIs(t, CopyAndClose(file, strings.NewReader("data")), syscall.ENOSPC)
+		require.Equal(t, "data", file.String())
+	})
+
+	t.Run("closes and keeps the first error when copying fails", func(t *testing.T) {
+		file := &fullDiskFile{}
+		require.ErrorIs(t, CopyAndClose(file, iotest.ErrReader(io.ErrUnexpectedEOF)), io.ErrUnexpectedEOF)
+		require.True(t, file.closed)
+	})
 }

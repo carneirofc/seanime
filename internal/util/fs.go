@@ -19,6 +19,16 @@ var (
 	ErrUnsupportedArchiveEntry = errors.New("unsupported archive entry")
 )
 
+// CopyAndClose copies src into dst and closes dst, also when copying fails. Use it to write a
+// file: what the system could not store, on a full disk for example, may only be reported by Close.
+func CopyAndClose(dst io.WriteCloser, src io.Reader) error {
+	_, err := io.Copy(dst, src)
+	if closeErr := dst.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
 func DirSize(path string) (uint64, error) {
 	var size int64
 	err := filepath.Walk(path, func(_ string, info os.FileInfo, err error) error {
@@ -256,8 +266,7 @@ func UnzipFile(src, dest string) error {
 		}
 
 		// Copy the file from the archive to the destination
-		_, err = io.Copy(outFile, rc)
-		_ = outFile.Close()
+		err = CopyAndClose(outFile, rc)
 		_ = rc.Close()
 
 		if err != nil {
@@ -339,10 +348,7 @@ func UnrarFile(src, dest string) error {
 		}
 
 		// Copy the file from the archive to the destination
-		_, err = io.Copy(outFile, r)
-		outFile.Close()
-
-		if err != nil {
+		if err := CopyAndClose(outFile, r); err != nil {
 			return fmt.Errorf("failed to copy file: %w", err)
 		}
 	}

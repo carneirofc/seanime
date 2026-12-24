@@ -13,6 +13,7 @@ import (
 
 	"github.com/rs/zerolog"
 	lop "github.com/samber/lo/parallel"
+	"golang.org/x/sync/errgroup"
 )
 
 type (
@@ -49,13 +50,15 @@ func New(opts *NewFillerManagerOptions) *FillerManager {
 	}
 }
 
+// maxConcurrentRefetches keeps a large library from opening one connection per media to the
+// filler website at once.
+const maxConcurrentRefetches = 4
+
 func (fm *FillerManager) RefetchFillerData() error {
 
 	defer util.HandlePanicInModuleThen("library/fillermanager/RefetchFillerData", func() {
 		fm.logger.Error().Msg("fillermanager: Failed to re-fetch filler data")
 	})
-
-	wg := sync.WaitGroup{}
 
 	fm.logger.Debug().Msg("fillermanager: Re-fetching filler data")
 
@@ -67,13 +70,15 @@ func (fm *FillerManager) RefetchFillerData() error {
 	var mu sync.Mutex
 	updated := make([]*db.MediaFillerItem, 0, len(mediaFillers))
 
+	var wg errgroup.Group
+	wg.SetLimit(maxConcurrentRefetches)
 	for _, mf := range mediaFillers {
-		wg.Go(func() {
+		wg.Go(func() error {
 			// Fetch the filler data
 			fillerData, err := fm.fillerApi.FindFillerData(mf.Slug)
 			if err != nil {
 				fm.logger.Error().Err(err).Int("mediaId", mf.MediaId).Msg("fillermanager: Failed to fetch filler data")
-				return
+				return nil // keep refreshing the others
 			}
 
 			// Update a copy, the cached item is being read by others
@@ -83,9 +88,10 @@ func (fm *FillerManager) RefetchFillerData() error {
 			mu.Lock()
 			updated = append(updated, &item)
 			mu.Unlock()
+			return nil
 		})
 	}
-	wg.Wait()
+	_ = wg.Wait()
 
 	err = fm.db.SaveMediaFillerItems(updated)
 	if err != nil {

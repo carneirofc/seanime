@@ -127,6 +127,40 @@ func TestDownloadFileRetriesOnPartialRead(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestDownloadFileRetriesWhenServerStalls(t *testing.T) {
+	initTestDownload(t, 2, func(int) time.Duration { return 0 })
+	oldTimeout := downloadIdleTimeout
+	downloadIdleTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { downloadIdleTimeout = oldTimeout })
+
+	logger := util.NewLogger()
+	destination := t.TempDir()
+	var getCalls atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			return
+		}
+		if getCalls.Add(1) == 1 {
+			_, _ = w.Write([]byte("partial"))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
+		}
+		_, _ = w.Write([]byte("complete"))
+	}))
+	t.Cleanup(server.Close)
+
+	repo := &Repository{logger: logger, wsEventManager: events.NewMockWSEventManager(logger)}
+	ok := repo.downloadFileR(context.Background(), "torrent-1", server.URL+"/episode.mkv", destination, result.NewMap[string, downloadStatus]())
+
+	require.True(t, ok)
+	require.Equal(t, int32(2), getCalls.Load())
+	content, err := os.ReadFile(filepath.Join(destination, "episode.mkv"))
+	require.NoError(t, err)
+	require.Equal(t, "complete", string(content))
+}
+
 func TestTorrentDownloadCancellationOnFailure(t *testing.T) {
 	initTestDownload(t, 1, func(int) time.Duration { return 0 })
 	initTestDownloadManager(t)

@@ -2,14 +2,17 @@ package anilist
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"seanime/internal/util"
 	"time"
 
 	"github.com/goccy/go-json"
+	"github.com/gqlgo/gqlgenc/clientv2"
 	"github.com/rs/zerolog"
 )
 
@@ -82,24 +85,55 @@ func customQuery(body []byte, logger *zerolog.Logger, token ...string) (data int
 		}
 	}
 
-	var res interface{}
-	err = json.NewDecoder(resp.Body).Decode(&res)
+	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+		return nil, fmt.Errorf("failed to read response body: %w", err)
 	}
 
-	var ok bool
+	return parseCustomQueryResponse(respBody, resp.StatusCode)
+}
 
-	reqErrors, ok := res.(map[string]interface{})["errors"].([]interface{})
+// CustomQueryError is returned when AniList answers a custom query with an error status.
+type CustomQueryError struct {
+	StatusCode int
+	Message    string // what AniList said about the error, or the status when it said nothing
+}
 
-	if ok && len(reqErrors) > 0 {
-		firstError, foundErr := reqErrors[0].(map[string]interface{})
-		if foundErr {
-			return nil, errors.New(firstError["message"].(string))
+func (e *CustomQueryError) Error() string {
+	return e.Message
+}
+
+// Unwrap returns the error the generated client uses for the same reply, so that callers read the
+// status of every AniList error in one way.
+func (e *CustomQueryError) Unwrap() error {
+	return &clientv2.ErrorResponse{NetworkError: &clientv2.HTTPError{Code: e.StatusCode, Message: e.Message}}
+}
+
+func parseCustomQueryResponse(body []byte, statusCode int) (interface{}, error) {
+	var res map[string]interface{}
+	decodeErr := json.Unmarshal(body, &res)
+
+	message := ""
+	if reqErrors, ok := res["errors"].([]interface{}); ok && len(reqErrors) > 0 {
+		firstError, _ := reqErrors[0].(map[string]interface{})
+		message, _ = firstError["message"].(string)
+		message = cmp.Or(message, "anilist: unknown error")
+	}
+
+	if statusCode < 200 || statusCode > 299 {
+		return nil, &CustomQueryError{
+			StatusCode: statusCode,
+			Message:    cmp.Or(message, fmt.Sprintf("anilist: unexpected status %d %s", statusCode, http.StatusText(statusCode))),
 		}
 	}
+	if decodeErr != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", decodeErr)
+	}
+	if message != "" {
+		return nil, errors.New(message)
+	}
 
-	data, ok = res.(map[string]interface{})["data"]
+	data, ok := res["data"]
 	if !ok {
 		return nil, errors.New("failed to parse data")
 	}

@@ -51,6 +51,9 @@ func (h *Handler) HandleGetActiveTorrentList(c echo.Context) error {
 			Category: category,
 			Sort:     sort,
 		})
+		if err != nil {
+			return h.RespondWithError(c, err)
+		}
 	}
 
 	return h.RespondWithData(c, res)
@@ -497,7 +500,9 @@ func (h *Handler) HandleTorrentClientAddMagnetFromRule(c echo.Context) error {
 
 	if b.QueuedItemId > 0 {
 		// the magnet was added successfully, remove the item from the queue
-		err = h.App.Database.DeleteAutoDownloaderItem(b.QueuedItemId)
+		if err := h.App.Database.DeleteAutoDownloaderItem(b.QueuedItemId); err != nil {
+			return h.RespondWithError(c, fmt.Errorf("the torrent was added, but its item could not be removed from the queue: %w", err))
+		}
 	}
 
 	return h.RespondWithData(c, true)

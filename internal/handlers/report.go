@@ -4,8 +4,10 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"path/filepath"
 	"seanime/internal/database/db_bridge"
 	"seanime/internal/library/anime"
@@ -188,11 +190,27 @@ func (h *Handler) HandleDecompressIssueReport(c echo.Context) error {
 	}
 	defer rc.Close()
 
-	// Decode json
-	var issueReport report.IssueReport
-	if err := json.NewDecoder(rc).Decode(&issueReport); err != nil {
-		return h.RespondWithError(c, fmt.Errorf("failed to decode issue report: %w", err))
+	issueReport, err := decodeIssueReport(rc, maxIssueReportBytes)
+	if err != nil {
+		return h.RespondWithError(c, err)
 	}
 
 	return h.RespondWithData(c, issueReport)
+}
+
+// maxIssueReportBytes limits the decompressed size of an uploaded issue report. The upload
+// itself is limited too, but a small archive can expand to any size.
+const maxIssueReportBytes = 256 << 20
+
+// decodeIssueReport decodes a report of at most limit bytes. A larger one is answered with
+// status 413, because the error wraps *http.MaxBytesError.
+func decodeIssueReport(r io.ReadCloser, limit int64) (*report.IssueReport, error) {
+	var issueReport report.IssueReport
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r, limit)).Decode(&issueReport); err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			return nil, fmt.Errorf("the issue report exceeds %d MiB once decompressed: %w", limit>>20, err)
+		}
+		return nil, fmt.Errorf("failed to decode issue report: %w", err)
+	}
+	return &issueReport, nil
 }

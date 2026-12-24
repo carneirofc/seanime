@@ -65,8 +65,7 @@ func unzipFile(src, dest string) (string, error) {
 		}
 
 		// Copy the file from the archive to the destination
-		_, err = io.Copy(outFile, rc)
-		_ = outFile.Close()
+		err = util.CopyAndClose(outFile, rc)
 		_ = rc.Close()
 
 		if err != nil {
@@ -126,10 +125,7 @@ func unrarFile(src, dest string) (string, error) {
 		}
 
 		// Copy the file from the archive to the destination
-		_, err = io.Copy(outFile, r)
-		outFile.Close()
-
-		if err != nil {
+		if err := util.CopyAndClose(outFile, r); err != nil {
 			return "", err
 		}
 	}
@@ -368,10 +364,5 @@ func copyFile(src, dest string, mode os.FileMode) error {
 		return err
 	}
 
-	_, copyErr := io.Copy(out, in)
-	closeErr := out.Close()
-	if copyErr != nil {
-		return copyErr
-	}
-	return closeErr
+	return util.CopyAndClose(out, in)
 }

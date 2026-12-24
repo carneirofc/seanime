@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRefreshAnimeCollectionRefreshesMutableEntries(t *testing.T) {
+func TestRefreshAnimeCollectionOnlyRefreshesCurrentReleasingEntries(t *testing.T) {
 	sp, manager, client := newTestSimulatedPlatform(t, newRefreshingFixtureClient(
 		map[int]*anilist.BaseAnime{
 			101: testmocks.NewBaseAnimeBuilder(101, "anime current fresh").WithStatus(anilist.MediaStatusFinished).Build(),
@@ -25,7 +25,7 @@ func TestRefreshAnimeCollectionRefreshesMutableEntries(t *testing.T) {
 		nil,
 	))
 
-	// keep a mix of mutable and settled entries so refresh only fetches the ones that can change
+	// Only entries being watched whose media is still releasing are fetched, to spare the AniList rate limit.
 	manager.SaveSimulatedAnimeCollection(&anilist.AnimeCollection{
 		MediaListCollection: &anilist.AnimeCollection_MediaListCollection{
 			Lists: []*anilist.AnimeCollection_MediaListCollection_Lists{
@@ -34,7 +34,7 @@ func TestRefreshAnimeCollectionRefreshesMutableEntries(t *testing.T) {
 					newAnimeCollectionEntry(testmocks.NewBaseAnimeBuilder(105, "anime settled stale").WithStatus(anilist.MediaStatusFinished).Build(), anilist.MediaListStatusCurrent),
 				),
 				newAnimeCollectionList(anilist.MediaListStatusPaused,
-					newAnimeCollectionEntry(testmocks.NewBaseAnimeBuilder(102, "anime paused stale").WithStatus(anilist.MediaStatusNotYetReleased).Build(), anilist.MediaListStatusPaused),
+					newAnimeCollectionEntry(testmocks.NewBaseAnimeBuilder(102, "anime paused stale").WithStatus(anilist.MediaStatusReleasing).Build(), anilist.MediaListStatusPaused),
 				),
 				newAnimeCollectionList(anilist.MediaListStatusPlanning,
 					newAnimeCollectionEntry(testmocks.NewBaseAnimeBuilder(103, "anime planning stale").WithStatus(anilist.MediaStatusReleasing).Build(), anilist.MediaListStatusPlanning),
@@ -49,7 +49,7 @@ func TestRefreshAnimeCollectionRefreshesMutableEntries(t *testing.T) {
 	_, err := sp.RefreshAnimeCollection(context.Background())
 	require.NoError(t, err)
 
-	require.ElementsMatch(t, []int{101, 102, 103}, client.animeCalls)
+	require.ElementsMatch(t, []int{101}, client.animeCalls)
 
 	collection := manager.GetSimulatedAnimeCollection().MustGet()
 	currentEntry, found := collection.GetListEntryFromAnimeId(101)
@@ -59,11 +59,11 @@ func TestRefreshAnimeCollectionRefreshesMutableEntries(t *testing.T) {
 
 	pausedEntry, found := collection.GetListEntryFromAnimeId(102)
 	require.True(t, found)
-	require.Equal(t, "anime paused fresh", *pausedEntry.GetMedia().GetTitle().GetEnglish())
+	require.Equal(t, "anime paused stale", *pausedEntry.GetMedia().GetTitle().GetEnglish())
 
 	planningEntry, found := collection.GetListEntryFromAnimeId(103)
 	require.True(t, found)
-	require.Equal(t, "anime planning fresh", *planningEntry.GetMedia().GetTitle().GetEnglish())
+	require.Equal(t, "anime planning stale", *planningEntry.GetMedia().GetTitle().GetEnglish())
 
 	completedEntry, found := collection.GetListEntryFromAnimeId(104)
 	require.True(t, found)
@@ -74,7 +74,7 @@ func TestRefreshAnimeCollectionRefreshesMutableEntries(t *testing.T) {
 	require.Equal(t, "anime settled stale", *settledEntry.GetMedia().GetTitle().GetEnglish())
 }
 
-func TestRefreshMangaCollectionRefreshesMutableEntries(t *testing.T) {
+func TestRefreshMangaCollectionOnlyRefreshesCurrentReleasingEntries(t *testing.T) {
 	sp, manager, client := newTestSimulatedPlatform(t, newRefreshingFixtureClient(
 		nil,
 		map[int]*anilist.BaseManga{
@@ -84,7 +84,7 @@ func TestRefreshMangaCollectionRefreshesMutableEntries(t *testing.T) {
 		},
 	))
 
-	// refresh should skip dropped or already settled manga entries.
+	// Only entries being read whose media is still releasing are fetched, to spare the AniList rate limit.
 	manager.SaveSimulatedMangaCollection(&anilist.MangaCollection{
 		MediaListCollection: &anilist.MangaCollection_MediaListCollection{
 			Lists: []*anilist.MangaCollection_MediaListCollection_Lists{
@@ -93,7 +93,7 @@ func TestRefreshMangaCollectionRefreshesMutableEntries(t *testing.T) {
 					newMangaCollectionEntry(testmocks.NewBaseMangaBuilder(205, "manga settled stale").WithStatus(anilist.MediaStatusFinished).Build(), anilist.MediaListStatusCurrent),
 				),
 				newMangaCollectionList(anilist.MediaListStatusPaused,
-					newMangaCollectionEntry(testmocks.NewBaseMangaBuilder(202, "manga paused stale").WithStatus(anilist.MediaStatusNotYetReleased).Build(), anilist.MediaListStatusPaused),
+					newMangaCollectionEntry(testmocks.NewBaseMangaBuilder(202, "manga paused stale").WithStatus(anilist.MediaStatusReleasing).Build(), anilist.MediaListStatusPaused),
 				),
 				newMangaCollectionList(anilist.MediaListStatusPlanning,
 					newMangaCollectionEntry(testmocks.NewBaseMangaBuilder(203, "manga planning stale").WithStatus(anilist.MediaStatusReleasing).Build(), anilist.MediaListStatusPlanning),
@@ -108,7 +108,7 @@ func TestRefreshMangaCollectionRefreshesMutableEntries(t *testing.T) {
 	_, err := sp.RefreshMangaCollection(context.Background())
 	require.NoError(t, err)
 
-	require.ElementsMatch(t, []int{201, 202, 203}, client.mangaCalls)
+	require.ElementsMatch(t, []int{201}, client.mangaCalls)
 
 	collection := manager.GetSimulatedMangaCollection().MustGet()
 	currentEntry, found := collection.GetListEntryFromMangaId(201)
@@ -118,11 +118,11 @@ func TestRefreshMangaCollectionRefreshesMutableEntries(t *testing.T) {
 
 	pausedEntry, found := collection.GetListEntryFromMangaId(202)
 	require.True(t, found)
-	require.Equal(t, "manga paused fresh", *pausedEntry.GetMedia().GetTitle().GetEnglish())
+	require.Equal(t, "manga paused stale", *pausedEntry.GetMedia().GetTitle().GetEnglish())
 
 	planningEntry, found := collection.GetListEntryFromMangaId(203)
 	require.True(t, found)
-	require.Equal(t, "manga planning fresh", *planningEntry.GetMedia().GetTitle().GetEnglish())
+	require.Equal(t, "manga planning stale", *planningEntry.GetMedia().GetTitle().GetEnglish())
 
 	droppedEntry, found := collection.GetListEntryFromMangaId(204)
 	require.True(t, found)

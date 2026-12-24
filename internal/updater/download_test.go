@@ -5,11 +5,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"seanime/internal/util"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
@@ -139,4 +142,26 @@ func TestUpdater_DecompressTarGzRejectsArchiveTraversal(t *testing.T) {
 	_, statErr := os.Stat(filepath.Join(root, "escape.txt"))
 	require.Error(t, statErr)
 	require.True(t, os.IsNotExist(statErr))
+}
+
+func TestDownloadAssetOutlastsTheAPITimeout(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		for range 6 {
+			_, _ = w.Write([]byte("x"))
+			w.(http.Flusher).Flush()
+			time.Sleep(50 * time.Millisecond)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	client := server.Client()
+	client.Timeout = 150 * time.Millisecond
+	u := &Updater{logger: util.NewLogger(), client: client}
+
+	fp, err := u.downloadAsset(server.URL+"/seanime.tar.gz", t.TempDir())
+	require.NoError(t, err)
+	content, err := os.ReadFile(fp)
+	require.NoError(t, err)
+	require.Equal(t, "xxxxxx", string(content))
+	require.Equal(t, 150*time.Millisecond, client.Timeout)
 }
