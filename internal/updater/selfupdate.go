@@ -1,14 +1,17 @@
 package updater
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"seanime/internal/constants"
 	"seanime/internal/util"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -22,6 +25,7 @@ import (
 const (
 	tempReleaseDir = "seanime_new_release"
 	backupDirName  = "backup_restore_if_failed"
+	oldFileSuffix  = ".old"
 )
 
 type (
@@ -209,52 +213,13 @@ func (su *SelfUpdater) Run() error {
 		_ = copyFile(filepath.Join(exeDir, file), filepath.Join(backupDir, file))
 	}
 
-	su.logger.Info().Msg("selfupdate: Renaming assets")
+	su.logger.Info().Msg("selfupdate: Replacing assets")
 	time.Sleep(2 * time.Second)
 
-	renamingFailed := false
-	failedEntryNames := make([]string, 0)
-
-	// Rename the current assets
-	// seanime.exe -> seanime.exe.old
-	// LICENSE -> LICENSE.old
-	for _, file := range files {
-		err = os.Rename(filepath.Join(exeDir, file), filepath.Join(exeDir, file+".old"))
-		// We care about the error ONLY if the file is the executable
-		if err != nil && (file == "seanime" || file == "seanime.exe") {
-			renamingFailed = true
-			failedEntryNames = append(failedEntryNames, file)
-			//su.recover()
-			su.logger.Error().Err(err).Msg("selfupdate: Failed to rename entry")
-			//return err
-		}
-	}
-
-	if renamingFailed {
-		fmt.Println("---------------------------------")
-		fmt.Println("A second attempt will be made in 30 seconds")
-		fmt.Println("---------------------------------")
-		time.Sleep(30 * time.Second)
-		// Here `failedEntryNames` should only contain NECESSARY files that failed to rename
-		for _, entry := range failedEntryNames {
-			err = os.Rename(filepath.Join(exeDir, entry), filepath.Join(exeDir, entry+".old"))
-			if err != nil {
-				su.logger.Error().Err(err).Msg("selfupdate: Failed to rename entry")
-				su.recover(asset.BrowserDownloadUrl)
-				return err
-			}
-		}
-	}
-
-	// Now all the files have been renamed, we can move the new release to the exeDir
-
-	su.logger.Info().Msg("selfupdate: Moving assets")
-
-	// Move the new release elements to the exeDir
-	err = moveContents(newReleaseDir, exeDir)
+	replaced, err := su.installRelease(newReleaseDir, exeDir, files[0], 30*time.Second)
 	if err != nil {
+		su.logger.Error().Err(err).Msg("selfupdate: Failed to install the new release")
 		su.recover(asset.BrowserDownloadUrl)
-		su.logger.Error().Err(err).Msg("selfupdate: Failed to move assets")
 		return err
 	}
 
@@ -278,9 +243,8 @@ func (su *SelfUpdater) Run() error {
 	}
 
 	// Remove .old files (will fail on Windows for executable)
-	// Remove seanime.exe.old and LICENSE.old
-	for _, file := range files {
-		_ = os.RemoveAll(filepath.Join(exeDir, file+".old"))
+	for _, target := range replaced {
+		_ = os.Remove(target + oldFileSuffix)
 	}
 
 	// Remove the backup directory
@@ -322,15 +286,92 @@ func withoutUpdateFlag(args []string) []string {
 	})
 }
 
-// moveContents moves contents of newReleaseDir to exeDir without deleting existing files
-func moveContents(newReleaseDir, exeDir string) error {
-	// Ensure exeDir exists
-	if err := os.MkdirAll(exeDir, 0755); err != nil {
-		return err
+// installRelease copies the files of newReleaseDir into exeDir, renaming each file it replaces
+// to "<name>.old" first. On an error everything it changed is undone, so the previous version
+// can still be started. It returns the paths it replaced, whose ".old" files are left to the caller.
+//
+// exeName must exist on both sides. Renaming it is tried again after retryDelay, because on
+// Windows another process can briefly hold a lock on it.
+func (su *SelfUpdater) installRelease(newReleaseDir, exeDir, exeName string, retryDelay time.Duration) (replaced []string, err error) {
+	for _, dir := range []string{newReleaseDir, exeDir} {
+		if _, err := os.Stat(filepath.Join(dir, exeName)); err != nil {
+			return nil, err
+		}
 	}
 
-	// Copy contents of newReleaseDir to exeDir
-	return copyDir(newReleaseDir, exeDir)
+	var created []string
+	defer func() {
+		if err == nil {
+			return
+		}
+		if undoErr := undoInstall(replaced, created); undoErr != nil {
+			err = errors.Join(err, fmt.Errorf("could not restore the previous version, a copy is in %s: %w",
+				filepath.Join(exeDir, backupDirName), undoErr))
+		} else {
+			su.logger.Info().Msg("selfupdate: Restored the previous version")
+		}
+		replaced = nil
+	}()
+
+	err = filepath.WalkDir(newReleaseDir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(newReleaseDir, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(exeDir, rel)
+
+		_, statErr := os.Lstat(target)
+		exists := statErr == nil
+		if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {
+			return statErr
+		}
+
+		if entry.IsDir() {
+			if exists {
+				return nil
+			}
+			created = append(created, target)
+			return os.Mkdir(target, 0755)
+		}
+
+		if !exists {
+			created = append(created, target)
+			return copyFile(path, target)
+		}
+
+		err = os.Rename(target, target+oldFileSuffix)
+		if err != nil && rel == exeName {
+			su.logger.Warn().Err(err).Dur("retryIn", retryDelay).Msg("selfupdate: Failed to rename the executable, trying again")
+			time.Sleep(retryDelay)
+			err = os.Rename(target, target+oldFileSuffix)
+		}
+		if err != nil {
+			return err
+		}
+		replaced = append(replaced, target)
+		return copyFile(path, target)
+	})
+
+	return replaced, err
+}
+
+// undoInstall puts the replaced files back and deletes the created ones, partly written files
+// included. It carries on after an error to restore as much as it can.
+func undoInstall(replaced, created []string) error {
+	var errs []error
+	for _, target := range replaced {
+		errs = append(errs, os.Rename(target+oldFileSuffix, target))
+	}
+	// Backwards, so that a directory is empty when its turn comes
+	for _, target := range slices.Backward(created) {
+		if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // copyFile copies a single file from src to dst
@@ -350,44 +391,11 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer destinationFile.Close()
-
-	_, err = io.Copy(destinationFile, sourceFile)
-	return err
-}
-
-// copyDir recursively copies a directory tree, attempting to preserve permissions.
-func copyDir(src string, dst string) error {
-	src = filepath.Clean(src)
-	dst = filepath.Clean(dst)
-
-	info, err := os.Stat(src)
-	if err != nil {
+	if _, err = io.Copy(destinationFile, sourceFile); err != nil {
+		_ = destinationFile.Close()
 		return err
 	}
 
-	if err := os.MkdirAll(dst, info.Mode()); err != nil {
-		return err
-	}
-
-	entries, err := os.ReadDir(src)
-	if err != nil {
-		return err
-	}
-
-	for _, entry := range entries {
-		srcPath := filepath.Join(src, entry.Name())
-		dstPath := filepath.Join(dst, entry.Name())
-
-		if entry.IsDir() {
-			if err := copyDir(srcPath, dstPath); err != nil {
-				return err
-			}
-		} else {
-			if err := copyFile(srcPath, dstPath); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	// A full disk can surface only here
+	return destinationFile.Close()
 }
