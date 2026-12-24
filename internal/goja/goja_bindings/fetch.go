@@ -1,12 +1,14 @@
 package goja_bindings
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/security"
 	"seanime/internal/stealth"
 	"seanime/internal/util"
@@ -50,10 +52,12 @@ var (
 	clientViaStealth = stealth.ForceReq(req.C().SetTimeout(defaultTimeout))
 )
 
+// Fetch sends requests on other goroutines and settles their promises in callbacks given to post, which must run them
+// with exclusive use of vm.
 type Fetch struct {
 	vm             *goja.Runtime
+	post           func(fn func())
 	fetchSem       chan struct{}
-	vmResponseCh   chan func()
 	closed         atomic.Bool
 	allowedDomains []string // empty = allow all domains
 	rules          []accessRule
@@ -89,11 +93,12 @@ var whitelistedDomains = []string{
 	"*.googleapis.com",
 }
 
-func NewFetch(extensionId string, vm *goja.Runtime, allowedDomains []string) *Fetch {
+// NewFetch creates the fetch function of a runtime. post runs a callback with exclusive use of the runtime.
+func NewFetch(extensionId string, vm *goja.Runtime, post func(fn func()), allowedDomains []string) *Fetch {
 	f := &Fetch{
 		vm:             vm,
+		post:           post,
 		fetchSem:       make(chan struct{}, maxConcurrentRequests),
-		vmResponseCh:   make(chan func(), maxConcurrentRequests),
 		allowedDomains: allowedDomains,
 		extensionId:    extensionId,
 	}
@@ -152,17 +157,17 @@ func (f *Fetch) compileRules() {
 	}
 }
 
-func (f *Fetch) ResponseChannel() <-chan func() {
-	return f.vmResponseCh
+// Close stops the delivery of responses. Promises that are still pending stay pending.
+func (f *Fetch) Close() {
+	f.closed.Store(true)
 }
 
-func (f *Fetch) Close() {
-	defer func() {
-		if r := recover(); r != nil {
-		}
-	}()
-	f.closed.Store(true)
-	close(f.vmResponseCh)
+// respond runs fn with exclusive use of the runtime, unless the fetch was closed.
+func (f *Fetch) respond(fn func()) {
+	if f.closed.Load() {
+		return
+	}
+	f.post(fn)
 }
 
 type fetchOptions struct {
@@ -184,8 +189,8 @@ type fetchResult struct {
 	json        interface{}
 }
 
-// BindFetch binds the fetch function to the VM
-func BindFetch(extensionId string, vm *goja.Runtime, allowedDomains ...[]string) *Fetch {
+// BindFetch binds the fetch function to the VM. The owner settles its promises.
+func BindFetch(extensionId string, vm *goja.Runtime, owner goja_runtime.Owner, allowedDomains ...[]string) *Fetch {
 
 	ad := []string{"*"}
 	if len(allowedDomains) > 0 {
@@ -193,27 +198,10 @@ func BindFetch(extensionId string, vm *goja.Runtime, allowedDomains ...[]string)
 	}
 
 	// Create a new Fetch instance
-	f := NewFetch(extensionId, vm, ad)
+	f := NewFetch(extensionId, vm, owner.Post, ad)
 	_ = vm.Set("fetch", f.Fetch)
 
-	go func() {
-		for fn := range f.ResponseChannel() {
-			runResponse(fn)
-		}
-	}()
-
 	return f
-}
-
-// runResponse runs one response callback and recovers from its panic, so that the loop reading the
-// response channel survives it. When that loop ends, every later request of the extension hangs.
-func runResponse(fn func()) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Warn().Msgf("extension: response channel panic: %v", r)
-		}
-	}()
-	fn()
 }
 
 func (f *Fetch) isURLAllowed(urlStr string) bool {
@@ -402,12 +390,13 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 				reqBody = v
 			case io.Reader:
 				reqBody = v
+			// The buffers are copied because the script can keep writing to them while the request is sent
 			case []byte:
-				reqBody = v
+				reqBody = bytes.Clone(v)
 			case *goja.ArrayBuffer:
-				reqBody = v.Bytes()
+				reqBody = bytes.Clone(v.Bytes())
 			case goja.ArrayBuffer:
-				reqBody = v.Bytes()
+				reqBody = bytes.Clone(v.Bytes())
 			case map[string]interface{}:
 				reqBody = v
 				reqContentType = "application/json"
@@ -416,6 +405,9 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 			}
 		}
 	}
+
+	// Read here what the request needs from the signal: the goroutine below must not use the VM
+	signalCtx, aborted := readAbortSignal(options.Signal)
 
 	go func() {
 		defer util.HandlePanicInModuleThen("goja/goja_bindings/Fetch", func() {})
@@ -427,19 +419,15 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 		defer func() { <-f.fetchSem }()
 
 		// Check if signal is already aborted
-		if options.Signal != nil {
-			abortedValue := options.Signal.Get("aborted")
-			if !goja.IsUndefined(abortedValue) && abortedValue.ToBoolean() {
-				f.vmResponseCh <- func() {
-					reason := options.Signal.Get("reason")
-					if !goja.IsUndefined(reason) && !goja.IsNull(reason) {
-						_ = reject(f.vm.ToValue(reason))
-					} else {
-						_ = reject(NewError(f.vm, fmt.Errorf("AbortError: The operation was aborted")))
-					}
+		if aborted || (signalCtx != nil && signalCtx.Err() != nil) {
+			f.respond(func() {
+				if reason := options.Signal.Get("reason"); gojaValueIsDefined(reason) {
+					_ = reject(reason)
+				} else {
+					_ = reject(NewError(f.vm, fmt.Errorf("AbortError: The operation was aborted")))
 				}
-				return
-			}
+			})
+			return
 		}
 
 		log.Trace().Str("id", f.extensionId).Str("url", url).Str("method", options.Method).Msgf("extension: Network request")
@@ -478,17 +466,8 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 			}
 
 			// Set context from AbortSignal if provided
-			if options.Signal != nil {
-				// Extract the context from the AbortSignal
-				getContextFunc := options.Signal.Get("_getContext")
-				if callable, ok := goja.AssertFunction(getContextFunc); ok {
-					ctxVal, err := callable(goja.Undefined())
-					if err == nil {
-						if ctx, ok := ctxVal.Export().(context.Context); ok {
-							request.SetContext(ctx)
-						}
-					}
-				}
+			if signalCtx != nil {
+				request.SetContext(signalCtx)
 			}
 
 			var resp *req.Response
@@ -538,9 +517,9 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 		}
 
 		if err != nil {
-			f.vmResponseCh <- func() {
+			f.respond(func() {
 				_ = reject(NewError(f.vm, err))
-			}
+			})
 			return
 		}
 
@@ -559,13 +538,28 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 			}
 		}
 
-		f.vmResponseCh <- func() {
+		f.respond(func() {
 			_ = resolve(result.toGojaObject(f.vm))
-			return
-		}
+		})
 	}()
 
 	return f.vm.ToValue(promise)
+}
+
+// readAbortSignal returns the context that the signal cancels, if it has one, and whether it is already aborted.
+func readAbortSignal(signal *goja.Object) (ctx context.Context, aborted bool) {
+	if signal == nil {
+		return nil, false
+	}
+	if v := signal.Get("aborted"); gojaValueIsDefined(v) {
+		aborted = v.ToBoolean()
+	}
+	if getContext, ok := goja.AssertFunction(signal.Get("_getContext")); ok {
+		if v, err := getContext(goja.Undefined()); err == nil {
+			ctx, _ = v.Export().(context.Context)
+		}
+	}
+	return ctx, aborted
 }
 
 // finalURL returns the URL that answered, after any redirects.

@@ -1,9 +1,11 @@
 package goja_bindings
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"seanime/internal/goja/goja_runtime"
 	gojautil "seanime/internal/util/goja"
 	"sync"
 	"sync/atomic"
@@ -16,9 +18,9 @@ import (
 
 func TestAbortContextStateAndReason(t *testing.T) {
 	t.Run("default abort state and reason", func(t *testing.T) {
-		vm, _ := newAbortTestRuntime(t)
+		rt := newAbortTestRuntime(t)
 
-		val, err := vm.RunString(`
+		val, err := rt.run(t, `
 			(() => {
 				const controller = new AbortContext();
 				const signal = controller.signal;
@@ -39,17 +41,17 @@ func TestAbortContextStateAndReason(t *testing.T) {
 		`)
 		require.NoError(t, err)
 
-		obj := val.ToObject(vm)
-		require.False(t, obj.Get("initialAborted").ToBoolean())
-		require.True(t, obj.Get("finalAborted").ToBoolean())
-		require.Contains(t, obj.Get("defaultReason").String(), "context canceled")
-		require.Equal(t, obj.Get("defaultReason").String(), obj.Get("finalReason").String())
+		obj := val.(map[string]any)
+		require.Equal(t, false, obj["initialAborted"])
+		require.Equal(t, true, obj["finalAborted"])
+		require.Contains(t, obj["defaultReason"], "context canceled")
+		require.Equal(t, obj["defaultReason"], obj["finalReason"])
 	})
 
 	t.Run("custom abort reason", func(t *testing.T) {
-		vm, _ := newAbortTestRuntime(t)
+		rt := newAbortTestRuntime(t)
 
-		val, err := vm.RunString(`
+		val, err := rt.run(t, `
 			(() => {
 				const controller = new AbortContext();
 				controller.abort("Custom reason");
@@ -61,24 +63,22 @@ func TestAbortContextStateAndReason(t *testing.T) {
 		`)
 		require.NoError(t, err)
 
-		obj := val.ToObject(vm)
-		require.True(t, obj.Get("aborted").ToBoolean())
-		require.Equal(t, "Custom reason", obj.Get("reason").String())
+		require.Equal(t, map[string]any{"aborted": true, "reason": "Custom reason"}, val)
 	})
 }
 
 func TestAbortContextAbortListeners(t *testing.T) {
 	t.Run("listener fires once when registered before abort", func(t *testing.T) {
-		vm, _ := newAbortTestRuntime(t)
+		rt := newAbortTestRuntime(t)
 
 		var count atomic.Int32
 		reasons := make(chan string, 1)
-		vm.Set("recordAbort", func(reason string) {
+		_ = rt.vm.Set("recordAbort", func(reason string) {
 			count.Add(1)
 			reasons <- reason
 		})
 
-		_, err := vm.RunString(`
+		_, err := rt.run(t, `
 			(() => {
 				const controller = new AbortContext();
 				controller.signal.addEventListener("abort", () => {
@@ -105,14 +105,14 @@ func TestAbortContextAbortListeners(t *testing.T) {
 	})
 
 	t.Run("listener added after abort fires asynchronously", func(t *testing.T) {
-		vm, _ := newAbortTestRuntime(t)
+		rt := newAbortTestRuntime(t)
 
 		reasons := make(chan string, 1)
-		vm.Set("recordAbort", func(reason string) {
+		_ = rt.vm.Set("recordAbort", func(reason string) {
 			reasons <- reason
 		})
 
-		_, err := vm.RunString(`
+		_, err := rt.run(t, `
 			(() => {
 				const controller = new AbortContext();
 				controller.abort("late-reason");
@@ -134,7 +134,7 @@ func TestAbortContextAbortListeners(t *testing.T) {
 
 func TestAbortContextWithFetch(t *testing.T) {
 	t.Run("already aborted signal rejects before request starts", func(t *testing.T) {
-		vm, _ := newAbortTestRuntime(t)
+		rt := newAbortTestRuntime(t)
 
 		var requestCount atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,10 +143,10 @@ func TestAbortContextWithFetch(t *testing.T) {
 		}))
 		defer server.Close()
 
-		fetch := BindFetch("", vm, []string{"*"})
+		fetch := BindFetch("", rt.vm, rt.owner, []string{"*"})
 		defer fetch.Close()
 
-		val, err := vm.RunString(fmt.Sprintf(`
+		reason, err := rt.run(t, fmt.Sprintf(`
 			(() => {
 				const controller = new AbortContext();
 				controller.abort("request aborted");
@@ -155,16 +155,13 @@ func TestAbortContextWithFetch(t *testing.T) {
 				});
 			})()
 		`, server.URL))
-		require.NoError(t, err)
-
-		promise := requirePromise(t, val)
-		waitForPromiseState(t, promise, goja.PromiseStateRejected)
-		require.Equal(t, "request aborted", promise.Result().Export())
+		require.ErrorContains(t, err, "rejected")
+		require.Equal(t, "request aborted", reason)
 		require.Equal(t, int32(0), requestCount.Load())
 	})
 
 	t.Run("in-flight request is canceled through signal context", func(t *testing.T) {
-		vm, _ := newAbortTestRuntime(t)
+		rt := newAbortTestRuntime(t)
 
 		started := make(chan struct{})
 		canceled := make(chan struct{})
@@ -183,20 +180,17 @@ func TestAbortContextWithFetch(t *testing.T) {
 		}))
 		defer server.Close()
 
-		fetch := BindFetch("", vm, []string{"*"})
+		fetch := BindFetch("", rt.vm, rt.owner, []string{"*"})
 		defer fetch.Close()
 
-		val, err := vm.RunString(fmt.Sprintf(`
-			(() => {
-				globalThis.controller = new AbortContext();
-				return fetch(%q, {
-					signal: controller.signal,
-				});
-			})()
+		_, err := rt.run(t, fmt.Sprintf(`
+			globalThis.controller = new AbortContext();
+			globalThis.request = fetch(%q, {
+				signal: controller.signal,
+			});
+			null
 		`, server.URL))
 		require.NoError(t, err)
-
-		promise := requirePromise(t, val)
 
 		select {
 		case <-started:
@@ -204,7 +198,7 @@ func TestAbortContextWithFetch(t *testing.T) {
 			t.Fatal("request never reached test server")
 		}
 
-		_, err = vm.RunString(`controller.abort("stop-now")`)
+		_, err = rt.run(t, `controller.abort("stop-now")`)
 		require.NoError(t, err)
 
 		select {
@@ -213,12 +207,41 @@ func TestAbortContextWithFetch(t *testing.T) {
 			t.Fatal("request context was not canceled")
 		}
 
-		waitForPromiseState(t, promise, goja.PromiseStateRejected)
-		require.Contains(t, promise.Result().String(), "canceled")
+		_, err = rt.run(t, `request`)
+		require.ErrorContains(t, err, "canceled")
+	})
+
+	t.Run("request that still waits for its turn is not sent", func(t *testing.T) {
+		rt := newAbortTestRuntime(t)
+
+		fetch := BindFetch("", rt.vm, rt.owner, []string{"*"})
+		defer fetch.Close()
+		for range maxConcurrentRequests {
+			fetch.fetchSem <- struct{}{}
+		}
+
+		_, err := rt.run(t, `
+			const controller = new AbortContext();
+			globalThis.request = fetch("http://127.0.0.1:1", { signal: controller.signal });
+			controller.abort("changed my mind");
+		`)
+		require.NoError(t, err)
+		<-fetch.fetchSem
+
+		reason, err := rt.run(t, `request`)
+		require.ErrorContains(t, err, "rejected")
+		require.Equal(t, "changed my mind", reason)
 	})
 }
 
-func newAbortTestRuntime(t *testing.T) (*goja.Runtime, *gojautil.Scheduler) {
+// abortTestRuntime is a runtime whose scheduler runs everything, as in the UI of a plugin.
+type abortTestRuntime struct {
+	vm        *goja.Runtime
+	scheduler *gojautil.Scheduler
+	owner     *goja_runtime.ScheduledVM
+}
+
+func newAbortTestRuntime(t *testing.T) *abortTestRuntime {
 	t.Helper()
 
 	vm := goja.New()
@@ -226,21 +249,33 @@ func newAbortTestRuntime(t *testing.T) (*goja.Runtime, *gojautil.Scheduler) {
 	BindAbortContext(vm, scheduler)
 	t.Cleanup(scheduler.Stop)
 
-	return vm, scheduler
+	return &abortTestRuntime{vm: vm, scheduler: scheduler, owner: goja_runtime.NewScheduledVM(scheduler)}
 }
 
-func requirePromise(t *testing.T, value goja.Value) *goja.Promise {
+// run runs a script and waits for the promise it returns, if it does.
+func (r *abortTestRuntime) run(t *testing.T, script string) (ret any, err error) {
 	t.Helper()
 
-	promise, ok := value.Export().(*goja.Promise)
-	require.True(t, ok, "value should export to a promise")
-	return promise
-}
-
-func waitForPromiseState(t *testing.T, promise *goja.Promise, expected goja.PromiseState) {
-	t.Helper()
-
-	require.Eventually(t, func() bool {
-		return promise.State() == expected
-	}, 2*time.Second, 10*time.Millisecond)
+	err = r.scheduler.Schedule(func() error {
+		value, err := r.vm.RunString(script)
+		if err != nil {
+			return err
+		}
+		promise, ok := value.Export().(*goja.Promise)
+		if !ok {
+			ret = value.Export()
+			return nil
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if err := r.owner.Await(ctx, promise); err != nil {
+			return err
+		}
+		ret = promise.Result().Export()
+		if promise.State() == goja.PromiseStateRejected {
+			return fmt.Errorf("rejected: %s", promise.Result())
+		}
+		return nil
+	})
+	return ret, err
 }

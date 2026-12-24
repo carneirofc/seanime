@@ -8,6 +8,7 @@ import (
 	"seanime/internal/extension"
 	"seanime/internal/extension_repo"
 	"seanime/internal/goja/goja_bindings"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/util"
 	"testing"
 	"time"
@@ -19,15 +20,22 @@ import (
 )
 
 func setupTestVM(t *testing.T) *goja.Runtime {
+	return setupTestOwner(t).Runtime
+}
+
+func setupTestOwner(t *testing.T) *goja_runtime.VM {
 	vm := goja.New()
+	owner := goja_runtime.NewVM(vm)
+	require.True(t, owner.TryAcquire())
+	t.Cleanup(owner.Release)
 	vm.SetParserOptions(parser.WithDisableSourceMaps)
 	logger := util.NewLogger()
 	ext := &extension.Extension{}
-	extension_repo.ShareBinds(vm, util.NewLogger(), ext, events.NewMockWSEventManager(logger))
-	goja_bindings.BindFetch("test", vm)
+	extension_repo.ShareBinds(vm, owner, util.NewLogger(), ext, events.NewMockWSEventManager(logger))
+	goja_bindings.BindFetch("test", vm, owner)
 	fm := extension_repo.FieldMapper{}
 	vm.SetFieldNameMapper(fm)
-	return vm
+	return owner
 }
 
 func divide(a, b float64) (float64, error) {
@@ -78,7 +86,8 @@ func TestMultipleReturns(t *testing.T) {
 
 func TestUserConfig(t *testing.T) {
 	logger := util.NewLogger()
-	vm := setupTestVM(t)
+	owner := setupTestOwner(t)
+	vm := owner.Runtime
 	defer vm.ClearInterrupt()
 
 	ext := &extension.Extension{
@@ -99,8 +108,8 @@ func TestUserConfig(t *testing.T) {
 			},
 		},
 	}
-	extension_repo.ShareBinds(vm, util.NewLogger(), ext, events.NewMockWSEventManager(logger))
-	goja_bindings.BindFetch("test", vm)
+	extension_repo.ShareBinds(vm, owner, util.NewLogger(), ext, events.NewMockWSEventManager(logger))
+	goja_bindings.BindFetch("test", vm, owner)
 	extension_repo.BindUserConfig(vm, ext, util.NewLogger())
 
 	vm.RunString(`
@@ -115,7 +124,8 @@ func TestUserConfig(t *testing.T) {
 func TestByteSliceToUint8Array(t *testing.T) {
 	logger := util.NewLogger()
 	// Initialize a new Goja VM
-	vm := goja.New()
+	owner := setupTestOwner(t)
+	vm := owner.Runtime
 
 	// Create a Go byte slice
 	data := []byte("hello")
@@ -124,8 +134,8 @@ func TestByteSliceToUint8Array(t *testing.T) {
 	vm.Set("data", data)
 
 	ext := &extension.Extension{}
-	extension_repo.ShareBinds(vm, util.NewLogger(), ext, events.NewMockWSEventManager(logger))
-	goja_bindings.BindFetch("test", vm)
+	extension_repo.ShareBinds(vm, owner, util.NewLogger(), ext, events.NewMockWSEventManager(logger))
+	goja_bindings.BindFetch("test", vm, owner)
 
 	// JavaScript code to verify the type and contents of 'data'
 	jsCode := `
@@ -167,8 +177,8 @@ func TestGojaDocument(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.entry, func(t *testing.T) {
-			vm := setupTestVM(t)
-			defer vm.ClearInterrupt()
+			owner := setupTestOwner(t)
+			vm := owner.Runtime
 
 			fileB, err := os.ReadFile(tt.entry)
 			require.NoError(t, err)
@@ -200,9 +210,7 @@ func TestGojaDocument(t *testing.T) {
 
 			promise := ret.Export().(*goja.Promise)
 
-			for promise.State() == goja.PromiseStatePending {
-				time.Sleep(10 * time.Millisecond)
-			}
+			require.NoError(t, owner.Await(t.Context(), promise))
 
 			if promise.State() == goja.PromiseStateFulfilled {
 				t.Logf("Fulfilled: %v", promise.Result())

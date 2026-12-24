@@ -6,6 +6,7 @@ import (
 	"seanime/internal/database/db"
 	"seanime/internal/events"
 	"seanime/internal/extension"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/plugin"
 	"seanime/internal/util"
 	gojautil "seanime/internal/util/goja"
@@ -39,6 +40,7 @@ type UI struct {
 	wsEventManager events.WSEventManagerInterface
 	appContext     plugin.AppContext
 	scheduler      *gojautil.Scheduler
+	owner          *goja_runtime.ScheduledVM // Owner of the VM, on top of the scheduler
 	store          *plugin.Store[string, any]
 	storage        *plugin.Storage
 
@@ -58,6 +60,7 @@ type NewUIOptions struct {
 	WSManager events.WSEventManagerInterface
 	Database  *db.Database
 	Scheduler *gojautil.Scheduler
+	Owner     *goja_runtime.ScheduledVM // Owner of the VM. Created from the scheduler if nil
 	Store     *plugin.Store[string, any]
 	Storage   *plugin.Storage
 	Extension *extension.Extension
@@ -65,6 +68,9 @@ type NewUIOptions struct {
 }
 
 func NewUI(options NewUIOptions) *UI {
+	if options.Owner == nil {
+		options.Owner = goja_runtime.NewScheduledVM(options.Scheduler)
+	}
 	ui := &UI{
 		ext:            options.Extension,
 		vm:             options.VM,
@@ -72,6 +78,7 @@ func NewUI(options NewUIOptions) *UI {
 		wsEventManager: options.WSManager,
 		appContext:     plugin.GlobalAppContext, // Get the app context from the global hook manager
 		scheduler:      options.Scheduler,
+		owner:          options.Owner,
 		store:          options.Store,
 		storage:        options.Storage,
 		destroyedCh:    make(chan struct{}),
@@ -184,10 +191,15 @@ func (u *UI) Register(callback string) error {
 		u.logger.Debug().Msg("plugin: Event goroutine stopped")
 	}()
 
-	u.context.createAndBindContextObject(u.vm)
+	// This is not a scheduler job, and the callback can start work that ends in one before it returns.
+	// The lock is released while the callback waits, because a job that unloads the plugin needs it.
+	err := u.owner.Borrow(func() error {
+		u.context.createAndBindContextObject(u.vm)
 
-	// Execute the callback
-	_, err := u.vm.RunString(`(` + callback + `).call(undefined, __ctx)`)
+		// Execute the callback
+		_, err := u.vm.RunString(`(` + callback + `).call(undefined, __ctx)`)
+		return err
+	}, u.mu.Unlock, u.mu.Lock)
 	if err != nil {
 		u.mu.Unlock()
 		u.logger.Error().Err(err).Msg("plugin: Encountered exception in UI handler, unloading plugin")

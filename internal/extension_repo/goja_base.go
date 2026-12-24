@@ -24,7 +24,6 @@ type gojaProviderBase struct {
 	source         string
 	runtimeManager *goja_runtime.Manager
 	store          *plugin.Store[string, any]
-	scheduler      *gojautil.Scheduler
 	wsEventManager events.WSEventManagerInterface
 	// health records the outcome of every provider call; nil disables tracking.
 	health *HealthTracker
@@ -66,20 +65,18 @@ func initializeProviderBase(
 		source:         source,
 		runtimeManager: runtimeManager,
 		store:          plugin.NewStore[string, any](nil), // Create a store (must be stopped when unloading)
-		scheduler:      gojautil.NewScheduler(),           // Create a scheduler (must be stopped when unloading)
 		wsEventManager: wsEventManager,
 	}
 
-	initFn := func() *goja.Runtime {
-		vm := goja.New()
+	initFn := func(owner *goja_runtime.VM) {
+		vm := owner.Runtime
 		vm.SetParserOptions(parser.WithDisableSourceMaps)
-		providerBase.store.Bind(vm, providerBase.scheduler)
+		providerBase.store.Bind(vm, owner.Scheduler(nil))
 		// Bind the shared bindings
-		ShareBinds(vm, logger, ext, wsEventManager)
-		goja_bindings.BindFetch(ext.ID, vm)
+		ShareBinds(vm, owner, logger, ext, wsEventManager)
+		goja_bindings.BindFetch(ext.ID, vm, owner)
 		gojautil.BindMutable(vm)
 		BindUserConfig(vm, ext, logger)
-		return vm
 	}
 
 	pool, err := runtimeManager.GetOrCreatePrivatePool(ext.ID, initFn)
@@ -114,14 +111,13 @@ func (g *gojaProviderBase) callClassMethod(ctx context.Context, methodName strin
 		g.health.Record(g.ext.ID, err)
 	}()
 
-	vm, err := g.pool.Get(ctx)
+	owner, err := g.pool.Get(ctx)
 	if err != nil {
 		g.logger.Error().Err(err).Str("id", g.ext.ID).Msg("extension: Failed to get VM")
 		return nil, fmt.Errorf("failed to get VM: %w", err)
 	}
-	defer func() {
-		g.pool.Put(vm)
-	}()
+	defer g.pool.Put(owner)
+	vm := owner.Runtime
 
 	// Ensure the Provider class is defined only once per VM
 	providerType, err := vm.RunString("typeof Provider")
@@ -171,7 +167,7 @@ func (g *gojaProviderBase) callClassMethod(ctx context.Context, methodName strin
 
 	// g.runtimeManager.PrintBasePoolMetrics()
 
-	return g.awaitAndExportValue(ctx, result)
+	return g.awaitAndExportValue(ctx, owner, result)
 }
 
 // unmarshalValue unmarshals a Goja value to a target interface
@@ -196,12 +192,9 @@ func (g *gojaProviderBase) unmarshalValue(value any, target interface{}) error {
 	return json.Unmarshal(data, target)
 }
 
-// waitForPromise waits for a promise to resolve and returns the result
-func (g *gojaProviderBase) waitForPromise(value any) (any, error) {
-	return g.awaitAndExportValue(context.Background(), value)
-}
-
-func (g *gojaProviderBase) awaitAndExportValue(ctx context.Context, value any) (any, error) {
+// awaitAndExportValue waits for a promise to settle and returns its result as a Go value.
+// It must be called while the runtime is still owned by the caller.
+func (g *gojaProviderBase) awaitAndExportValue(ctx context.Context, owner goja_runtime.Owner, value any) (any, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -210,7 +203,7 @@ func (g *gojaProviderBase) awaitAndExportValue(ctx context.Context, value any) (
 	case nil:
 		return nil, nil
 	case *goja.Promise:
-		if err := gojautil.WaitForPromise(ctx, v); err != nil {
+		if err := owner.Await(ctx, v); err != nil {
 			return nil, err
 		}
 
@@ -218,14 +211,14 @@ func (g *gojaProviderBase) awaitAndExportValue(ctx context.Context, value any) (
 			return nil, fmt.Errorf("promise rejected: %s", rejectionMessage(v.Result()))
 		}
 
-		return g.awaitAndExportValue(ctx, v.Result())
+		return g.awaitAndExportValue(ctx, owner, v.Result())
 	case goja.Value:
 		if v == nil {
 			return nil, nil
 		}
 
 		if promise, ok := v.Export().(*goja.Promise); ok {
-			return g.awaitAndExportValue(ctx, promise)
+			return g.awaitAndExportValue(ctx, owner, promise)
 		}
 
 		return exportGojaValue(v), nil
@@ -253,11 +246,10 @@ func exportGojaValue(value goja.Value) any {
 	return value.Export()
 }
 
-func (g *gojaProviderBase) PutVM(vm *goja.Runtime) {
+func (g *gojaProviderBase) PutVM(vm *goja_runtime.VM) {
 	g.pool.Put(vm)
 }
 
 func (g *gojaProviderBase) ClearInterrupt() {
 	g.store.Stop()
-	g.scheduler.Stop()
 }

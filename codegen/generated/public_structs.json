@@ -47206,8 +47206,8 @@
         "comments": []
       },
       {
-        "name": "chromeSem",
-        "jsonName": "chromeSem",
+        "name": "post",
+        "jsonName": "post",
         "goType": "",
         "typescriptType": "any",
         "required": true,
@@ -47215,8 +47215,8 @@
         "comments": []
       },
       {
-        "name": "responseCh",
-        "jsonName": "responseCh",
+        "name": "chromeSem",
+        "jsonName": "chromeSem",
         "goType": "",
         "typescriptType": "any",
         "required": true,
@@ -47246,18 +47246,21 @@
         "comments": []
       },
       {
-        "name": "closeOnce",
-        "jsonName": "closeOnce",
-        "goType": "sync.Once",
-        "typescriptType": "Once",
-        "usedTypescriptType": "Once",
-        "usedStructName": "sync.Once",
+        "name": "closed",
+        "jsonName": "closed",
+        "goType": "atomic.Bool",
+        "typescriptType": "Bool",
+        "usedTypescriptType": "Bool",
+        "usedStructName": "atomic.Bool",
         "required": false,
         "public": false,
         "comments": []
       }
     ],
-    "comments": []
+    "comments": [
+      " ChromeDP drives browsers on other goroutines and settles their promises in callbacks given to post, which must run",
+      " them with exclusive use of vm."
+    ]
   },
   {
     "filepath": "../internal/goja/goja_bindings/chromedp.go",
@@ -47365,8 +47368,8 @@
         "comments": []
       },
       {
-        "name": "fetchSem",
-        "jsonName": "fetchSem",
+        "name": "post",
+        "jsonName": "post",
         "goType": "",
         "typescriptType": "any",
         "required": true,
@@ -47374,8 +47377,8 @@
         "comments": []
       },
       {
-        "name": "vmResponseCh",
-        "jsonName": "vmResponseCh",
+        "name": "fetchSem",
+        "jsonName": "fetchSem",
         "goType": "",
         "typescriptType": "any",
         "required": true,
@@ -47425,7 +47428,10 @@
         "comments": []
       }
     ],
-    "comments": []
+    "comments": [
+      " Fetch sends requests on other goroutines and settles their promises in callbacks given to post, which must run them",
+      " with exclusive use of vm."
+    ]
   },
   {
     "filepath": "../internal/goja/goja_bindings/fieldmapper.go",
@@ -47503,8 +47509,8 @@
         "comments": []
       },
       {
-        "name": "factory",
-        "jsonName": "factory",
+        "name": "initFn",
+        "jsonName": "initFn",
         "goType": "",
         "typescriptType": "any",
         "required": true,
@@ -47543,7 +47549,127 @@
         "comments": []
       }
     ],
-    "comments": []
+    "comments": [
+      " Pool holds the idle runtimes of one extension."
+    ]
+  },
+  {
+    "filepath": "../internal/goja/goja_runtime/scheduled_vm.go",
+    "filename": "scheduled_vm.go",
+    "name": "ScheduledVM",
+    "formattedName": "ScheduledVM",
+    "package": "goja_runtime",
+    "fields": [
+      {
+        "name": "scheduler",
+        "jsonName": "scheduler",
+        "goType": "AsyncScheduler",
+        "typescriptType": "AsyncScheduler",
+        "usedTypescriptType": "AsyncScheduler",
+        "usedStructName": "goja_runtime.AsyncScheduler",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "callbacks",
+        "jsonName": "callbacks",
+        "goType": "callbackQueue",
+        "typescriptType": "callbackQueue",
+        "usedTypescriptType": "callbackQueue",
+        "usedStructName": "goja_runtime.callbackQueue",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "loan",
+        "jsonName": "loan",
+        "goType": "loan",
+        "typescriptType": "loan",
+        "usedTypescriptType": "loan",
+        "usedStructName": "goja_runtime.loan",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "stopOnce",
+        "jsonName": "stopOnce",
+        "goType": "sync.Once",
+        "typescriptType": "Once",
+        "usedTypescriptType": "Once",
+        "usedStructName": "sync.Once",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "stopped",
+        "jsonName": "stopped",
+        "goType": "",
+        "typescriptType": "any",
+        "required": true,
+        "public": false,
+        "comments": []
+      }
+    ],
+    "comments": [
+      " ScheduledVM is the Owner of a runtime that belongs to a scheduler: everything that uses the runtime runs in a job",
+      " of that scheduler, and so do the posted callbacks.",
+      "",
+      " Another goroutine can borrow the runtime with Borrow. The scheduler is parked for that time. While the borrower",
+      " waits for a promise the scheduler runs its queue, which is what settles most promises."
+    ]
+  },
+  {
+    "filepath": "../internal/goja/goja_runtime/vm.go",
+    "filename": "vm.go",
+    "name": "VM",
+    "formattedName": "VM",
+    "package": "goja_runtime",
+    "fields": [
+      {
+        "name": "Runtime",
+        "jsonName": "Runtime",
+        "goType": "goja.Runtime",
+        "typescriptType": "Runtime",
+        "usedTypescriptType": "Runtime",
+        "usedStructName": "goja.Runtime",
+        "required": false,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "callbacks",
+        "jsonName": "callbacks",
+        "goType": "callbackQueue",
+        "typescriptType": "callbackQueue",
+        "usedTypescriptType": "callbackQueue",
+        "usedStructName": "goja_runtime.callbackQueue",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "busy",
+        "jsonName": "busy",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": false,
+        "comments": [
+          " guarded by callbacks.mu"
+        ]
+      }
+    ],
+    "comments": [
+      " VM is a pooled runtime and its Owner.",
+      "",
+      " The goroutine that takes it from the pool has exclusive use of the runtime until it puts it back. Callbacks posted",
+      " in the meantime run on that goroutine while it waits for a promise. The ones that arrive later, because the code",
+      " did not wait for its promises, run on a goroutine of their own as soon as the runtime is free."
+    ]
   },
   {
     "filepath": "../internal/handlers/directory_selector.go",
@@ -85483,10 +85609,10 @@
       {
         "name": "scheduler",
         "jsonName": "scheduler",
-        "goType": "gojautil.Scheduler",
-        "typescriptType": "Scheduler",
-        "usedTypescriptType": "Scheduler",
-        "usedStructName": "gojautil.Scheduler",
+        "goType": "goja_runtime.AsyncScheduler",
+        "typescriptType": "AsyncScheduler",
+        "usedTypescriptType": "AsyncScheduler",
+        "usedStructName": "goja_runtime.AsyncScheduler",
         "required": false,
         "public": false,
         "comments": []
@@ -87397,10 +87523,10 @@
       {
         "name": "scheduler",
         "jsonName": "scheduler",
-        "goType": "gojautil.Scheduler",
-        "typescriptType": "Scheduler",
-        "usedTypescriptType": "Scheduler",
-        "usedStructName": "gojautil.Scheduler",
+        "goType": "goja_runtime.AsyncScheduler",
+        "typescriptType": "AsyncScheduler",
+        "usedTypescriptType": "AsyncScheduler",
+        "usedStructName": "goja_runtime.AsyncScheduler",
         "required": false,
         "public": false,
         "comments": []
@@ -87526,10 +87652,10 @@
       {
         "name": "scheduler",
         "jsonName": "scheduler",
-        "goType": "gojautil.Scheduler",
-        "typescriptType": "Scheduler",
-        "usedTypescriptType": "Scheduler",
-        "usedStructName": "gojautil.Scheduler",
+        "goType": "goja_runtime.AsyncScheduler",
+        "typescriptType": "AsyncScheduler",
+        "usedTypescriptType": "AsyncScheduler",
+        "usedStructName": "goja_runtime.AsyncScheduler",
         "required": false,
         "public": false,
         "comments": []
@@ -87584,17 +87710,6 @@
         "typescriptType": "AppContextImpl",
         "usedTypescriptType": "AppContextImpl",
         "usedStructName": "plugin.AppContextImpl",
-        "required": false,
-        "public": false,
-        "comments": []
-      },
-      {
-        "name": "scheduler",
-        "jsonName": "scheduler",
-        "goType": "gojautil.Scheduler",
-        "typescriptType": "Scheduler",
-        "usedTypescriptType": "Scheduler",
-        "usedStructName": "gojautil.Scheduler",
         "required": false,
         "public": false,
         "comments": []
@@ -88616,6 +88731,17 @@
         "comments": [
           " Schedule VM executions concurrently and execute them in order."
         ]
+      },
+      {
+        "name": "owner",
+        "jsonName": "owner",
+        "goType": "goja_runtime.ScheduledVM",
+        "typescriptType": "ScheduledVM",
+        "usedTypescriptType": "ScheduledVM",
+        "usedStructName": "goja_runtime.ScheduledVM",
+        "required": false,
+        "public": false,
+        "comments": []
       },
       {
         "name": "wsSubscriber",
@@ -92585,6 +92711,19 @@
         "comments": []
       },
       {
+        "name": "owner",
+        "jsonName": "owner",
+        "goType": "goja_runtime.ScheduledVM",
+        "typescriptType": "ScheduledVM",
+        "usedTypescriptType": "ScheduledVM",
+        "usedStructName": "goja_runtime.ScheduledVM",
+        "required": false,
+        "public": false,
+        "comments": [
+          " Owner of the VM, on top of the scheduler"
+        ]
+      },
+      {
         "name": "store",
         "jsonName": "store",
         "goType": "",
@@ -92706,6 +92845,19 @@
         "required": false,
         "public": true,
         "comments": []
+      },
+      {
+        "name": "Owner",
+        "jsonName": "Owner",
+        "goType": "goja_runtime.ScheduledVM",
+        "typescriptType": "ScheduledVM",
+        "usedTypescriptType": "ScheduledVM",
+        "usedStructName": "goja_runtime.ScheduledVM",
+        "required": false,
+        "public": true,
+        "comments": [
+          " Owner of the VM. Created from the scheduler if nil"
+        ]
       },
       {
         "name": "Store",

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"seanime/internal/events"
 	"seanime/internal/extension"
+	"seanime/internal/goja/goja_runtime"
 	"seanime/internal/plugin"
 	"seanime/internal/security"
 	gojautil "seanime/internal/util/goja"
@@ -54,6 +55,7 @@ type Context struct {
 	states           *result.Map[string, *State]
 	stateSubscribers *result.Map[string, *StateSubscriber]
 	scheduler        *gojautil.Scheduler // Schedule VM executions concurrently and execute them in order.
+	owner            *goja_runtime.ScheduledVM
 	wsSubscriber     *events.ClientEventSubscriber
 	eventBus         *result.Map[ClientEventType, *result.Map[string, *EventListener]] // map[string]map[string]*EventListener (event -> listenerID -> listener)
 	contextObj       *goja.Object
@@ -147,6 +149,7 @@ func NewContext(ui *UI) *Context {
 	}
 
 	ret.scheduler = ui.scheduler
+	ret.owner = ui.owner
 	ret.updateBatchTimer = time.AfterFunc(time.Duration(StateUpdateBatchInterval)*time.Millisecond, ret.flushStateUpdates)
 	ret.updateBatchTimer.Stop() // Start in stopped state
 
@@ -1327,6 +1330,7 @@ func (c *Context) Stop() {
 	// Stop the scheduler
 	c.logger.Trace().Msg("plugin: Stopping scheduler")
 	c.scheduler.Stop()
+	c.owner.Stop()
 
 	// Stop the cron
 	if cron, hasCron := c.cron.Get(); hasCron {

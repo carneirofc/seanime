@@ -36,12 +36,7 @@ func (g *GojaOnlinestreamProvider) GetEpisodeServers() (ret []string) {
 		return
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return
 	}
@@ -57,13 +52,8 @@ func (g *GojaOnlinestreamProvider) Search(opts hibikeonlinestream.SearchOptions)
 		return nil, fmt.Errorf("failed to call search method: %w", err)
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, fmt.Errorf("failed to wait for promise: %w", err)
-	}
-
 	ret = make([]*hibikeonlinestream.SearchResult, 0)
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal search results: %w", err)
 	}
@@ -79,12 +69,7 @@ func (g *GojaOnlinestreamProvider) FindEpisodes(id string) (ret []*hibikeonlines
 		return nil, err
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, err
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, err
 	}
@@ -104,12 +89,7 @@ func (g *GojaOnlinestreamProvider) FindEpisodeServer(episode *hibikeonlinestream
 		return nil, err
 	}
 
-	promiseRes, err := g.waitForPromise(method)
-	if err != nil {
-		return nil, err
-	}
-
-	err = g.unmarshalValue(promiseRes, &ret)
+	err = g.unmarshalValue(method, &ret)
 	if err != nil {
 		return nil, err
 	}

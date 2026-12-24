@@ -71,8 +71,9 @@ func TestFetchStealthModes(t *testing.T) {
 			stealth.Configure(stealth.Config{Enabled: tt.enabled, URL: gateway.URL, ExtensionMode: tt.mode})
 			calls.Store(0)
 
-			vm := goja.New()
-			fetch := BindFetch("", vm, []string{"*"})
+			owner := newTestVM(t)
+			vm := owner.Runtime
+			fetch := BindFetch("", vm, owner, []string{"*"})
 			defer fetch.Close()
 
 			opts := tt.opts
@@ -82,7 +83,7 @@ func TestFetchStealthModes(t *testing.T) {
 			val, err := vm.RunString(fmt.Sprintf(`fetch(%q, %s)`, origin.URL+tt.path, opts))
 			require.NoError(t, err)
 			promise := requirePromise(t, val)
-			waitForPromiseState(t, promise, goja.PromiseStateFulfilled)
+			awaitPromiseState(t, owner, promise, goja.PromiseStateFulfilled)
 
 			text, ok := goja.AssertFunction(promise.Result().ToObject(vm).Get("text"))
 			require.True(t, ok)
