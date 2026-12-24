@@ -26,8 +26,10 @@ import (
 )
 
 var (
-	DownloadAttempts         = 3
-	DownloadRetryDelay       = func(n int) time.Duration { return time.Duration(n) * 2 * time.Second }
+	DownloadAttempts   = 3
+	DownloadRetryDelay = func(n int) time.Duration { return time.Duration(n) * 2 * time.Second }
+	// downloadIdleTimeout is long because a provider may need a while to start sending an archive.
+	downloadIdleTimeout      = 5 * time.Minute
 	ErrDownloadAlreadyActive = errors.New("debrid: download already active")
 	isMobileDownload         = util.IsMobile
 )
@@ -287,8 +289,7 @@ func (r *Repository) downloadFile(ctx context.Context, tId string, downloadUrl s
 	}
 
 	// Execute the request
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := httputil.DoWithIdleTimeout(&http.Client{}, req, downloadIdleTimeout)
 	if err != nil {
 		r.logger.Err(err).Str("downloadUrl", downloadUrl).Msg("debrid: Failed to execute request")
 		r.wsEventManager.SendEvent(events.ErrorToast, fmt.Sprintf("debrid: Failed to execute download request: %v", err))
