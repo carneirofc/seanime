@@ -2,13 +2,11 @@ package cron
 
 import (
 	"seanime/internal/events"
+	"seanime/internal/util"
 )
 
 func RefreshAnilistDataJob(c *JobCtx) {
-	defer func() {
-		if r := recover(); r != nil {
-		}
-	}()
+	defer util.RecoverInModule("cron/RefreshAnilistDataJob")
 
 	if c.App.Settings == nil || c.App.Settings.Library == nil {
 		return
@@ -26,10 +24,7 @@ func RefreshAnilistDataJob(c *JobCtx) {
 }
 
 func SyncLocalDataJob(c *JobCtx) {
-	defer func() {
-		if r := recover(); r != nil {
-		}
-	}()
+	defer util.RecoverInModule("cron/SyncLocalDataJob")
 
 	if c.App.Settings == nil || c.App.Settings.Library == nil {
 		return
@@ -37,14 +32,26 @@ func SyncLocalDataJob(c *JobCtx) {
 
 	// Only synchronize local data if the user is not simulated
 	if c.App.Settings.Library.AutoSyncOfflineLocalData && !c.App.GetUser().IsSimulated {
-		c.App.LocalManager.SynchronizeLocal()
+		synchronizeLocal(c)
 	}
 
 	// Only synchronize local data if the user is not simulated
 	if c.App.Settings.Library.AutoSaveCurrentMediaOffline && !c.App.GetUser().IsSimulated {
-		added, _ := c.App.LocalManager.AutoTrackCurrentMedia()
-		if added && c.App.Settings.Library.AutoSyncOfflineLocalData {
-			go c.App.LocalManager.SynchronizeLocal()
+		added, err := c.App.LocalManager.AutoTrackCurrentMedia()
+		if err != nil {
+			c.App.Logger.Warn().Err(err).Msg("cron: Failed to save current media for offline use")
 		}
+		if added && c.App.Settings.Library.AutoSyncOfflineLocalData {
+			go func() {
+				defer util.RecoverInModule("cron/synchronizeLocal")
+				synchronizeLocal(c)
+			}()
+		}
+	}
+}
+
+func synchronizeLocal(c *JobCtx) {
+	if err := c.App.LocalManager.SynchronizeLocal(); err != nil {
+		c.App.Logger.Warn().Err(err).Msg("cron: Failed to synchronize local data")
 	}
 }
