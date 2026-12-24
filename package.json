@@ -49,6 +49,9 @@
   "overrides": {
     "protobufjs": "^7.6.4",
     "semver": "^7.7.2",
+    "nodemon": {
+      "minimatch": "^11.0.8"
+    },
     "@rsdoctor/core": {
       "@rsbuild/plugin-check-syntax": "^2.1.0"
     },
