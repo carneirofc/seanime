@@ -13,13 +13,18 @@ import (
 	"os"
 	"path/filepath"
 	"seanime/internal/util"
+	httputil "seanime/internal/util/http"
 	"strings"
+	"time"
 )
 
 var (
 	ErrExtractionFailed = errors.New("could not extract assets")
 	ErrChecksumMismatch = errors.New("downloaded release does not match its published checksum")
 )
+
+// assetIdleTimeout is how long a release download may go without receiving data.
+const assetIdleTimeout = time.Minute
 
 // DownloadLatestRelease will download the latest release assets and extract them
 // If the decompression fails, the returned string will be the directory to the compressed file
@@ -278,11 +283,16 @@ func (u *Updater) downloadAsset(assetUrl, dest string) (fp string, err error) {
 	fp = u.getFilePath(assetUrl, dest)
 
 	// Get the data
-	client := u.client
-	if client == nil {
-		client = http.DefaultClient
+	req, err := http.NewRequest(http.MethodGet, assetUrl, nil)
+	if err != nil {
+		return "", err
 	}
-	resp, err := client.Get(assetUrl)
+	client := http.Client{}
+	if u.client != nil {
+		client = *u.client
+	}
+	client.Timeout = 0 // it is meant for API calls and would cut off a large download
+	resp, err := httputil.DoWithIdleTimeout(&client, req, assetIdleTimeout)
 	if err != nil {
 		return "", err
 	}
