@@ -1,7 +1,6 @@
 package image_downloader
 
 import (
-	"bytes"
 	"fmt"
 	_ "image/gif"
 	_ "image/jpeg"
@@ -242,16 +241,8 @@ func (id *ImageDownloader) downloadImage(url string) {
 
 	// Create the file
 	filePath := filepath.Join(id.downloadDir, imgID+"."+format)
-	file, err := os.Create(filePath)
-	if err != nil {
-		id.logger.Error().Err(err).Msgf("image downloader: Failed to create file for image %s", imgID)
-		return
-	}
-	defer file.Close()
-
-	// Copy the image data to the file
-	_, err = io.Copy(file, bytes.NewReader(buf))
-	if err != nil {
+	if err := os.WriteFile(filePath, buf, 0666); err != nil {
+		_ = os.Remove(filePath)
 		id.logger.Error().Err(err).Msgf("image downloader: Failed to write image data to file for image from %s", url)
 		return
 	}

@@ -3,7 +3,6 @@ package updater
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -391,11 +390,5 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err = io.Copy(destinationFile, sourceFile); err != nil {
-		_ = destinationFile.Close()
-		return err
-	}
-
-	// A full disk can surface only here
-	return destinationFile.Close()
+	return util.CopyAndClose(destinationFile, sourceFile)
 }

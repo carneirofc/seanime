@@ -137,8 +137,7 @@ func (u *Updater) decompressZip(archivePath string, folderName string) (dest str
 			return dest, err
 		}
 
-		_, err = io.Copy(outFile, rc)
-		outFile.Close()
+		err = util.CopyAndClose(outFile, rc)
 		rc.Close()
 
 		if err != nil {
@@ -220,11 +219,9 @@ func (u *Updater) decompressTarGz(archivePath string, folderName string) (dest s
 				return dest, err
 			}
 
-			if _, err := io.Copy(outFile, tr); err != nil {
-				outFile.Close()
+			if err := util.CopyAndClose(outFile, tr); err != nil {
 				return dest, err
 			}
-			outFile.Close()
 		case tar.TypeXHeader, tar.TypeXGlobalHeader, tar.TypeGNULongName, tar.TypeGNULongLink:
 			continue
 		default:
@@ -309,19 +306,16 @@ func (u *Updater) downloadAsset(assetUrl, dest string) (fp string, err error) {
 		u.logger.Error().Err(err).Msg("updater: Failed to download assets")
 		return "", err
 	}
-	defer out.Close()
 
 	// Write the body to file
 	hash := sha256.New()
-	_, err = io.Copy(io.MultiWriter(out, hash), resp.Body)
-	if err != nil {
+	if err := util.CopyAndClose(out, io.TeeReader(resp.Body, hash)); err != nil {
 		u.logger.Error().Err(err).Msg("updater: Failed to download assets")
 		return "", err
 	}
 
 	if err := u.verifyDigest(assetUrl, hex.EncodeToString(hash.Sum(nil))); err != nil {
 		u.logger.Error().Err(err).Msg("updater: Discarding the downloaded release")
-		_ = out.Close()
 		_ = os.Remove(fp)
 		return "", err
 	}

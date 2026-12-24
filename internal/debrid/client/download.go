@@ -433,7 +433,12 @@ func (r *Repository) downloadFile(ctx context.Context, tId string, downloadUrl s
 		return false
 	}
 
-	_ = file.Close()
+	if err := file.Close(); err != nil {
+		r.logger.Err(err).Str("tmpDownloadedFilePath", tmpDownloadedFilePath).Msg("debrid: Failed to write temp file")
+		r.wsEventManager.SendEvent(events.ErrorToast, fmt.Sprintf("debrid: Download failed / Failed to write temp file: %v", err))
+		r.sendDownloadCancelledEvent(tId, downloadUrl, downloadMap)
+		return false
+	}
 
 	downloadMap.Delete(downloadUrl)
 
