@@ -75,6 +75,48 @@ jobs:
       - name: npm audit (production deps, high+)
         run: npm audit --omit=dev --audit-level=high
 
+      - name: npm audit (all deps, report only)
+        # Development and build tools too, at every severity. The step above is the gate;
+        # this one only makes the rest visible, as a warning and a job summary.
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          report="$RUNNER_TEMP/npm-audit.json"
+          # Exits 1 when there are advisories, so success is judged by the report itself.
+          npm audit --json > "$report" || true
+          if ! jq -e '.metadata.vulnerabilities' "$report" > /dev/null; then
+            echo "::warning title=npm audit::The audit of all dependencies returned no report; see the log."
+            cat "$report"
+            exit 0
+          fi
+
+          # One row per advisory. Packages listed only for depending on another one have
+          # strings in "via" and are left out.
+          jq -r '
+            {critical: 0, high: 1, moderate: 2, low: 3, info: 4} as $rank
+            | def cell: tostring | gsub("[\\r\\n]+"; " ") | gsub("\\|"; "\\|");
+            [.vulnerabilities[].via[] | objects] | unique_by([.name, .url])
+            | sort_by([$rank[.severity], .name])[]
+            | "| \(.severity) | \(.name | cell) | `\(.range | cell)` | [\(.title | cell)](\(.url)) |"
+          ' "$report" > "$RUNNER_TEMP/npm-advisories.md"
+          count="$(wc -l < "$RUNNER_TEMP/npm-advisories.md")"
+
+          {
+            echo "### npm advisories, development dependencies included"
+            echo
+            if [ "$count" -eq 0 ]; then
+              echo "None."
+            else
+              echo "| Severity | Package | Affected | Advisory |"
+              echo "| --- | --- | --- | --- |"
+              cat "$RUNNER_TEMP/npm-advisories.md"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [ "$count" -gt 0 ]; then
+            echo "::warning title=npm audit::Open npm advisories, development dependencies included: $count. See the job summary."
+          fi
+
   # ---- Go SCA: lockfile-based, complements govulncheck's reachability analysis ----
   osv-scanner:
     name: SCA (OSV-Scanner)

@@ -3,8 +3,11 @@
 # serves the bundle and proxies the API on the same origin; see
 # Caddyfile.decoupled and compose.decoupled.yml next to this file.
 #
-#   podman build -t seanime-web:local -f deploy/docker/web.Dockerfile .   # from the repo root
+#   podman build --format docker -t seanime-web:local -f deploy/docker/web.Dockerfile .
 #   docker build -t seanime-web:local -f deploy/docker/web.Dockerfile .
+#
+# Run either from the repository root. Podman's default OCI image format drops the
+# HEALTHCHECK; --format docker keeps it.
 #
 # Base images are fully qualified so Podman needs no short-name search registry.
 
@@ -39,3 +42,11 @@ COPY --from=web /src/seanime-web/out /srv
 COPY deploy/docker/Caddyfile.decoupled /etc/caddy/Caddyfile
 
 USER caddy
+
+# Any HTTP answer on :80 means Caddy loaded its config and is serving. The probe
+# deliberately ignores the status (no -f): in the default Caddyfile :80 only
+# redirects to HTTPS, and an error from the Seanime server behind it is not a fault
+# of this container. Probing :443 would need the site's domain and certificate.
+# Override it if your Caddyfile does not listen on :80.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -sS -o /dev/null http://127.0.0.1:80/ || exit 1
