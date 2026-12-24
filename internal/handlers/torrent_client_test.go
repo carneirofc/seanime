@@ -15,10 +15,14 @@ import (
 
 	"seanime/internal/api/metadata_provider"
 	"seanime/internal/core"
+	"seanime/internal/database/db_bridge"
 	"seanime/internal/database/models"
 	"seanime/internal/extension"
 	hibiketorrent "seanime/internal/extension/hibike/torrent"
+	"seanime/internal/library/anime"
 	"seanime/internal/library/autodownloader"
+	"seanime/internal/security"
+	"seanime/internal/testutil"
 	"seanime/internal/torrent_clients/qbittorrent"
 	"seanime/internal/torrent_clients/torrent_client"
 	torrentrepo "seanime/internal/torrents/torrent"
@@ -193,4 +197,85 @@ func TestTorrentClientGetFilesReportsUnavailableClient(t *testing.T) {
 	var res SeaResponse[any]
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
 	require.Contains(t, res.Error, "could not contact torrent client")
+}
+
+// newQbittorrentTestApp returns an app whose qBittorrent is running. handler gets every request
+// other than the version check.
+func newQbittorrentTestApp(t *testing.T, handler http.HandlerFunc) *core.App {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v2/app/version" {
+			_, _ = w.Write([]byte("v5.0.0"))
+			return
+		}
+		handler(w, r)
+	}))
+	t.Cleanup(server.Close)
+	logger := zerolog.Nop()
+	return &core.App{
+		Logger: &logger,
+		TorrentClientRepository: torrent_client.NewRepository(&torrent_client.NewRepositoryOptions{
+			Logger:   &logger,
+			Provider: torrent_client.QbittorrentClient,
+			QbittorrentClient: qbittorrent.NewClient(&qbittorrent.NewClientOptions{
+				Logger: &logger,
+				Host:   server.URL,
+				Path:   "unused",
+			}),
+		}),
+	}
+}
+
+func TestGetActiveTorrentListReportsErrorAfterStart(t *testing.T) {
+	h := &Handler{App: newQbittorrentTestApp(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	})}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/torrent-client/list", nil)
+	rec := httptest.NewRecorder()
+
+	require.NoError(t, h.HandleGetActiveTorrentList(echo.New().NewContext(req, rec)))
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	var res SeaResponse[any]
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
+	require.NotEmpty(t, res.Error)
+}
+
+func TestAddMagnetFromRuleReportsQueueDeletionFailure(t *testing.T) {
+	withCapabilities(t, security.CapabilityFilesystem)
+
+	added := 0
+	app := newQbittorrentTestApp(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v2/torrents/add" {
+			added++
+		}
+	})
+	app.Database = testutil.NewTestEnv(t).NewDatabase("")
+	t.Cleanup(func() { db_bridge.CurrAutoDownloaderRules = nil })
+	require.NoError(t, db_bridge.InsertAutoDownloaderRule(app.Database, &anime.AutoDownloaderRule{Destination: t.TempDir()}))
+	item := &models.AutoDownloaderItem{RuleID: 1, Hash: "hash", Magnet: "magnet:?xt=urn:btih:hash"}
+	require.NoError(t, app.Database.InsertAutoDownloaderItem(item))
+
+	call := func() *httptest.ResponseRecorder {
+		body, err := json.Marshal(map[string]any{"ruleId": 1, "queuedItemId": item.ID})
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/torrent-client/rule-magnet", strings.NewReader(string(body)))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+		h := &Handler{App: app}
+		require.NoError(t, h.HandleTorrentClientAddMagnetFromRule(echo.New().NewContext(req, rec)))
+		return rec
+	}
+
+	require.NoError(t, app.Database.Gorm().Exec(
+		"CREATE TRIGGER keep_items BEFORE DELETE ON auto_downloader_items BEGIN SELECT RAISE(ABORT, 'disk is full'); END").Error)
+	rec := call()
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.Contains(t, rec.Body.String(), "the torrent was added")
+	require.Contains(t, rec.Body.String(), "disk is full")
+	require.Equal(t, 1, added)
+
+	require.NoError(t, app.Database.Gorm().Exec("DROP TRIGGER keep_items").Error)
+	require.Equal(t, http.StatusOK, call().Code)
+	_, err := app.Database.GetAutoDownloaderItem(item.ID)
+	require.Error(t, err)
 }
