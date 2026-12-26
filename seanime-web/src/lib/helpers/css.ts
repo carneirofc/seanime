@@ -1,3 +1,5 @@
+import { evaluateArithmetic } from "./arithmetic"
+
 const PIXELS_PER_INCH = 96
 const MILLIMETRES_PER_INCH = 25.4
 const POINTS_PER_INCH = 72
@@ -53,13 +55,7 @@ function evaluateCalcExpression(calcExpression: string, element?: HTMLElement | 
     })
 
     try {
-        // Safely evaluate the mathematical expression with all units converted to pixels
-        // First normalize the expression to handle CSS math operators
-        const normalizedExpression = pixelExpression
-            .replace(/\s+/g, " ")           // Normalize whitespace
-            .replace(/\s*([+\-*/()])\s*/g, "$1") // Remove spaces around operators
-
-        return Function(`'use strict'; return (${normalizedExpression})`)()
+        return evaluateArithmetic(pixelExpression)
     }
     catch (error) {
         console.error("Error evaluating calc() expression:", error)
