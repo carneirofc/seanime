@@ -38,7 +38,7 @@ func getSavedInfo[T any](savePath string, target *T) error {
 
 // saveInfo serializes the value to json and stores it on disk
 func saveInfo[T any](savePath string, value *T) error {
-	data, err := json.Marshal(*value)
+	data, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}

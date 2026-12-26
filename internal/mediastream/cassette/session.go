@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"seanime/internal/mediastream/videofile"
 	"sync"
+	"sync/atomic"
 
 	"github.com/rs/zerolog"
 )
@@ -30,6 +31,8 @@ type Session struct {
 
 	audiosMu sync.Mutex
 	audios   map[int32]*Pipeline
+
+	destroyed atomic.Bool
 
 	settings *Settings
 	governor *Governor
@@ -229,6 +232,9 @@ func (s *Session) getVideoPipeline(q Quality) *Pipeline {
 		BuildArgs:  buildArgs,
 		OutPathFmt: outFmt,
 	})
+	if s.destroyed.Load() {
+		p.Close()
+	}
 	s.videos[q] = p
 	return p
 }
@@ -304,23 +310,30 @@ func (s *Session) getAudioPipeline(idx int32) *Pipeline {
 		BuildArgs:  buildArgs,
 		OutPathFmt: outFmt,
 	})
+	if s.destroyed.Load() {
+		p.Close()
+	}
 	s.audios[idx] = p
 	return p
 }
 
 // lifecycle
 
-// Kill stops all running encode pipelines
-func (s *Session) Kill() {
+// Stop ends all encoding but keeps the finished segments
+func (s *Session) Stop() {
+	s.eachPipeline((*Pipeline).Stop)
+}
+
+func (s *Session) eachPipeline(do func(*Pipeline)) {
 	s.videosMu.Lock()
 	for _, p := range s.videos {
-		p.Kill()
+		do(p)
 	}
 	s.videosMu.Unlock()
 
 	s.audiosMu.Lock()
 	for _, p := range s.audios {
-		p.Kill()
+		do(p)
 	}
 	s.audiosMu.Unlock()
 }
@@ -328,6 +341,7 @@ func (s *Session) Kill() {
 // Destroy stops everything and removes output directory
 func (s *Session) Destroy() {
 	s.logger.Debug().Str("path", s.Path).Msg("cassette: destroying session")
-	s.Kill()
+	s.destroyed.Store(true)
+	s.eachPipeline((*Pipeline).Close)
 	_ = os.RemoveAll(s.Out)
 }

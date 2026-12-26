@@ -1,9 +1,6 @@
 package cassette
 
-import (
-	"context"
-	"sync"
-)
+import "sync"
 
 // SegmentTable tracks which segments are ready
 type SegmentTable struct {
@@ -91,18 +88,9 @@ func (st *SegmentTable) EncoderID(seg int32) int {
 	return st.segments[seg].encoderID
 }
 
-// WaitFor blocks until segment is ready or context is cancelled
-func (st *SegmentTable) WaitFor(ctx context.Context, seg int32, kill <-chan struct{}) error {
+// Ready returns a channel that is closed once the segment is ready
+func (st *SegmentTable) Ready(seg int32) <-chan struct{} {
 	st.mu.RLock()
-	ch := st.segments[seg].ch
-	st.mu.RUnlock()
-
-	select {
-	case <-ch:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-kill:
-		return context.Canceled
-	}
+	defer st.mu.RUnlock()
+	return st.segments[seg].ch
 }

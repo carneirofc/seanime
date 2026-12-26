@@ -2,6 +2,7 @@ package cassette
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -31,6 +32,7 @@ type NewCassetteOptions struct {
 type Cassette struct {
 	sessions   sync.Map // map[string]*Session keyed by file path.
 	sessionsMu sync.Mutex
+	destroyed  bool
 
 	clientChan chan ClientInfo
 	tracker    *ClientTracker
@@ -104,6 +106,10 @@ func (c *Cassette) Destroy() {
 	c.tracker.Stop()
 	c.logger.Debug().Msg("cassette: destroying all sessions")
 
+	c.sessionsMu.Lock()
+	c.destroyed = true
+	c.sessionsMu.Unlock()
+
 	c.sessions.Range(func(key, value any) bool {
 		if s, ok := value.(*Session); ok {
 			s.Destroy()
@@ -146,6 +152,11 @@ func (c *Cassette) getSession(
 			return nil, s.err
 		}
 		return s, nil
+	}
+
+	if c.destroyed {
+		c.sessionsMu.Unlock()
+		return nil, errors.New("cassette: the transcoder was shut down")
 	}
 
 	s := NewSession(filePath, hash, mediaInfo, &c.settings, c.governor, c.logger)

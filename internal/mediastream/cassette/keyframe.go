@@ -59,10 +59,11 @@ func (ki *KeyframeIndex) AddListener(fn func([]float64)) {
 	ki.listeners = append(ki.listeners, fn)
 }
 
-func (ki *KeyframeIndex) append(values []float64) {
+func (ki *KeyframeIndex) append(values []float64, isDone bool) {
 	ki.mu.Lock()
 	defer ki.mu.Unlock()
 	ki.Keyframes = append(ki.Keyframes, values...)
+	ki.IsDone = isDone
 	for _, fn := range ki.listeners {
 		fn(ki.Keyframes)
 	}
@@ -176,7 +177,7 @@ func extractKeyframes(
 		if len(buf) == 0 && !final {
 			return
 		}
-		ki.append(buf)
+		ki.append(buf, final)
 		flushed += int32(len(buf))
 		if !readyDone.Load() {
 			readyDone.Store(true)
@@ -226,7 +227,6 @@ func extractKeyframes(
 	}
 
 	flush(true)
-	ki.IsDone = true
 	return nil
 }
 

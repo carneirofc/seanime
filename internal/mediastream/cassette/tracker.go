@@ -199,7 +199,7 @@ func (t *ClientTracker) killSessionIfDead(path string) bool {
 	if s == nil {
 		return false
 	}
-	s.Kill()
+	s.Stop()
 
 	// Schedule full destruction after a cooldown
 	go func() {
@@ -233,8 +233,7 @@ func (t *ClientTracker) killAudioIfDead(path string, audio int32) bool {
 	}
 	s.audiosMu.Lock()
 	if p, ok := s.audios[audio]; ok {
-		p.Kill()
-		delete(s.audios, audio)
+		p.Stop()
 	}
 	s.audiosMu.Unlock()
 	return true
@@ -254,8 +253,7 @@ func (t *ClientTracker) killQualityIfDead(path string, q Quality) bool {
 	}
 	s.videosMu.Lock()
 	if p, ok := s.videos[q]; ok {
-		p.Kill()
-		delete(s.videos, q)
+		p.Stop()
 	}
 	s.videosMu.Unlock()
 	return true
@@ -267,40 +265,26 @@ func (t *ClientTracker) killOrphanedHeads(path string, quality *Quality, audio i
 		return
 	}
 
-	reapPipeline := func(p *Pipeline) {
-		p.headsMu.Lock()
-		defer p.headsMu.Unlock()
-		for eid, h := range p.heads {
-			if h.segment == -1 {
-				continue
-			}
-			dist := int32(99999)
-			for _, c := range t.clients {
-				if c.Head == -1 {
-					continue
-				}
-				if d := abs32(c.Head - h.segment); d < dist {
-					dist = d
-				}
-			}
-			if dist > 20 {
-				t.logger.Trace().Int("eid", eid).Msg("cassette: reaping orphaned encoder head")
-				p.killHeadLocked(eid)
+	isOrphaned := func(h *head) bool {
+		for _, c := range t.clients {
+			if c.Head != -1 && abs32(c.Head-h.segment) <= 20 {
+				return false
 			}
 		}
+		return true
 	}
 
 	if quality != nil {
 		s.videosMu.Lock()
 		if p, ok := s.videos[*quality]; ok {
-			reapPipeline(p)
+			p.stopHeads(isOrphaned)
 		}
 		s.videosMu.Unlock()
 	}
 	if audio != -1 {
 		s.audiosMu.Lock()
 		if p, ok := s.audios[audio]; ok {
-			reapPipeline(p)
+			p.stopHeads(isOrphaned)
 		}
 		s.audiosMu.Unlock()
 	}
