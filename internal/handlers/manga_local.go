@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"seanime/internal/manga"
+	"seanime/internal/util"
 	"slices"
 	"strconv"
 	"strings"
@@ -393,6 +394,8 @@ func respondWithLocalMangaUploadError(h *Handler, c echo.Context, err error) err
 		return h.RespondWithStatusError(c, http.StatusNotFound, err)
 	case errors.Is(err, manga.ErrLocalMangaUploadTooLarge):
 		return h.RespondWithStatusError(c, http.StatusRequestEntityTooLarge, err)
+	case errors.Is(err, util.ErrDiskReserve), errors.Is(err, util.ErrDiskSpaceUnknown):
+		return h.RespondWithStatusError(c, http.StatusInsufficientStorage, err)
 	case errors.Is(err, manga.ErrLocalMangaUploadNotAnArchive),
 		errors.Is(err, manga.ErrLocalMangaUploadNoPages),
 		errors.Is(err, manga.ErrLocalMangaUploadUnsafeEntry),

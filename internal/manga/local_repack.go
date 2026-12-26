@@ -181,6 +181,7 @@ func (r *Repository) repackChapterFile(
 	// Staged next to the destination so the final move is a rename on the same
 	// filesystem, and so a failure leaves the original chapter in place.
 	staged := make([]string, 0, len(chapters))
+	reserve := util.NewServerDiskReserve(seriesDir)
 	ret := &LocalMangaRepackedChapter{From: name, To: make([]string, 0, len(chapters))}
 
 	cleanup := func() {
@@ -191,7 +192,7 @@ func (r *Repository) repackChapterFile(
 
 	for _, chapter := range chapters {
 		stagedPath := filepath.Join(seriesDir, localMangaUploadStagingPrefix+chapter.filename)
-		if err := writeNormalizedCBZ(stagedPath, chapter.pages, metadata); err != nil {
+		if err := writeNormalizedCBZ(stagedPath, chapter.pages, metadata, reserve); err != nil {
 			_ = reader.Close()
 			cleanup()
 			r.logger.Warn().Err(err).Str("chapter", name).Msg("manga: Failed to repack chapter")

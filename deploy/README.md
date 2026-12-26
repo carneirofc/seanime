@@ -37,6 +37,8 @@ trustedproxies = ["127.0.0.1"]           # the reverse proxy's address(es)
 externalurl = "https://seanime.example.com"
 # securemode defaults to "strict" while OIDC is active; set "hardened" to opt out
 # capabilities = []                      # privileged actions, all denied by default here
+# minfreediskgib = 2                     # free disk space that unpacking an archive leaves
+# maxunpackedgib = 256                   # what one archive may unpack to
 
 [server.oidc]
 issuerurl = "https://idp.example.com"    # discovery at <issuer>/.well-known/openid-configuration
@@ -144,6 +146,53 @@ For an internet-facing deployment:
       network access, which is why installing one needs the `extensions`
       capability.
 - [ ] **Keep the media library read-only** to the server if it never writes there.
+- [ ] **Set `minfreediskgib`** for the disk that receives downloads. The server stops unpacking
+      and manga uploads by itself before less than that stays free, but its default of 2 GiB
+      is too low for a Kubernetes node. See [Archive limits](#archive-limits).
+- [ ] **Set `maxunpackedgib`** to what the volume is meant to hold if its type does not
+      enforce a size.
+
+## Archive limits
+
+Seanime unpacks debrid downloads, archives handed to a plugin's `unzip`/`unrar` and its own
+release updates. A small archive can expand enormously, so the server stops by itself at
+these limits and removes what it had unpacked:
+
+| Key under `[server]` | Default | Limits |
+| --- | --- | --- |
+| `minfreediskgib` | 2 | free space, in GiB, that unpacking and manga uploads leave on the destination volume; `-1` switches this off |
+| `maxunpackedgib` | 256 | what one archive may unpack to, in GiB |
+| `maxunpackedentrygib` | half of `maxunpackedgib` | what one file in an archive may unpack to, in GiB |
+
+```toml
+[server]
+minfreediskgib = 25
+maxunpackedgib = 15
+maxunpackedentrygib = 12
+```
+
+- **On a small disk, `minfreediskgib` is the one that matters.** The other defaults fit a
+  season of Blu-ray remuxes and a film from the largest Blu-ray disc, not a small disk.
+- The free space is that of the whole file system. A volume type that does not enforce its
+  size (Kubernetes `local-path`, a bind mount, a plain Docker volume) shares it with
+  everything else on the disk, so set `maxunpackedgib` to what the volume is meant to hold.
+- **On Kubernetes**, choose a reserve above the kubelet's eviction threshold. By default it
+  evicts pods when less than 10% of the node's file system is free, 15% on the file system
+  that holds the images.
+- The free space is checked again every 4 MiB, so parallel downloads and anything else that
+  writes to the same disk count. There is no need to leave room for them in `maxunpackedgib`.
+  When the free space cannot be read, or the volume reports no size, the archive is refused.
+  Set `minfreediskgib = -1` for such a volume, a network mount for example.
+- The limits count the bytes written, not the sizes the archive claims. A refused archive
+  leaves no files behind and is not downloaded again.
+- `maxunpackedgib` and `maxunpackedentrygib` apply to each archive. The archive itself stays
+  on the volume while it is unpacked.
+- An archive may also hold at most 200,000 files and folders. This is not configurable.
+- Uploading and repacking local manga keeps the same reserve. Its size limits are fixed: an
+  uploaded archive may have 2 GiB and unpack to 8 GiB, and a chapter may unpack to 2 GiB
+  when it is opened, because it is read into memory.
+- Nothing here covers downloads themselves: torrents, manga chapters, and debrid files,
+  including an archive before it is unpacked.
 
 ## Signing in with GitHub
 

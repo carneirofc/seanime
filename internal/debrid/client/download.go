@@ -230,8 +230,11 @@ func (r *Repository) downloadTorrentItemThen(tId string, torrentName string, des
 }
 
 func (r *Repository) downloadFileR(ctx context.Context, tId string, downloadUrl string, destination string, downloadMap *result.Map[string, downloadStatus]) bool {
+	ctx, giveUp := context.WithCancel(ctx)
+	defer giveUp()
+
 	for attempt := 1; attempt <= DownloadAttempts; attempt++ {
-		if r.downloadFile(ctx, tId, downloadUrl, destination, downloadMap) {
+		if r.downloadFile(ctx, giveUp, tId, downloadUrl, destination, downloadMap) {
 			return true
 		}
 		if ctx.Err() != nil || attempt == DownloadAttempts {
@@ -249,7 +252,7 @@ func (r *Repository) downloadFileR(ctx context.Context, tId string, downloadUrl 
 	return false
 }
 
-func (r *Repository) downloadFile(ctx context.Context, tId string, downloadUrl string, destination string, downloadMap *result.Map[string, downloadStatus]) (ok bool) {
+func (r *Repository) downloadFile(ctx context.Context, giveUp context.CancelFunc, tId string, downloadUrl string, destination string, downloadMap *result.Map[string, downloadStatus]) (ok bool) {
 	defer util.HandlePanicInModuleThen("debrid/client/downloadFile", func() {
 		ok = false
 	})
@@ -480,6 +483,10 @@ func (r *Repository) downloadFile(ctx context.Context, tId string, downloadUrl s
 			return false
 		}
 		return true
+	}
+	if errors.Is(err, util.ErrUnpackRefused) {
+		giveUp()
+		r.logger.Warn().Str("torrentItemId", tId).Msg("debrid: Not retrying a refused archive, maxUnpackedGiB, maxUnpackedEntryGiB and minFreeDiskGiB under [server] in config.toml set the limits")
 	}
 	if err != nil {
 		r.logger.Err(err).Str("tmpDownloadedFilePath", tmpDownloadedFilePath).Msg("debrid: Failed to extract downloaded file")

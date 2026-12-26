@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"seanime/internal/util"
@@ -81,6 +82,29 @@ func TestFindChapterPagesDisambiguatesRepeatedNames(t *testing.T) {
 	}
 
 	require.Len(t, seen, 2, "both pages should be reachable, not just the last one written")
+}
+
+func TestFindChapterPagesStopsAtTheLimit(t *testing.T) {
+	limits := chapterUnpackLimits
+	chapterUnpackLimits = util.UnpackLimits{Bytes: 64 << 10, EntryBytes: 40 << 10}
+	t.Cleanup(func() { chapterUnpackLimits = limits })
+
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "Berserk"), 0o755))
+	page := strings.Repeat("\x00", 40<<10)
+	writeTestArchive(t, filepath.Join(root, "Berserk", "Chapter 1.cbz"), map[string]string{"1.png": page})
+	writeTestArchive(t, filepath.Join(root, "Berserk", "Chapter 2.cbz"), map[string]string{"1.png": page, "2.png": page})
+
+	logger := zerolog.Nop()
+	provider := NewLocal(root, &logger).(*Local)
+
+	pages, err := provider.FindChapterPages("Berserk/Chapter 1.cbz")
+	require.NoError(t, err)
+	require.Len(t, pages, 1)
+
+	_, err = provider.FindChapterPages("Berserk/Chapter 2.cbz")
+	require.ErrorIs(t, err, util.ErrArchiveTooLarge)
+	require.Empty(t, provider.currentPages.Keys(), "pages read before the limit must not stay in memory")
 }
 
 func writeTestArchive(t *testing.T, path string, entries map[string]string) {

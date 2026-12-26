@@ -8,7 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"seanime/internal/testutil"
+	"seanime/internal/testutil/rarfixture"
 	"seanime/internal/util"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -284,4 +286,54 @@ func TestUnzipFileRejectsArchiveTraversal(t *testing.T) {
 	_, statErr := os.Stat(filepath.Join(dest, "escape.txt"))
 	require.Error(t, statErr)
 	require.True(t, os.IsNotExist(statErr))
+}
+
+func limitUnpacking(t *testing.T, limits util.UnpackLimits) {
+	t.Helper()
+	util.SetServerUnpackLimits(limits)
+	t.Cleanup(func() { util.SetServerUnpackLimits(util.UnpackLimits{}) })
+}
+
+func TestExtractionStopsAtTheLimit(t *testing.T) {
+	half := strings.Repeat("\x00", 40<<10)
+	zipPath := writeZipFixture(t, map[string]string{"Ep1.mkv": half, "Extras/Ep2.mkv": half})
+	rarPath := filepath.Join(t.TempDir(), "archive.rar")
+	require.NoError(t, os.WriteFile(rarPath, rarfixture.StoredWithUndeclaredSizes(
+		rarfixture.File{Name: "Ep1.mkv", Body: half},
+		rarfixture.File{Name: "Extras/Ep2.mkv", Body: half},
+	), 0o600))
+
+	for name, extract := range map[string]func(dest string) (string, error){
+		"zip": func(dest string) (string, error) { return unzipFile(zipPath, dest) },
+		"rar": func(dest string) (string, error) { return unrarFile(rarPath, dest) },
+	} {
+		t.Run(name+" within the limits", func(t *testing.T) {
+			limitUnpacking(t, util.UnpackLimits{Bytes: 80 << 10, Entries: 3, ReserveBytes: util.DiskReserveOff})
+			extractedDir, err := extract(t.TempDir())
+			require.NoError(t, err)
+			content, err := os.ReadFile(filepath.Join(extractedDir, "Extras", "Ep2.mkv"))
+			require.NoError(t, err)
+			require.Equal(t, half, string(content))
+		})
+
+		for reason, refusal := range map[string]struct {
+			limits util.UnpackLimits
+			err    error
+		}{
+			"too many bytes":      {util.UnpackLimits{Bytes: 80<<10 - 1, EntryBytes: 40 << 10, ReserveBytes: util.DiskReserveOff}, util.ErrArchiveTooLarge},
+			"too many entries":    {util.UnpackLimits{Entries: 2, ReserveBytes: util.DiskReserveOff}, util.ErrArchiveTooLarge},
+			"one entry too large": {util.UnpackLimits{EntryBytes: 40<<10 - 1, ReserveBytes: util.DiskReserveOff}, util.ErrArchiveTooLarge},
+			"a disk too full":     {util.UnpackLimits{ReserveBytes: 1 << 62}, util.ErrDiskReserve},
+		} {
+			t.Run(name+" with "+reason, func(t *testing.T) {
+				limitUnpacking(t, refusal.limits)
+				dest := t.TempDir()
+				_, err := extract(dest)
+				require.ErrorIs(t, err, refusal.err)
+				left, err := os.ReadDir(dest)
+				require.NoError(t, err)
+				require.Empty(t, left)
+			})
+		}
+	}
 }

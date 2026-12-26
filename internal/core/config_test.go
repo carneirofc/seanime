@@ -5,10 +5,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"seanime/internal/constants"
+	"seanime/internal/util"
 	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
+	"github.com/spf13/viper"
+	"github.com/stretchr/testify/require"
 )
 
 // These tests exercise the path resolution helpers directly rather than NewConfig, which
@@ -286,5 +289,47 @@ func unsetenv(t *testing.T, key string) {
 	t.Setenv(key, "")
 	if err := os.Unsetenv(key); err != nil {
 		t.Fatalf("unsetting %s: %v", key, err)
+	}
+}
+
+func TestUnpackLimitsFollowTheConfig(t *testing.T) {
+	cfg := &Config{}
+	require.Equal(t, util.UnpackLimits{}, cfg.unpackLimits())
+
+	file := viper.New()
+	file.SetConfigType("toml")
+	require.NoError(t, file.ReadConfig(strings.NewReader("[server]\nmaxunpackedgib = 40\nmaxunpackedentrygib = 30\nminfreediskgib = 12")))
+	require.NoError(t, file.Unmarshal(cfg))
+	require.Equal(t, util.UnpackLimits{Bytes: 40 << 30, EntryBytes: 30 << 30, ReserveBytes: 12 << 30}, cfg.unpackLimits())
+
+	cfg.Server.MinFreeDiskGiB = diskReserveOff
+	require.Negative(t, cfg.unpackLimits().ReserveBytes)
+}
+
+func TestUnpackLimitsAreValidated(t *testing.T) {
+	for name, tc := range map[string]struct {
+		total, entry, reserve int
+		valid                 bool
+	}{
+		"defaults":                      {0, 0, 0, true},
+		"smallest":                      {1, 1, 1, true},
+		"largest":                       {maxLimitGiB, maxLimitGiB, maxLimitGiB, true},
+		"reserve off":                   {0, 0, diskReserveOff, true},
+		"negative total":                {-1, 0, 0, false},
+		"total too large":               {maxLimitGiB + 1, 0, 0, false},
+		"negative entry":                {0, -1, 0, false},
+		"entry over the total":          {40, 41, 0, false},
+		"entry over the default total":  {0, 257, 0, false},
+		"entry as large as the default": {0, 256, 0, true},
+		"reserve below off":             {0, 0, diskReserveOff - 1, false},
+		"reserve too large":             {0, 0, maxLimitGiB + 1, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := &Config{}
+			cfg.Server.MaxUnpackedGiB = tc.total
+			cfg.Server.MaxUnpackedEntryGiB = tc.entry
+			cfg.Server.MinFreeDiskGiB = tc.reserve
+			require.Equal(t, tc.valid, cfg.validateUnpackLimits() == nil)
+		})
 	}
 }

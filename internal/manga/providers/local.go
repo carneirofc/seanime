@@ -27,6 +27,8 @@ const (
 	LocalServePath = "{{manga-local-assets}}"
 )
 
+var chapterUnpackLimits = util.UnpackLimits{Bytes: 2 << 30, EntryBytes: 256 << 20}
+
 type Local struct {
 	dir    string // Directory to scan for manga
 	logger *zerolog.Logger
@@ -446,7 +448,12 @@ func (p *Local) FindChapterPages(id string) (ret []*hibikemanga.ChapterPage, err
 		}
 		defer r.Close()
 
+		budget := util.NewUnpackBudget(chapterUnpackLimits)
 		for _, f := range r.File {
+			if err := budget.AddEntry(f.Name); err != nil {
+				p.currentPages.Clear()
+				return nil, fmt.Errorf("failed to read chapter: %w", err)
+			}
 			if !isFileImage(f.Name) {
 				continue
 			}
@@ -455,8 +462,9 @@ func (p *Local) FindChapterPages(id string) (ret []*hibikemanga.ChapterPage, err
 			if err != nil {
 				return nil, fmt.Errorf("failed to open page: %w", err)
 			}
-			buf, err := io.ReadAll(page)
+			buf, err := io.ReadAll(budget.Reader(page))
 			if err != nil {
+				p.currentPages.Clear()
 				return nil, fmt.Errorf("failed to read page: %w", err)
 			}
 			pageName := flattenPageName(f.Name)

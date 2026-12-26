@@ -17,6 +17,8 @@ import (
 // staging directories invisible to ScanDownloadDir and the migration routine.
 const stagingDirPrefix = ".downloading_"
 
+const maxComicInfoBytes = 8 << 20
+
 // ErrInvalidDownloadID is returned for a download whose identifiers cannot be used in a path.
 var ErrInvalidDownloadID = errors.New("invalid chapter identifier")
 
@@ -208,7 +210,7 @@ func ReadCBZ(path string) (entries []CBZEntry, info *ComicInfo, err error) {
 			if oErr != nil {
 				continue
 			}
-			info, _ = ParseComicInfo(rc)
+			info, _ = ParseComicInfo(io.LimitReader(rc, maxComicInfoBytes))
 			_ = rc.Close()
 			continue
 		}

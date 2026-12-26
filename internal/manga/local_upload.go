@@ -115,7 +115,8 @@ func (r *Repository) UploadLocalMangaArchive(opts *LocalMangaUploadOptions) (ret
 		_ = os.Remove(stagedPath)
 	}()
 
-	written, err := io.Copy(staged, io.LimitReader(opts.Source, MaxLocalMangaUploadSize+1))
+	reserve := util.NewServerDiskReserve(root)
+	written, err := io.Copy(reserve.Writer(staged), io.LimitReader(opts.Source, MaxLocalMangaUploadSize+1))
 	if err != nil {
 		return nil, err
 	}
@@ -163,9 +164,23 @@ func (r *Repository) UploadLocalMangaArchive(opts *LocalMangaUploadOptions) (ret
 
 	metadata := r.resolveLocalMangaSeriesMetadata(ret.Series, opts.Collection)
 
+	added := make([]string, 0, len(chapters))
+	defer func() {
+		if err != nil {
+			for _, chapterPath := range added {
+				_ = os.Remove(chapterPath)
+			}
+		}
+	}()
+
 	for _, chapter := range chapters {
-		if err := writeNormalizedCBZ(filepath.Join(seriesDir, chapter.filename), chapter.pages, metadata); err != nil {
+		chapterPath := filepath.Join(seriesDir, chapter.filename)
+		_, statErr := os.Stat(chapterPath)
+		if err := writeNormalizedCBZ(chapterPath, chapter.pages, metadata, reserve); err != nil {
 			return nil, err
+		}
+		if os.IsNotExist(statErr) {
+			added = append(added, chapterPath)
 		}
 		ret.Chapters = append(ret.Chapters, chapter.filename)
 		ret.PageCount += len(chapter.pages)
@@ -477,7 +492,7 @@ func existingChapterFiles(seriesDir string, chapters []*plannedChapter) []string
 //
 // The write goes to a temp file that is renamed into place only once complete,
 // so a failed write never leaves a half-built chapter for the scanner to find.
-func writeNormalizedCBZ(destPath string, pages []*zip.File, metadata *localMangaSeriesMetadata) (err error) {
+func writeNormalizedCBZ(destPath string, pages []*zip.File, metadata *localMangaSeriesMetadata, reserve *util.DiskReserve) (err error) {
 	tmpPath := destPath + ".tmp"
 
 	f, err := os.Create(tmpPath)
@@ -491,7 +506,7 @@ func writeNormalizedCBZ(destPath string, pages []*zip.File, metadata *localManga
 		}
 	}()
 
-	zw := zip.NewWriter(f)
+	zw := zip.NewWriter(reserve.Writer(f))
 	pageInfos := make([]chapter_downloader.ComicInfoPage, 0, len(pages))
 
 	for position, page := range pages {
