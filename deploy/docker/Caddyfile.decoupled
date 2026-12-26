@@ -19,8 +19,8 @@
 		# The headers Seanime sets on its own responses in OIDC mode.
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		X-Frame-Options DENY
-		Content-Security-Policy "frame-ancestors 'none'"
+		X-Frame-Options {args[1]}
+		Content-Security-Policy "{args[0]}"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		Strict-Transport-Security max-age=15552000
 	}
@@ -48,15 +48,21 @@ seanime.example.com {
 		}
 	}
 
+	handle /shell/webview-frame.html {
+		import ui_headers "sandbox allow-scripts allow-forms; default-src https: http: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src https: http: wss: ws: data: blob:; frame-ancestors 'self'" SAMEORIGIN
+		root * /srv
+		file_server
+	}
+
 	# The OIDC login shell: a separate page in the bundle with no app code, and
 	# the only UI reachable without a session.
 	handle /shell/* {
-		import ui_headers
+		import ui_headers "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" DENY
 		root * /srv
 		file_server
 	}
 	handle /login {
-		import ui_headers
+		import ui_headers "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" DENY
 		rewrite * /shell/index.html
 		root * /srv
 		file_server
@@ -72,7 +78,7 @@ seanime.example.com {
 			header_up X-Forwarded-Host {host}
 		}
 
-		import ui_headers
+		import ui_headers "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; connect-src 'self' data: blob: https: http: wss: ws:; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" DENY
 
 		# The bundle sits behind the session gate, so keep shared caches out;
 		# content-hashed build output can be cached for good. Everything else,

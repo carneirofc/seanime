@@ -110,8 +110,12 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 var pathsOutsideWebBundle = []string{"/api", "/events", "/assets", "/manga-downloads", "/offline-assets"}
 
 func isOutsideWebBundle(c echo.Context) bool {
+	return isOutsideWebBundlePath(c.Request().URL.Path)
+}
+
+func isOutsideWebBundlePath(requestPath string) bool {
 	return slices.ContainsFunc(pathsOutsideWebBundle, func(prefix string) bool {
-		return strings.HasPrefix(c.Request().URL.Path, prefix)
+		return strings.HasPrefix(requestPath, prefix)
 	})
 }
 

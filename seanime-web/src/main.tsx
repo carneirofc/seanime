@@ -1,3 +1,4 @@
+import "@/lib/zod-without-eval"
 import { useIsSimulatedUser } from "@/app/(main)/_hooks/use-server-status"
 import { ClientProviders, queryClient, store } from "@/app/client-providers"
 import "./app/globals.css"

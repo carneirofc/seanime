@@ -276,6 +276,9 @@ server instead, run Seanime API-only and let the web server serve `seanime-web/o
 - Set `Cross-Origin-Opener-Policy: same-origin` and
   `Cross-Origin-Embedder-Policy: credentialless` on UI responses. The subtitle renderer needs
   `SharedArrayBuffer`, which browsers only allow on cross-origin-isolated pages.
+- Send the `Content-Security-Policy` of `docker/Caddyfile.decoupled` with each kind of page. The
+  app, the login page and `/shell/webview-frame.html` have different ones: plugin webviews run
+  their inline scripts inside that frame, which has an origin of its own, and nowhere else.
 - `server.trustedProxies` must include the web server, as for any reverse proxy.
 
 Files for this setup:
