@@ -285,31 +285,28 @@ func isTrustedCORSOrigin(rawOrigin string, hasServerAuth bool, accessAllowlist [
 // isTrustedCORSOriginWithCookies is the CORS policy while cookie-credential auth
 // (OIDC login) is active. Because CORS runs with AllowCredentials, reflecting an
 // arbitrary origin would let any website ride the session cookie; only the
-// canonical external origin, local development origins and explicit allowlist
-// entries are accepted.
+// canonical external origin and explicit allowlist entries are accepted, plus
+// loopback origins while the external URL is on loopback itself.
 func isTrustedCORSOriginWithCookies(rawOrigin string, externalURL string, accessAllowlist []string) bool {
 	parsed, ok := parseTrustedOrigin(rawOrigin)
 	if !ok || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return false
 	}
 
-	if external, ok := parseTrustedOrigin(externalURL); ok &&
-		strings.EqualFold(external.Scheme, parsed.Scheme) &&
-		strings.EqualFold(external.Hostname(), parsed.Hostname()) &&
-		getEffectivePort(external.Scheme, external.Port()) == getEffectivePort(parsed.Scheme, parsed.Port()) {
-		return true
-	}
-
 	if isAllowlistedOrigin(parsed, accessAllowlist) {
 		return true
 	}
 
-	host := strings.ToLower(parsed.Hostname())
-	if host == "localhost" {
+	external, ok := parseTrustedOrigin(externalURL)
+	if !ok {
+		return false
+	}
+	if isTrustedHardenedOriginURL(external) && isTrustedHardenedOriginURL(parsed) {
 		return true
 	}
-	addr, err := netip.ParseAddr(host)
-	return err == nil && addr.IsLoopback()
+	return strings.EqualFold(external.Scheme, parsed.Scheme) &&
+		strings.EqualFold(external.Hostname(), parsed.Hostname()) &&
+		getEffectivePort(external.Scheme, external.Port()) == getEffectivePort(parsed.Scheme, parsed.Port())
 }
 
 func (h *Handler) trustedLocalRequestMiddleware(next echo.HandlerFunc) echo.HandlerFunc {

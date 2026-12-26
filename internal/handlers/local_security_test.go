@@ -930,3 +930,39 @@ func TestGuardStoredSecretRedirect(t *testing.T) {
 	err = run()
 	assert.NoError(t, err)
 }
+
+func TestTorrentClientOpenDoesNotRevealFiles(t *testing.T) {
+	e := echo.New()
+	h := &Handler{App: &core.App{Config: &core.Config{}}}
+	withCapabilities(t)
+
+	answers := map[string]int{}
+	for _, dir := range []string{"/etc/passwd", "/etc/no-such-file"} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/torrent-client/action", strings.NewReader(`{"action":"open","hash":"abc","dir":"`+dir+`"}`))
+		req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		rec := httptest.NewRecorder()
+		_ = h.HandleTorrentClientAction(e.NewContext(req, rec))
+		answers[rec.Body.String()] = rec.Code
+	}
+	assert.Len(t, answers, 1, "the answer differs between an existing and a missing file")
+	for _, status := range answers {
+		assert.Equal(t, http.StatusForbidden, status)
+	}
+}
+
+func TestCookieCORSOriginsOnALoopbackHost(t *testing.T) {
+	for _, tc := range []struct {
+		origin, externalURL string
+		want                bool
+	}{
+		{"https://seanime.example.com", "https://seanime.example.com", true},
+		{"http://localhost:3000", "https://seanime.example.com", false},
+		{"http://127.0.0.1:43210", "https://seanime.example.com", false},
+		{"http://[::1]:43210", "https://seanime.example.com", false},
+		{"http://localhost:43210", "http://localhost:43211", true},
+		{"http://127.0.0.1:43210", "http://localhost:43211", true},
+		{"https://evil.example", "http://localhost:43211", false},
+	} {
+		assert.Equal(t, tc.want, isTrustedCORSOriginWithCookies(tc.origin, tc.externalURL, nil), "%s at %s", tc.origin, tc.externalURL)
+	}
+}
