@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"seanime/internal/constants"
 	"seanime/internal/events"
+	"seanime/internal/security"
 	"seanime/internal/util"
 	"strings"
 	"time"
@@ -223,15 +224,14 @@ func (m *Manager) attemptDirectConnection(connCtx context.Context) error {
 	headers.Set("X-Seanime-Nakama-Peer-Id", peerID)
 
 	// Create a dialer with the connection context
-	dialer := websocket.Dialer{
-		HandshakeTimeout: 10 * time.Second,
-	}
+	dialer := newOutboundDialer()
 
 	// Connect with context
 	conn, _, err := dialer.DialContext(connCtx, u.String(), headers)
 	if err != nil {
 		return err
 	}
+	conn.SetReadLimit(maxPeerMessageBytes)
 
 	m.peerId = peerID
 	hostConn := &HostConnection{
@@ -325,6 +325,13 @@ func (m *Manager) attemptDirectConnection(connCtx context.Context) error {
 	return nil
 }
 
+func newOutboundDialer() websocket.Dialer {
+	return websocket.Dialer{
+		HandshakeTimeout: 10 * time.Second,
+		NetDialContext:   security.HardenedDialContext(10*time.Second, 30*time.Second),
+	}
+}
+
 // attemptRoomConnection connects to a Seanime Rooms relay as a peer
 func (m *Manager) attemptRoomConnection(connCtx context.Context) error {
 	// Use existing peer ID if reconnecting, generate new one only on first connection
@@ -359,15 +366,14 @@ func (m *Manager) attemptRoomConnection(connCtx context.Context) error {
 	wsURL := u.String()
 
 	// Create a dialer with the connection context
-	dialer := websocket.Dialer{
-		HandshakeTimeout: 10 * time.Second,
-	}
+	dialer := newOutboundDialer()
 
 	// Connect with context
 	conn, _, err := dialer.DialContext(connCtx, wsURL, nil)
 	if err != nil {
 		return err
 	}
+	conn.SetReadLimit(maxPeerMessageBytes)
 
 	m.peerId = peerID
 	hostConn := &HostConnection{

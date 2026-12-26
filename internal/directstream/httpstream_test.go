@@ -13,6 +13,7 @@ import (
 
 	"seanime/internal/mkvparser"
 	"seanime/internal/player"
+	"seanime/internal/security"
 	"seanime/internal/util"
 	"seanime/internal/util/result"
 
@@ -220,4 +221,26 @@ func TestNakamaMetadataReaderStartsAtRequestedRange(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "efgh", string(buf))
 	require.Equal(t, "bytes=4-", <-ranges)
+}
+
+func TestOnlyNakamaStreamsReachThisServerInStrictMode(t *testing.T) {
+	security.SetSecureMode(security.SecureModeStrict)
+	t.Cleanup(func() { security.SetSecureMode("") })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "video/mp4")
+		_, _ = w.Write([]byte("secret"))
+	}))
+	defer server.Close()
+	manager := newHTTPStreamTestManager()
+
+	remote := &UrlStream{httpBaseStream: httpBaseStream{streamUrl: server.URL + "/video.mp4", BaseStream: BaseStream{manager: manager, logger: manager.Logger}}}
+	require.Empty(t, remote.LoadContentType())
+	reader, err := remote.newMetadataReader()
+	require.NoError(t, err)
+	_, err = reader.Read(make([]byte, 6))
+	require.Error(t, err)
+
+	own := newTestNakamaStream(manager, server.URL+"/video.mp4", "token")
+	own.httpClient = ownServerClient
+	require.Equal(t, "video/mp4", own.LoadContentType())
 }

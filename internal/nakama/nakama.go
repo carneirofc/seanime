@@ -13,6 +13,7 @@ import (
 	"seanime/internal/library/playbackmanager"
 	"seanime/internal/mediacore"
 	"seanime/internal/platforms/platform"
+	"seanime/internal/security"
 	"seanime/internal/torrentstream"
 	"seanime/internal/util"
 	"seanime/internal/util/result"
@@ -24,6 +25,8 @@ import (
 	"github.com/imroc/req/v3"
 	"github.com/rs/zerolog"
 )
+
+const maxPeerMessageBytes = 8 << 20
 
 type ConnectionMode string
 
@@ -232,7 +235,7 @@ func NewManager(opts *NewManagerOptions) *Manager {
 		cancel:                  cancel,
 		messageHandlers:         make(map[MessageType]func(*Message, string) error),
 		cleanups:                make([]func(), 0),
-		reqClient:               req.C(),
+		reqClient:               req.C().SetDial(security.HardenedDialContext(10*time.Second, 30*time.Second)),
 		serverHost:              opts.ServerHost,
 		serverPort:              opts.ServerPort,
 		settings:                &models.NakamaSettings{},

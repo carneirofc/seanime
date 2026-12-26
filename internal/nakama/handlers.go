@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"seanime/internal/events"
+	"seanime/internal/util"
 	"time"
 )
 
@@ -35,7 +36,9 @@ func (m *Manager) registerDefaultHandlers() {
 }
 
 // handleMessage routes messages to the appropriate handler
-func (m *Manager) handleMessage(message *Message, senderID string) error {
+func (m *Manager) handleMessage(message *Message, senderID string) (err error) {
+	defer util.HandlePanicInModuleWithError("nakama/handleMessage", &err)
+
 	m.handlerMu.RLock()
 	handler, exists := m.messageHandlers[message.Type]
 	m.handlerMu.RUnlock()

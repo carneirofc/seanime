@@ -5,8 +5,10 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"seanime/internal/core"
+	"seanime/internal/database/models"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/labstack/echo/v4"
@@ -106,4 +108,23 @@ func TestSessionWithoutCapabilitiesCannotReachTheHost(t *testing.T) {
 			require.Equal(t, http.StatusForbidden, rec.Code, rec.Body)
 		})
 	}
+}
+
+func TestNakamaStreamCannotReachPrivateHosts(t *testing.T) {
+	var contacts atomic.Int32
+	internalService := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		contacts.Add(1)
+		_, _ = w.Write([]byte("internal secret"))
+	}))
+	t.Cleanup(internalService.Close)
+
+	s := newOidcTestServer(t)
+	s.app.Settings.Nakama = &models.NakamaSettings{RemoteServerURL: internalService.URL + "/admin#", RemoteServerPassword: "nakama-password"}
+	browser := s.newBrowser()
+	browser.signIn()
+	for _, query := range []string{"type=file&path=x", "type=torrent", "type=debrid"} {
+		res := browser.do(http.MethodGet, "/api/v1/nakama/stream?"+query, nil)
+		require.GreaterOrEqual(t, res.StatusCode, 400, query)
+	}
+	require.Zero(t, contacts.Load())
 }

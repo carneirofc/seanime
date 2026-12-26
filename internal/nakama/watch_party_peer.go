@@ -370,7 +370,8 @@ func (wpm *WatchPartyManager) handleWatchPartyStateChangedEvent(payload *WatchPa
 
 	// \/ Below, session should exist
 
-	participant, isParticipant := payload.Session.Participants[hostConn.PeerId]
+	participant := payload.Session.Participants[hostConn.PeerId]
+	isParticipant := participant != nil
 
 	//
 	// Starting playback / Peer joined / Video changed

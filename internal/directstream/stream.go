@@ -782,17 +782,17 @@ func overrideHeaders(dst http.Header, src http.Header) {
 	}
 }
 
-func (m *Manager) getContentTypeAndLength(url string) (string, int64, error) {
-	return m.getContentTypeAndLengthWithHeaders(url, nil)
+func clientWithTimeout(client *http.Client, timeout time.Duration) *http.Client {
+	limited := *client
+	limited.Timeout = timeout
+	return &limited
 }
 
-func (m *Manager) getContentTypeAndLengthWithHeaders(url string, headers http.Header) (string, int64, error) {
+func (m *Manager) getContentTypeAndLength(client *http.Client, url string, headers http.Header) (string, int64, error) {
 	m.Logger.Trace().Msg("directstream(debrid): Fetching content type and length using HEAD request")
 
 	// Create client with timeout for HEAD request (faster timeout since it's just headers)
-	headClient := &http.Client{
-		Timeout: 5 * time.Second,
-	}
+	headClient := clientWithTimeout(client, 5*time.Second)
 
 	// Try HEAD request first
 	headReq, err := http.NewRequest(http.MethodHead, url, nil)
@@ -833,9 +833,7 @@ func (m *Manager) getContentTypeAndLengthWithHeaders(url string, headers http.He
 	m.Logger.Trace().Msg("directstream(debrid): Falling back to GET request")
 
 	// Create client with longer timeout for GET request (downloading content)
-	getClient := &http.Client{
-		Timeout: 15 * time.Second,
-	}
+	getClient := clientWithTimeout(client, 15*time.Second)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -898,11 +896,7 @@ type StreamInfo struct {
 	ContentLength int64
 }
 
-func (m *Manager) FetchStreamInfo(streamUrl string) (info *StreamInfo, canStream bool) {
-	return m.FetchStreamInfoWithHeaders(streamUrl, nil)
-}
-
-func (m *Manager) FetchStreamInfoWithHeaders(streamUrl string, headers http.Header) (info *StreamInfo, canStream bool) {
+func (m *Manager) fetchStreamInfo(client *http.Client, streamUrl string, headers http.Header) (info *StreamInfo, canStream bool) {
 	_, isArchive := IsArchive(streamUrl)
 
 	m.Logger.Debug().Str("url", streamUrl).Msg("directstream(http): Fetching stream info")
@@ -931,7 +925,7 @@ func (m *Manager) FetchStreamInfoWithHeaders(streamUrl string, headers http.Head
 	// We'll fetch headers to get the info
 	// If the headers are not available, we can't stream it
 
-	contentType, contentLength, err := m.getContentTypeAndLengthWithHeaders(streamUrl, headers)
+	contentType, contentLength, err := m.getContentTypeAndLength(client, streamUrl, headers)
 	if err != nil {
 		m.Logger.Error().Err(err).Str("url", streamUrl).Msg("directstream(http): Failed to fetch content type and length")
 		return nil, false
