@@ -11,9 +11,16 @@ from source and the development loop, see [`../DEVELOPMENT_AND_BUILD.md`](../DEV
 
 ## Exposing Seanime on the web
 
-Seanime can be safely exposed to the internet when OIDC login is configured.
-Without it, keep the server bound to `127.0.0.1` (default) or protected by the
-server password on a trusted network only.
+Expose Seanime to the internet only with OIDC login configured. The server refuses to
+start when the configuration publishes it unsafely:
+
+- `externalurl` is set, or `host` is not loopback, and `[server.oidc]` is missing. On a
+  private network that only you control, `trustednetwork = true` permits the non-loopback
+  bind with the server password alone. It never applies together with `externalurl`.
+- With OIDC: `externalurl` or `issuerurl` is not `https://`, `externalurl` has a path,
+  `allowedsubjects` is empty, `trustedproxies` is empty, unparsable or wider than `/8`
+  (IPv4) or `/16` (IPv6), `securemode` is `"lax"`, or `capabilities` contains `"all"`.
+- `allowinsecure` is set and `externalurl` is not on localhost.
 
 ## Recommended topology
 
@@ -35,23 +42,25 @@ externalurl = "https://seanime.example.com"
 issuerurl = "https://idp.example.com"    # discovery at <issuer>/.well-known/openid-configuration
 clientid = "seanime"
 clientsecret = "..."                     # or env SEANIME_OIDC_CLIENT_SECRET
-allowedsubjects = ["248289761001"]       # `sub` claims (recommended: stable across renames)
-allowedusernames = ["your-username"]     # matched case-insensitively against usernameclaim
-# usernameclaim = "preferred_username"   # default; falls back to "email"
+allowedsubjects = ["248289761001"]       # the `sub` claim of every account to admit
+# usernameclaim = "preferred_username"   # name shown in the UI; falls back to "email"
 # providername = "SSO"                   # login button label
-# sessionttldays = 30                    # sliding expiry
-# sessionmaxdays = 90                    # absolute cap
+# sessionttldays = 7                     # sliding expiry
+# sessionmaxdays = 30                    # absolute cap
 ```
 
-Register the client at your IdP with redirect URI:
+Register a confidential client at your IdP: authorization code flow only, PKCE with S256,
+RS256 or another asymmetric ID token signature, and exactly these URIs:
 
-```
-https://seanime.example.com/api/v1/auth/oidc/callback
-```
+| Setting | Value |
+| --- | --- |
+| Redirect URI | `https://seanime.example.com/api/v1/auth/oidc/callback` |
+| Post-logout redirect URI | `https://seanime.example.com/login` |
 
-At least one of `allowedsubjects` / `allowedusernames` must be non-empty — the
-server refuses to start with an empty allowlist. On a username-only match the
-server logs the account's `sub` so you can pin it.
+Only `allowedsubjects` admits accounts. Usernames and email addresses can be changed at the
+IdP or taken over by another account, so `allowedusernames` from older versions is ignored
+with a warning. To find an account's `sub`, sign in with it: the server refuses the login
+and logs the `sub` to add.
 
 ## What OIDC mode changes
 
@@ -59,7 +68,12 @@ server logs the account's `sub` so you can pin it.
 - Unauthenticated clients only receive a minimal login shell at `/login` — the
   app bundle and static/media directories are session-gated.
 - Sessions are server-side; the browser holds a `__Host-` HttpOnly cookie.
-  Restarting the server keeps sessions (SQLite) but rotates media query tokens.
+  Restarting the server keeps sessions (SQLite) but rotates media query tokens. A session
+  ends when it expires, on sign-out, on a new sign-in in the same browser, and after a
+  restart that removed its account from `allowedsubjects` or changed `issuerurl`.
+- Signing out also closes the session's open event streams and media tokens. When the IdP
+  advertises an `end_session_endpoint`, the browser continues to it to end the single
+  sign-on session.
 - Privileged actions — filesystem browsing, process/player launch, extension
   installation, self-update, Nakama host mode — are **denied**, because
   configuring OIDC opts the server out of the local-install default. They are
@@ -82,7 +96,7 @@ request can argue its way into one:
 
 ```toml
 [server]
-capabilities = ["filesystem"]   # "all" / "none" are shorthands
+capabilities = ["filesystem"]   # "none" and, without OIDC only, "all" are shorthands
 ```
 
 | Capability | Grants |
@@ -122,9 +136,8 @@ For an internet-facing deployment:
       passwords from one of them lock everyone out for five minutes.
 - [ ] **Supply the OIDC client secret via `SEANIME_OIDC_CLIENT_SECRET`**, not in
       `config.toml`.
-- [ ] **Set `allowedsubjects`** (preferred) and/or `allowedusernames`; the server
-      refuses to start with an empty allowlist. Only allowlist accounts you would
-      hand the whole server to — they share one Seanime identity.
+- [ ] **Set `allowedsubjects`** to accounts you would hand the whole server to — they
+      share one Seanime identity.
 - [ ] **Restrict data-dir permissions** (`0700`, owned by the service user). It
       holds the SQLite DB, sessions, logs, and installed extensions.
 - [ ] **Treat installed extensions as trusted code.** They run JavaScript with

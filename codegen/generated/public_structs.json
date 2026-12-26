@@ -30657,9 +30657,9 @@
         "name": "Server",
         "jsonName": "Server",
         "goType": "INTERNAL_Config_Server",
-        "inlineStructType": "struct{\nHost string\nPort int\nOffline bool\nUseBinaryPath bool\nSystray bool\nDoHUrl string\nPassword string\nSecureMode string\nAccessAllowlist []string\nTrustedProxies []string\nExternalURL string\nCapabilities []string\nTls __STRUCT__\nOidc __STRUCT__}",
+        "inlineStructType": "struct{\nHost string\nPort int\nOffline bool\nUseBinaryPath bool\nSystray bool\nDoHUrl string\nPassword string\nSecureMode string\nAccessAllowlist []string\nTrustedProxies []string\nExternalURL string\nTrustedNetwork bool\nCapabilities []string\nTls __STRUCT__\nOidc __STRUCT__}",
         "typescriptType": "INTERNAL_Config_Server",
-        "usedTypescriptType": "{ Host: string; Port: number; Offline: boolean; UseBinaryPath: boolean; Systray: boolean; DoHUrl: string; Password: string; SecureMode: string; AccessAllowlist: Array\u003cstring\u003e; TrustedProxies: Array\u003cstring\u003e; ExternalURL: string; Capabilities: Array\u003cstring\u003e; Tls: { Enabled: boolean; CertPath: string; KeyPath: string; }; Oidc: { IssuerURL: string; ClientID: string; ClientSecret: string; Scopes: Array\u003cstring\u003e; UsernameClaim: string; AllowedSubjects: Array\u003cstring\u003e; AllowedUsernames: Array\u003cstring\u003e; ProviderName: string; SessionTTLDays: number; SessionMaxDays: number; AllowInsecure: boolean; }; }",
+        "usedTypescriptType": "{ Host: string; Port: number; Offline: boolean; UseBinaryPath: boolean; Systray: boolean; DoHUrl: string; Password: string; SecureMode: string; AccessAllowlist: Array\u003cstring\u003e; TrustedProxies: Array\u003cstring\u003e; ExternalURL: string; TrustedNetwork: boolean; Capabilities: Array\u003cstring\u003e; Tls: { Enabled: boolean; CertPath: string; KeyPath: string; }; Oidc: { IssuerURL: string; ClientID: string; ClientSecret: string; Scopes: Array\u003cstring\u003e; UsernameClaim: string; AllowedSubjects: Array\u003cstring\u003e; AllowedUsernames: Array\u003cstring\u003e; ProviderName: string; SessionTTLDays: number; SessionMaxDays: number; AllowInsecure: boolean; }; }",
         "usedStructName": "core.Config_Server",
         "required": true,
         "public": true,
@@ -30926,6 +30926,17 @@
         "public": true,
         "comments": [
           " Canonical public URL used for proxy-aware secure cookies and request normalization"
+        ]
+      },
+      {
+        "name": "TrustedNetwork",
+        "jsonName": "TrustedNetwork",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": [
+          " Permits a non-loopback bind without OIDC login; never set it on a machine reachable from the internet"
         ]
       },
       {

@@ -4,8 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🦺 security: **Breaking:** the server refuses to start when its configuration publishes it unsafely: an external URL or a non-loopback `host` without OIDC login, or OIDC login with a plaintext URL, no `allowedsubjects`, missing or far too wide `trustedproxies`, `securemode = "lax"` or `capabilities = ["all"]`. On a private network without OIDC, set `trustednetwork = true` under `[server]` to keep a non-loopback bind.
 - 🦺 security: **Breaking:** only `allowedsubjects` admits accounts with OIDC login. `allowedusernames` is ignored with a warning, because usernames and email addresses can change hands at the identity provider. A refused login logs the `sub` to add. Everyone has to sign in again once after this update.
 - 🦺 security: An OIDC session ends when its account leaves the allowlist, when the issuer changes and on a new sign-in in the same browser. Signing out also closes the session's event streams and continues to the identity provider's logout page. Sessions last 7 days, 30 at most (was 30 and 90). ID tokens issued to another client are refused, and login rate limits count a whole IPv6 /64 as one client.
+- 🦺 security: Secrets passed as `SEANIME_OIDC_CLIENT_SECRET` or `SEANIME_STEALTH_TOKEN` are no longer written to `config.toml`, and an old copy of them there is cleared. The server also starts with a read-only `config.toml`.
 - 🦺 security: Without a session, percent-encoded paths such as `/%61pi/../index.html` no longer serve the web app instead of the login page.
 - 🐛 extensions: All JavaScript of an extension runs on one goroutine at a time. Responses to `fetch`, ChromeDP, store and storage watchers and async commands could run while the extension was still executing, which could crash it or corrupt results. `$await(ctx.fetch())` in a plugin's UI code no longer deadlocks, and `ctx.chromeDP` promises settle.
 - 🐛 updater: A failed self-update puts the old version back, the web UI shows why an update was refused, and release downloads are no longer cut off after ten seconds.
