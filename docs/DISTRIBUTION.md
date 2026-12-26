@@ -87,8 +87,8 @@ can edit the release. The attestation is: it is signed with a short-lived Sigsto
 tied to the workflow, and there is no key to steal. AppImages additionally get detached GPG
 signatures when the `APPIMAGE_GPG_PRIVATE_KEY` secret is set.
 
-The build tools are pinned as well: actions by commit, AppImage tools by SHA-256, npm and Go
-modules by their lockfiles. Go archives are reproducible for the same commit, Go toolchain and
+The build tools are pinned as well: actions by commit, AppImage tools by SHA-256, pnpm and
+the npm and Go modules by the version in `package.json` and the lockfiles. Go archives are reproducible for the same commit, Go toolchain and
 web bundle.
 
 ## Out of scope

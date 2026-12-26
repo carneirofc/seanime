@@ -1,7 +1,7 @@
 # Version updates are grouped into one PR per ecosystem and wait a week after a release, which
 # is longer than most hijacked versions stay up. Security updates ignore both the schedule and
-# the wait. go.mod and package-lock.json also change upstream, so each merged PR is a likely
-# conflict in the next upstream sync; that is why these are monthly.
+# the wait. go.mod also changes upstream, so each merged PR is a likely conflict in the next
+# upstream sync; that is why these are monthly.
 version: 2
 
 updates:
@@ -38,7 +38,7 @@ updates:
       prefix: chore
       include: scope
 
-  # The root lockfile covers the seanime-web workspace.
+  # The ecosystem's name also covers pnpm. The root lockfile covers the seanime-web workspace.
   - package-ecosystem: npm
     directory: /
     schedule:

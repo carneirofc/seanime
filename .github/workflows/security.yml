@@ -62,20 +62,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
-      - name: npm audit (production deps, high+)
-        run: npm audit --omit=dev --audit-level=high
+      - name: pnpm audit (production deps, high+)
+        run: pnpm audit --prod --audit-level high
 
-      - name: npm audit (all deps, report only)
+      - name: pnpm audit (all deps, report only)
         # Development and build tools too, at every severity. The step above is the gate;
         # this one only makes the rest visible, as a warning and a job summary.
         if: ${{ !cancelled() }}
@@ -83,21 +86,20 @@ jobs:
         run: |
           report="$RUNNER_TEMP/npm-audit.json"
           # Exits 1 when there are advisories, so success is judged by the report itself.
-          npm audit --json > "$report" || true
+          pnpm audit --json > "$report" || true
           if ! jq -e '.metadata.vulnerabilities' "$report" > /dev/null; then
-            echo "::warning title=npm audit::The audit of all dependencies returned no report; see the log."
+            echo "::warning title=pnpm audit::The audit of all dependencies returned no report; see the log."
             cat "$report"
             exit 0
           fi
 
-          # One row per advisory. Packages listed only for depending on another one have
-          # strings in "via" and are left out.
+          # One row per advisory.
           jq -r '
             {critical: 0, high: 1, moderate: 2, low: 3, info: 4} as $rank
             | def cell: tostring | gsub("[\\r\\n]+"; " ") | gsub("\\|"; "\\|");
-            [.vulnerabilities[].via[] | objects] | unique_by([.name, .url])
-            | sort_by([$rank[.severity], .name])[]
-            | "| \(.severity) | \(.name | cell) | `\(.range | cell)` | [\(.title | cell)](\(.url)) |"
+            [.advisories[]] | unique_by([.module_name, .url])
+            | sort_by([$rank[.severity], .module_name])[]
+            | "| \(.severity) | \(.module_name | cell) | `\(.vulnerable_versions | cell)` | [\(.title | cell)](\(.url)) |"
           ' "$report" > "$RUNNER_TEMP/npm-advisories.md"
           count="$(wc -l < "$RUNNER_TEMP/npm-advisories.md")"
 
@@ -114,7 +116,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
           if [ "$count" -gt 0 ]; then
-            echo "::warning title=npm audit::Open npm advisories, development dependencies included: $count. See the job summary."
+            echo "::warning title=pnpm audit::Open npm advisories, development dependencies included: $count. See the job summary."
           fi
 
   # ---- Go SCA: lockfile-based, complements govulncheck's reachability analysis ----
@@ -141,9 +143,8 @@ jobs:
 
       - name: Run OSV-Scanner
         # Scan the Go module only. npm dependencies are gated by the npm-audit job
-        # (production, high+); scanning the frontend/desktop lockfiles here would only
-        # duplicate that with dev/transitive noise, and OSV-Scanner hard-errors on the
-        # non-strict-JSON seanime-web/package-lock.json.
+        # (production, high+); scanning the frontend lockfile here would only duplicate
+        # that with dev/transitive noise.
         # GODEBUG=gotypesalias=1 lets OSV-Scanner type-check dependencies that use
         # generic type aliases (e.g. github.com/anacrolix/btree); without it it aborts
         # with "generic type alias requires GODEBUG=gotypesalias=1 or unset".
@@ -176,7 +177,7 @@ jobs:
           ignore-unfixed: true
           # npm dependency vulns are gated by the npm-audit job (production, high+);
           # skip lockfiles here so Trivy focuses on Go, IaC (Dockerfiles) and secrets.
-          skip-files: '**/package-lock.json'
+          skip-files: '**/pnpm-lock.yaml'
           format: sarif
           output: trivy-results.sarif
 
@@ -197,7 +198,7 @@ jobs:
           ignore-unfixed: true
           # npm dependency vulns are gated by the npm-audit job (production, high+);
           # skip lockfiles here so Trivy focuses on Go, IaC (Dockerfiles) and secrets.
-          skip-files: '**/package-lock.json'
+          skip-files: '**/pnpm-lock.yaml'
           format: table
           exit-code: '1'
         env:

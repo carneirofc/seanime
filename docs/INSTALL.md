@@ -191,16 +191,17 @@ run `xattr -d com.apple.quarantine seanime`; files fetched with `curl` are not a
 
 ## From source
 
-Needs [Go](https://go.dev/doc/install) 1.27+, [Node.js](https://nodejs.org/) 24 and git.
+Needs [Go](https://go.dev/doc/install) 1.27+, [Node.js](https://nodejs.org/) 24,
+[pnpm](https://pnpm.io/installation) 12 and git.
 
 ```sh
 git clone https://github.com/carneirofc/seanime.git && cd seanime
-npm ci
-npm run build            # dist/seanime (dist\seanime-windows-amd64.exe on Windows)
-npm run install:linux    # or install:windows; or run the binary where it is
+pnpm install
+pnpm run build            # dist/seanime (dist\seanime-windows-amd64.exe on Windows)
+pnpm run install:linux    # or install:windows; or run the binary where it is
 ```
 
-To build a release instead of the current state, `git checkout v$V` before `npm ci`. More in
+To build a release instead of the current state, `git checkout v$V` before `pnpm install`. More in
 [`DEVELOPMENT_AND_BUILD.md`](../DEVELOPMENT_AND_BUILD.md). Upgrade with `git pull` and the last
 three commands.
 
