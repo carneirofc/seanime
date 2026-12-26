@@ -4,7 +4,9 @@ package e2e
 
 import (
 	"context"
+	"net/http"
 	"os/exec"
+	"strconv"
 	"testing"
 	"time"
 
@@ -51,6 +53,12 @@ const openWebview = `new Promise((resolve, reject) => {
 	document.body.append(frame)
 })`
 
+const completeSetup = `fetch("/api/v1/start", {
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ library: {}, mediaPlayer: {}, torrent: {}, anilist: {}, discord: {}, manga: {}, notifications: {}, nakama: {} }),
+}).then(response => response.status)`
+
 func awaitResult(params *runtime.EvaluateParams) *runtime.EvaluateParams {
 	return params.WithAwaitPromise(true)
 }
@@ -68,7 +76,7 @@ func TestWebAppInABrowser(t *testing.T) {
 	defer stopBrowser()
 	tab, closeTab := chromedp.NewContext(allocator)
 	defer closeTab()
-	tab, cancel := context.WithTimeout(tab, 90*time.Second)
+	tab, cancel := context.WithTimeout(tab, 150*time.Second)
 	defer cancel()
 	require.NoError(t, chromedp.Run(tab, chromedp.ActionFunc(func(ctx context.Context) error {
 		_, err := cdppage.AddScriptToEvaluateOnNewDocument(recordPolicyViolations).Do(ctx)
@@ -79,6 +87,7 @@ func TestWebAppInABrowser(t *testing.T) {
 	var label string
 	var violations []string
 	require.NoError(t, chromedp.Run(tab,
+		chromedp.EmulateViewport(1280, 800),
 		chromedp.Navigate(env.seanime.proxy.URL),
 		chromedp.WaitVisible("#signin"),
 		chromedp.Poll(`document.getElementById("signin").textContent.includes("Test provider")`, nil),
@@ -97,16 +106,27 @@ func TestWebAppInABrowser(t *testing.T) {
 		chromedp.WaitVisible("#root button"),
 	))
 
-	for _, path := range []string{"/", "/settings", "/discover", "/extensions"} {
-		var content string
+	var setupStatus int
+	require.NoError(t, chromedp.Run(tab, chromedp.Evaluate(completeSetup, &setupStatus, awaitResult)))
+	require.Equal(t, http.StatusOK, setupStatus)
+
+	for path, heading := range map[string]string{
+		"/schedule":        "Release schedule",
+		"/settings":        "Local Anime Library",
+		"/search":          "Discover series",
+		"/lists":           "All lists",
+		"/manga":           "No manga found",
+		"/extensions":      "Manage your plugins and content providers.",
+		"/auto-downloader": "Automatically download new episodes",
+		"/torrent-list":    "Active torrents",
+		"/scan-summaries":  "Scan summaries",
+	} {
 		require.NoError(t, chromedp.Run(tab,
 			chromedp.Navigate(env.seanime.proxy.URL+path),
-			chromedp.WaitVisible("#root button"),
-			chromedp.Sleep(2*time.Second),
-			chromedp.Text("#root", &content),
+			chromedp.Poll(`document.getElementById("root")?.innerText.includes(`+strconv.Quote(heading)+`)`, nil, chromedp.WithPollingTimeout(20*time.Second)),
+			chromedp.Sleep(time.Second),
 			chromedp.Evaluate("window.policyViolations", &violations),
 		), path)
-		require.NotEmpty(t, content, path)
 		require.Empty(t, violations, path)
 	}
 
