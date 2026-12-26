@@ -390,11 +390,15 @@ func newPlaylistTestWrapper(t *testing.T) *playlistTestWrapper {
 		MetadataProviderRef: util.NewRef(provider),
 		IsOfflineRef:        util.NewRef(false),
 	})
-	playbackManager.SetMediaPlayerRepository(mediaplayer.NewRepository(&mediaplayer.NewRepositoryOptions{
+	mediaPlayerRepository := mediaplayer.NewRepository(&mediaplayer.NewRepositoryOptions{
 		Logger:         logger,
 		Default:        "",
 		WSEventManager: wsEventManager,
-	}))
+	})
+	playbackManager.SetMediaPlayerRepository(mediaPlayerRepository)
+	require.Eventually(t, func() bool {
+		return playbackManager.MediaPlayerRepository == mediaPlayerRepository
+	}, 5*time.Second, time.Millisecond)
 
 	mediacoreCoordinator := mediacore.NewCoordinator(mediacore.NewCoordinatorOptions{
 		Logger:              logger,
