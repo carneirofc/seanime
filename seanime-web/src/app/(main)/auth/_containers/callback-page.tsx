@@ -8,15 +8,12 @@ import { useAtomValue } from "jotai/react"
 import React from "react"
 import { toast } from "sonner"
 
-type CallbackPageProps = {}
-
 /**
  * @description
  * - Logs the user in using the AniList token present in the URL hash
  */
-export function CallbackPage(props: CallbackPageProps) {
+export function CallbackPage() {
     const router = useRouter()
-    const {} = props
 
     const websocketConnected = useAtomValue(websocketConnectedAtom)
 
