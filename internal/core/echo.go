@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,7 +39,7 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 
 	if app.Config.IsOidcMode() {
 		app.Logger.Debug().Msg("app: OIDC mode, adding security headers middleware")
-		e.Use(securityHeadersMiddleware(app))
+		e.Use(securityHeadersMiddleware(app), sharedCacheMiddleware)
 	}
 
 	e.Use(untrustedContentPolicyMiddleware)
@@ -71,13 +72,7 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 	if serveWeb {
 		e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 			return func(c echo.Context) error {
-				cUrl := c.Request().URL.RequestURI()
-
-				if strings.HasPrefix(cUrl, "/api") ||
-					strings.HasPrefix(cUrl, "/events") ||
-					strings.HasPrefix(cUrl, "/assets") ||
-					strings.HasPrefix(cUrl, "/manga-downloads") ||
-					strings.HasPrefix(cUrl, "/offline-assets") {
+				if isOutsideWebBundle(c) {
 					return next(c)
 				}
 
@@ -91,21 +86,7 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 
 	if serveWeb {
 		e.Use(webBundleMiddlewares(app, distFS)...)
-		e.Use(middleware.StaticWithConfig(middleware.StaticConfig{
-			Filesystem: http.FS(distFS),
-			HTML5:      true,
-			Skipper: func(c echo.Context) bool {
-				cUrl := c.Request().URL
-				if strings.HasPrefix(cUrl.RequestURI(), "/api") ||
-					strings.HasPrefix(cUrl.RequestURI(), "/events") ||
-					strings.HasPrefix(cUrl.RequestURI(), "/assets") ||
-					strings.HasPrefix(cUrl.RequestURI(), "/manga-downloads") ||
-					strings.HasPrefix(cUrl.RequestURI(), "/offline-assets") {
-					return true
-				}
-				return false
-			},
-		}))
+		e.Use(webBundleFilesMiddleware(distFS))
 		app.Logger.Info().Msgf("app: Serving embedded web interface")
 	}
 
@@ -124,6 +105,26 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 	e.Static("/offline-assets", app.Config.Offline.AssetDir)
 
 	return e
+}
+
+var pathsOutsideWebBundle = []string{"/api", "/events", "/assets", "/manga-downloads", "/offline-assets"}
+
+func isOutsideWebBundle(c echo.Context) bool {
+	return isOutsideWebBundlePath(c.Request().URL.Path)
+}
+
+func isOutsideWebBundlePath(requestPath string) bool {
+	return slices.ContainsFunc(pathsOutsideWebBundle, func(prefix string) bool {
+		return strings.HasPrefix(requestPath, prefix)
+	})
+}
+
+func webBundleFilesMiddleware(distFS fs.FS) echo.MiddlewareFunc {
+	return middleware.StaticWithConfig(middleware.StaticConfig{
+		Filesystem: http.FS(distFS),
+		HTML5:      true,
+		Skipper:    isOutsideWebBundle,
+	})
 }
 
 // untrustedContentPrefixes serve bytes this server did not author: proxied responses,

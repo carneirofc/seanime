@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 
 	"github.com/rs/zerolog"
+	"github.com/samber/lo"
 	"github.com/samber/mo"
 )
 
@@ -597,11 +598,21 @@ func (m *Manager) playEpisode(episode *anime.PlaylistEpisode) {
 		}
 	}
 
+	var libraryFile *anime.LocalFile
+	if isLf && (data.options.LocalFilePlaybackMethod == ClientPlaybackMethodDefault || data.options.LocalFilePlaybackMethod == ClientPlaybackMethodNativePlayer) {
+		libraryFile, ok = m.findLibraryFile(episode.Episode.LocalFile.Path)
+		if !ok {
+			m.logger.Warn().Msg("playlist: Refused to play a file that is not in the library")
+			m.StopPlaylist("File is not in the library")
+			return
+		}
+	}
+
 	// local file and desktop media player, play it from server
 	if isLf && !isNakama && data.options.LocalFilePlaybackMethod == ClientPlaybackMethodDefault {
 		m.logger.Debug().Msg("playlist: Local file and desktop media player, playing from server")
 		err := m.playbackManager.StartPlayingUsingMediaPlayer(&playbackmanager.StartPlayingOptions{
-			Payload:   episode.Episode.LocalFile.Path,
+			Payload:   libraryFile.Path,
 			UserAgent: "",
 			ClientId:  "",
 		})
@@ -619,8 +630,8 @@ func (m *Manager) playEpisode(episode *anime.PlaylistEpisode) {
 		m.logger.Debug().Msg("playlist: Local file and native media player, playing from server")
 		err := m.directstreamManager.PlayLocalFile(context.Background(), directstream.PlayLocalFileOptions{
 			ClientId:   "",
-			Path:       episode.Episode.LocalFile.Path,
-			LocalFiles: []*anime.LocalFile{episode.Episode.LocalFile},
+			Path:       libraryFile.Path,
+			LocalFiles: []*anime.LocalFile{libraryFile},
 		})
 		if err != nil {
 			m.logger.Error().Err(err).Msg("playlist: Failed to start playing local file")
@@ -655,6 +666,14 @@ func (m *Manager) playEpisode(episode *anime.PlaylistEpisode) {
 	})
 }
 
+func (m *Manager) findLibraryFile(path string) (*anime.LocalFile, bool) {
+	localFiles, _, err := db_bridge.GetLocalFiles(m.db)
+	if err != nil {
+		return nil, false
+	}
+	return lo.Find(localFiles, func(file *anime.LocalFile) bool { return file.HasSamePath(path) })
+}
+
 // Target check methods removed as routing and filtering is handled by the Coordinator.
 
 func (m *Manager) prepareNextEpisode() {
@@ -681,8 +700,14 @@ func (m *Manager) prepareNextEpisode() {
 			return
 		}
 
+		libraryFile, ok := m.findLibraryFile(nextEpisode.Episode.LocalFile.Path)
+		if !ok {
+			m.logger.Warn().Msg("playlist: Refused to queue a file that is not in the library")
+			return
+		}
+
 		err := m.playbackManager.AppendToMediaPlayer(&playbackmanager.AppendToMediaPlayerOptions{
-			Payload: nextEpisode.Episode.LocalFile.Path,
+			Payload: libraryFile.Path,
 		})
 		if err != nil {
 			m.logger.Error().Err(err).Msg("playlist: Failed to append to media player")

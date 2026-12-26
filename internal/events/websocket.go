@@ -1,14 +1,19 @@
 package events
 
 import (
+	"encoding/json"
 	"seanime/internal/util"
 	"seanime/internal/util/result"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/davecgh/go-spew/spew"
 	"github.com/gorilla/websocket"
 	"github.com/rs/zerolog"
 )
+
+var writeTimeout = 10 * time.Second
 
 type WSEventManagerInterface interface {
 	SendEvent(t string, payload interface{})
@@ -109,6 +114,8 @@ func (m *WSEventManager) AddConn(id string, conn *websocket.Conn, platform ...st
 		clientPlatform = platform[0]
 	}
 
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.Conns = append(m.Conns, &WSConn{
 		ID:       id,
 		Platform: clientPlatform,
@@ -116,13 +123,25 @@ func (m *WSEventManager) AddConn(id string, conn *websocket.Conn, platform ...st
 	})
 }
 
-func (m *WSEventManager) RemoveConn(id string) {
-	for i, conn := range m.Conns {
-		if conn.ID == id {
-			m.Conns = append(m.Conns[:i], m.Conns[i+1:]...)
-			break
-		}
+func (m *WSEventManager) RemoveConn(conn *websocket.Conn) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Conns = slices.DeleteFunc(m.Conns, func(c *WSConn) bool { return c.Conn == conn })
+}
+
+func (c *WSConn) write(messageType int, data []byte) {
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+	if err := c.Conn.WriteMessage(messageType, data); err != nil {
+		_ = c.Conn.Close()
 	}
+}
+
+func (c *WSConn) writeEvent(event WSEvent) {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return
+	}
+	c.write(websocket.TextMessage, data)
 }
 
 // SendEvent sends a websocket event to the client.
@@ -139,14 +158,7 @@ func (m *WSEventManager) SendEvent(t string, payload interface{}) {
 	}
 
 	for _, conn := range m.Conns {
-		err := conn.Conn.WriteJSON(WSEvent{
-			Type:    t,
-			Payload: payload,
-		})
-		if err != nil {
-			// Note: NaN error coming from [progress_tracking.go]
-			//m.Logger.Err(err).Msg("ws: Failed to send message")
-		}
+		conn.writeEvent(WSEvent{Type: t, Payload: payload})
 		//m.Logger.Trace().Str("type", t).Msg("ws: Sent message")
 	}
 
@@ -176,10 +188,7 @@ func (m *WSEventManager) SendEventTo(clientId string, t string, payload interfac
 					m.Logger.Trace().Str("to", clientId).Str("type", t).Str("payload", truncated).Msg("ws: Sending message")
 				}
 			}
-			_ = conn.Conn.WriteJSON(WSEvent{
-				Type:    t,
-				Payload: payload,
-			})
+			conn.writeEvent(WSEvent{Type: t, Payload: payload})
 		}
 	}
 }
@@ -190,7 +199,7 @@ func (m *WSEventManager) SendStringTo(clientId string, s string) {
 
 	for _, conn := range m.Conns {
 		if conn.ID == clientId {
-			_ = conn.Conn.WriteMessage(websocket.TextMessage, []byte(s))
+			conn.write(websocket.TextMessage, []byte(s))
 		}
 	}
 }

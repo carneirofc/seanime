@@ -12,8 +12,10 @@ import (
 	"path"
 	"path/filepath"
 	"seanime/internal/mediaplayers/mediaplayer"
+	"seanime/internal/security"
 	"seanime/internal/util"
 	httputil "seanime/internal/util/http"
+	"seanime/internal/util/torrentutil"
 	"strings"
 	"sync"
 	"time"
@@ -128,6 +130,8 @@ func (c *Client) initializeClient() error {
 	// Set the download directory
 	// e.g. /path/to/temp/seanime/torrentstream/{infohash}
 	cfg.DefaultStorage = storage.NewFileByInfoHash(settings.DownloadDir)
+
+	torrentutil.ApplyEgressPolicy(cfg)
 
 	c.mu.Lock()
 	// Create the torrent client
@@ -367,7 +371,11 @@ func (c *Client) addTorrentMagnet(ctx context.Context, magnet string) (*torrent.
 		return nil, errors.New("torrent client is not initialized")
 	}
 
-	t, err := c.torrentClient.MustGet().AddMagnet(magnet)
+	spec, err := torrentutil.SpecFromMagnet(magnet)
+	if err != nil {
+		return nil, err
+	}
+	t, _, err := c.torrentClient.MustGet().AddTorrentSpec(spec)
 	if err != nil {
 		return nil, err
 	}
@@ -423,7 +431,10 @@ func (c *Client) addTorrentFromFile(ctx context.Context, fp string) (*torrent.To
 }
 
 // torrentFileIdleTimeout leaves time for an indexer proxy to fetch the .torrent file itself.
-const torrentFileIdleTimeout = time.Minute
+const (
+	torrentFileIdleTimeout = time.Minute
+	maxTorrentFileBytes    = 32 << 20
+)
 
 func (c *Client) addTorrentFromDownloadURL(ctx context.Context, url string) (*torrent.Torrent, error) {
 	if c.torrentClient.IsAbsent() {
@@ -434,25 +445,18 @@ func (c *Client) addTorrentFromDownloadURL(ctx context.Context, url string) (*to
 	if err != nil {
 		return nil, err
 	}
-	resp, err := httputil.DoWithIdleTimeout(http.DefaultClient, req, torrentFileIdleTimeout)
+	resp, err := httputil.DoWithIdleTimeout(security.HardenedClient(0), req, torrentFileIdleTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 
-	filename := path.Base(url)
-	file, err := os.Create(path.Join(os.TempDir(), filename))
+	metaInfo, err := metainfo.Load(io.LimitReader(resp.Body, maxTorrentFileBytes))
 	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-
-	_, err = io.Copy(file, resp.Body)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("invalid .torrent file: %w", err)
 	}
 
-	t, err := c.torrentClient.MustGet().AddTorrentFromFile(file.Name())
+	t, err := c.torrentClient.MustGet().AddTorrent(metaInfo)
 	if err != nil {
 		return nil, err
 	}

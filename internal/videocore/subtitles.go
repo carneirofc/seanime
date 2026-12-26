@@ -12,10 +12,13 @@ import (
 	"github.com/imroc/req/v3"
 )
 
+const maxSubtitleBytes = 32 << 20
+
 // newSubtitleClient returns the client for subtitle URLs. The player supplies those, so
 // they are held to the egress policy.
 func newSubtitleClient() *req.Client {
 	return req.C().
+		DisableAutoReadResponse().
 		SetTimeout(30 * time.Second).
 		SetDial(security.HardenedDialContext(30*time.Second, 30*time.Second))
 }
@@ -27,10 +30,15 @@ func downloadSubtitles(url string) (string, error) {
 	if resp.Err != nil {
 		return "", fmt.Errorf("failed to fetch subtitle file: %w", resp.Err)
 	}
+	defer func() { _ = resp.Body.Close() }()
 	if resp.IsErrorState() {
 		return "", fmt.Errorf("failed to fetch subtitle file: %s", resp.Status)
 	}
-	return resp.String(), nil
+	content, err := util.ReadAllLimited(resp.Body, maxSubtitleBytes)
+	if err != nil {
+		return "", fmt.Errorf("failed to read subtitle file: %w", err)
+	}
+	return string(content), nil
 }
 
 func (vc *VideoCore) FetchAndConvertSubsTo(url string, to int) (string, error) {

@@ -30452,6 +30452,17 @@
         "comments": []
       },
       {
+        "name": "sessions",
+        "jsonName": "sessions",
+        "goType": "serverSessionCache",
+        "typescriptType": "INTERNAL_serverSessionCache",
+        "usedTypescriptType": "INTERNAL_serverSessionCache",
+        "usedStructName": "core.serverSessionCache",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
         "name": "logoutInProgress",
         "jsonName": "logoutInProgress",
         "goType": "atomic.Bool",
@@ -30646,9 +30657,9 @@
         "name": "Server",
         "jsonName": "Server",
         "goType": "INTERNAL_Config_Server",
-        "inlineStructType": "struct{\nHost string\nPort int\nOffline bool\nUseBinaryPath bool\nSystray bool\nDoHUrl string\nPassword string\nSecureMode string\nAccessAllowlist []string\nTrustedProxies []string\nExternalURL string\nCapabilities []string\nTls __STRUCT__\nOidc __STRUCT__}",
+        "inlineStructType": "struct{\nHost string\nPort int\nOffline bool\nUseBinaryPath bool\nSystray bool\nDoHUrl string\nPassword string\nSecureMode string\nAccessAllowlist []string\nTrustedProxies []string\nExternalURL string\nTrustedNetwork bool\nMaxUnpackedGiB int\nMaxUnpackedEntryGiB int\nMinFreeDiskGiB int\nCapabilities []string\nTls __STRUCT__\nOidc __STRUCT__}",
         "typescriptType": "INTERNAL_Config_Server",
-        "usedTypescriptType": "{ Host: string; Port: number; Offline: boolean; UseBinaryPath: boolean; Systray: boolean; DoHUrl: string; Password: string; SecureMode: string; AccessAllowlist: Array\u003cstring\u003e; TrustedProxies: Array\u003cstring\u003e; ExternalURL: string; Capabilities: Array\u003cstring\u003e; Tls: { Enabled: boolean; CertPath: string; KeyPath: string; }; Oidc: { IssuerURL: string; ClientID: string; ClientSecret: string; Scopes: Array\u003cstring\u003e; UsernameClaim: string; AllowedSubjects: Array\u003cstring\u003e; AllowedUsernames: Array\u003cstring\u003e; ProviderName: string; SessionTTLDays: number; SessionMaxDays: number; AllowInsecure: boolean; }; }",
+        "usedTypescriptType": "{ Host: string; Port: number; Offline: boolean; UseBinaryPath: boolean; Systray: boolean; DoHUrl: string; Password: string; SecureMode: string; AccessAllowlist: Array\u003cstring\u003e; TrustedProxies: Array\u003cstring\u003e; ExternalURL: string; TrustedNetwork: boolean; MaxUnpackedGiB: number; MaxUnpackedEntryGiB: number; MinFreeDiskGiB: number; Capabilities: Array\u003cstring\u003e; Tls: { Enabled: boolean; CertPath: string; KeyPath: string; }; Oidc: { IssuerURL: string; ClientID: string; ClientSecret: string; Scopes: Array\u003cstring\u003e; UsernameClaim: string; AllowedSubjects: Array\u003cstring\u003e; AllowedUsernames: Array\u003cstring\u003e; ProviderName: string; SessionTTLDays: number; SessionMaxDays: number; AllowInsecure: boolean; }; }",
         "usedStructName": "core.Config_Server",
         "required": true,
         "public": true,
@@ -30916,6 +30927,44 @@
         "comments": [
           " Canonical public URL used for proxy-aware secure cookies and request normalization"
         ]
+      },
+      {
+        "name": "TrustedNetwork",
+        "jsonName": "TrustedNetwork",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": true,
+        "comments": [
+          " Permits a non-loopback bind without OIDC login; never set it on a machine reachable from the internet"
+        ]
+      },
+      {
+        "name": "MaxUnpackedGiB",
+        "jsonName": "MaxUnpackedGiB",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MaxUnpackedEntryGiB",
+        "jsonName": "MaxUnpackedEntryGiB",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MinFreeDiskGiB",
+        "jsonName": "MinFreeDiskGiB",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
       },
       {
         "name": "Capabilities",
@@ -35261,6 +35310,15 @@
     "fields": [
       {
         "name": "TokenHash",
+        "jsonName": "",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Issuer",
         "jsonName": "",
         "goType": "string",
         "typescriptType": "string",
@@ -48336,6 +48394,25 @@
       {
         "name": "Username",
         "jsonName": "userName",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/oidc_auth.go",
+    "filename": "oidc_auth.go",
+    "name": "OidcLogoutResult",
+    "formattedName": "OidcLogoutResult",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "ProviderLogoutURL",
+        "jsonName": "providerLogoutUrl",
         "goType": "string",
         "typescriptType": "string",
         "required": true,
@@ -95889,6 +95966,34 @@
     "comments": []
   },
   {
+    "filepath": "../internal/testutil/rarfixture/rarfixture.go",
+    "filename": "rarfixture.go",
+    "name": "File",
+    "formattedName": "File",
+    "package": "rarfixture",
+    "fields": [
+      {
+        "name": "Name",
+        "jsonName": "Name",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Body",
+        "jsonName": "Body",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
     "filepath": "../internal/torrent_clients/builtin_client/builtin.go",
     "filename": "builtin.go",
     "name": "NewClientOptions",
@@ -104684,6 +104789,98 @@
     "comments": []
   },
   {
+    "filepath": "../internal/util/disk_reserve.go",
+    "filename": "disk_reserve.go",
+    "name": "DiskReserve",
+    "formattedName": "Util_DiskReserve",
+    "package": "util",
+    "fields": [
+      {
+        "name": "dir",
+        "jsonName": "dir",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "bytes",
+        "jsonName": "bytes",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "checked",
+        "jsonName": "checked",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "freeAtStart",
+        "jsonName": "freeAtStart",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "used",
+        "jsonName": "used",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "clearedUntil",
+        "jsonName": "clearedUntil",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/util/disk_space.go",
+    "filename": "disk_space.go",
+    "name": "DiskSpace",
+    "formattedName": "Util_DiskSpace",
+    "package": "util",
+    "fields": [
+      {
+        "name": "Total",
+        "jsonName": "Total",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Free",
+        "jsonName": "Free",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
     "filepath": "../internal/util/filecache/filecache.go",
     "filename": "filecache.go",
     "name": "CacheStore",
@@ -106175,6 +106372,102 @@
       " It allows dynamic prioritization of pieces when seeking, optimized for streaming",
       " and supports multiple concurrent readers on the same file."
     ]
+  },
+  {
+    "filepath": "../internal/util/unpack_budget.go",
+    "filename": "unpack_budget.go",
+    "name": "UnpackLimits",
+    "formattedName": "Util_UnpackLimits",
+    "package": "util",
+    "fields": [
+      {
+        "name": "Bytes",
+        "jsonName": "Bytes",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "EntryBytes",
+        "jsonName": "EntryBytes",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Entries",
+        "jsonName": "Entries",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ReserveBytes",
+        "jsonName": "ReserveBytes",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/util/unpack_budget.go",
+    "filename": "unpack_budget.go",
+    "name": "UnpackBudget",
+    "formattedName": "Util_UnpackBudget",
+    "package": "util",
+    "fields": [
+      {
+        "name": "limits",
+        "jsonName": "limits",
+        "goType": "UnpackLimits",
+        "typescriptType": "Util_UnpackLimits",
+        "usedTypescriptType": "Util_UnpackLimits",
+        "usedStructName": "util.UnpackLimits",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "bytesLeft",
+        "jsonName": "bytesLeft",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "entriesLeft",
+        "jsonName": "entriesLeft",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "reserve",
+        "jsonName": "reserve",
+        "goType": "DiskReserve",
+        "typescriptType": "Util_DiskReserve",
+        "usedTypescriptType": "Util_DiskReserve",
+        "usedStructName": "util.DiskReserve",
+        "required": false,
+        "public": false,
+        "comments": []
+      }
+    ],
+    "comments": []
   },
   {
     "filepath": "../internal/util/useragent.go",

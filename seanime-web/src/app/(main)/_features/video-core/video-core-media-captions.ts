@@ -3,7 +3,8 @@ import { getDefaultSubtitleTrackNumber } from "@/app/(main)/_features/video-core
 import { VideoCore_VideoSubtitleTrack, VideoCoreSettings } from "@/app/(main)/_features/video-core/video-core.atoms"
 import { logger } from "@/lib/helpers/debug"
 import { detectTrackLanguage } from "@/lib/helpers/language"
-import { CaptionsRenderer, ParsedCaptionsResult, parseText, VTTCue, VTTRegion } from "media-captions"
+import { CaptionsRenderer, ParsedCaptionsResult, VTTCue, VTTRegion } from "media-captions"
+import { parseCaptions, unescapeCueText } from "./video-core-caption-text"
 import "media-captions/styles/captions.css"
 import "media-captions/styles/regions.css"
 
@@ -282,11 +283,11 @@ export class MediaCaptionsManager extends EventTarget {
             loaded: false,
             loadFn: async () => {
                 // short circuit for vtt content
-                if (track.content && track.type === "vtt") return await parseText(track.content)
+                if (track.content && track.type === "vtt") return await parseCaptions(track.content)
                 const vttContent = await this.fetchAndConvertToVTT(track.src, track.content)
                 if (!vttContent) return null
                 track.content = vttContent
-                return await parseText(vttContent)
+                return await parseCaptions(vttContent)
             },
         })
 
@@ -345,7 +346,7 @@ export class MediaCaptionsManager extends EventTarget {
 
         // Render each active cue
         activeCues.forEach((cue) => {
-            const text = cue.text
+            const text = unescapeCueText(cue.text)
             if (!text) return
 
             context.save()
@@ -636,11 +637,11 @@ export class MediaCaptionsManager extends EventTarget {
                     loaded: false,
                     loadFn: async () => {
                         // short circuit for vtt content
-                        if (track.content && track.type === "vtt") return await parseText(track.content)
+                        if (track.content && track.type === "vtt") return await parseCaptions(track.content)
                         const vttContent = await this.fetchAndConvertToVTT(track.src, track.content)
                         if (!vttContent) return null
                         track.content = vttContent
-                        return await parseText(vttContent)
+                        return await parseCaptions(vttContent)
                     },
                 })
 

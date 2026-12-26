@@ -26,6 +26,7 @@ const (
 	videoProxyUserAgent      = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36"
 	videoProxyHLSKeyQueryKey = "hlsKey"
 	videoProxyMaxHLSKeyBytes = 64 * 1024
+	maxHLSPlaylistBytes      = 32 << 20
 )
 
 type videoProxy struct {
@@ -267,7 +268,7 @@ func (h *Handler) VideoProxy(c echo.Context) (err error) {
 	// HLS Playlist
 	//log.Debug().Str("url", url).Msg("proxy: Processing HLS playlist")
 
-	bodyBytes, readErr := io.ReadAll(resp.Body)
+	bodyBytes, readErr := util.ReadAllLimited(resp.Body, maxHLSPlaylistBytes)
 	if readErr != nil {
 		log.Error().Err(readErr).Str("url", rawURL).Msg("proxy: Error reading HLS response body")
 		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to read HLS playlist")

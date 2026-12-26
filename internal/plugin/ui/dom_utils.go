@@ -165,6 +165,17 @@ func isDangerousAttributeValue(name, value string) bool {
 	return false
 }
 
+func isDangerousPropertyValue(name string, value any) bool {
+	switch typed := value.(type) {
+	case nil, bool, int64, float64:
+		return false
+	case string:
+		return isDangerousAttributeValue(name, typed)
+	default:
+		return isLinkAttribute(name)
+	}
+}
+
 func hasPrefixCaseInsensitive(s, prefix string) bool {
 	if len(s) < len(prefix) {
 		return false

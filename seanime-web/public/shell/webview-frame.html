@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Plugin webview</title>
+<script>
+window.addEventListener("message", function receive(event) {
+    if (event.source !== window.parent || !event.data || event.data.type !== "seanime-webview-document") return
+    document.open()
+    document.write(event.data.html)
+    document.close()
+})
+</script>

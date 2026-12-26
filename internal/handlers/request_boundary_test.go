@@ -34,3 +34,26 @@ func TestClientIPIgnoresForgedForwardedEntries(t *testing.T) {
 		})
 	}
 }
+
+func TestForwardedHostNeedsATrustedProxy(t *testing.T) {
+	security.SetRequestBoundaryConfig([]string{"10.0.0.0/8"}, "")
+	t.Cleanup(func() { security.SetRequestBoundaryConfig(nil, "") })
+
+	for name, tc := range map[string]struct {
+		remote       string
+		host, scheme string
+	}{
+		"trusted proxy":  {"10.0.0.1:1", "forwarded.example", "https"},
+		"untrusted peer": {"203.0.113.1:1", "seanime.example", "http"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "http://seanime.example/", nil)
+			req.RemoteAddr = tc.remote
+			req.Header.Set("X-Forwarded-Host", "forwarded.example")
+			req.Header.Set("X-Forwarded-Proto", "https")
+			view := createRequestBoundaryView(req)
+			require.Equal(t, tc.host, view.hostname)
+			require.Equal(t, tc.scheme, view.scheme)
+		})
+	}
+}

@@ -1,6 +1,7 @@
 package chapter_downloader
 
 import (
+	"archive/zip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -215,4 +216,27 @@ func TestWriteAndReadCBZWithMetadata(t *testing.T) {
 		require.Greater(t, pos, last, "%s is out of schema order", element)
 		last = pos
 	}
+}
+
+func TestReadCBZIgnoresAnOversizedComicInfo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chapter.cbz")
+	file, err := os.Create(path)
+	require.NoError(t, err)
+	writer := zip.NewWriter(file)
+	for name, content := range map[string]string{
+		"001.png":         "page",
+		ComicInfoFilename: "<ComicInfo><Title>" + strings.Repeat("x", maxComicInfoBytes) + "</Title></ComicInfo>",
+	} {
+		entry, err := writer.Create(name)
+		require.NoError(t, err)
+		_, err = entry.Write([]byte(content))
+		require.NoError(t, err)
+	}
+	require.NoError(t, writer.Close())
+	require.NoError(t, file.Close())
+
+	entries, info, err := ReadCBZ(path)
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	require.Nil(t, info)
 }

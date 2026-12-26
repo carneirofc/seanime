@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"seanime/internal/util"
 	"strconv"
 	"strings"
 	"time"
@@ -78,6 +79,8 @@ var gatewayClient = &http.Client{
 // solve in Camoufox can take tens of seconds.
 const defaultGatewayTimeout = 90 * time.Second
 
+const maxGatewayResponseBytes = 256 << 20
+
 // Do replays r through the gateway unconditionally and returns the upstream response.
 // Redirects are not followed, so the caller's http.Client applies its own redirect
 // policy and every hop goes through the gateway again.
@@ -146,7 +149,7 @@ func Do(r *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("%w: %v", ErrGateway, err)
 	}
 	defer func() { _ = gwResp.Body.Close() }()
-	gwBody, err := io.ReadAll(gwResp.Body)
+	gwBody, err := util.ReadAllLimited(gwResp.Body, maxGatewayResponseBytes)
 	if err != nil {
 		return nil, fmt.Errorf("%w: read response: %v", ErrGateway, err)
 	}

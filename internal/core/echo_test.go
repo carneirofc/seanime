@@ -136,3 +136,25 @@ func TestUntrustedContentCannotRunScript(t *testing.T) {
 		}
 	}
 }
+
+func TestGatedBundleIgnoresPathSpelling(t *testing.T) {
+	const marker = "app bundle"
+	distFS := fstest.MapFS{
+		"index.html":         {Data: []byte(marker)},
+		"static/js/index.js": {Data: []byte(marker)},
+	}
+	e := echo.New()
+	e.Use(webBundleGateMiddleware(newGateTestApp(t, true), nil), webBundleFilesMiddleware(distFS))
+
+	for _, target := range []string{
+		"/", "/index.html", "/static/js/index.js", "//index.html", "/shell/../index.html",
+		"/api/../index.html", "/%61pi", "/%61pi/x", "/%61pi/../static/js/index.js", "/%65vents/../index.html",
+	} {
+		req := httptest.NewRequest(http.MethodGet, "http://seanime.example"+target, nil)
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+		if strings.Contains(rec.Body.String(), marker) {
+			t.Errorf("GET %s served the app bundle without a session", target)
+		}
+	}
+}

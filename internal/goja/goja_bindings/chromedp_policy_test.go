@@ -23,6 +23,22 @@ func TestBrowserURLPolicy(t *testing.T) {
 	require.Error(t, validateBrowserURL("http://127.0.0.1:8080/"))
 }
 
+func TestBrowserNeedsTheExecCapabilityInStrictMode(t *testing.T) {
+	t.Cleanup(func() {
+		security.SetSecureMode("")
+		security.SetCapabilities(nil, false)
+	})
+	browsers := &ChromeDP{browsers: make(map[string]*Browser)}
+
+	security.SetSecureMode(security.SecureModeStrict)
+	security.SetCapabilities(nil, true)
+	_, err := browsers.createBrowser(chromeOptions{})
+	require.ErrorContains(t, err, "exec")
+
+	security.SetCapabilities([]string{security.CapabilityExec}, true)
+	require.NoError(t, validateBrowserLaunch())
+}
+
 func TestCDPCommandPolicy(t *testing.T) {
 	require.NoError(t, validateCDPCommand("Network.setUserAgentOverride", nil))
 	require.NoError(t, validateCDPCommand("Browser.getVersion", nil))

@@ -78,7 +78,8 @@ func (m *Manager) PlayNakamaStream(ctx context.Context, opts PlayNakamaStreamOpt
 
 	stream := &Nakama{
 		httpBaseStream: httpBaseStream{
-			streamUrl: opts.StreamUrl,
+			streamUrl:  opts.StreamUrl,
+			httpClient: ownServerClient,
 			requestHeaders: http.Header{
 				"X-Seanime-Nakama-Token": []string{opts.NakamaHostPassword},
 			},

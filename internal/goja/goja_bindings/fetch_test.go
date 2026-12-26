@@ -94,6 +94,27 @@ func TestFetchRedirectOptions(t *testing.T) {
 	}
 }
 
+func TestFetchRedirectStaysWithinAllowedDomains(t *testing.T) {
+	var contacts atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { contacts.Add(1) }))
+	defer other.Close()
+	allowed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	}))
+	defer allowed.Close()
+
+	owner := newTestVM(t)
+	fetch := BindFetch("", owner.Runtime, owner, []string{allowed.URL})
+	defer fetch.Close()
+	val, err := owner.Runtime.RunString(fmt.Sprintf(`fetch(%q)`, allowed.URL))
+	require.NoError(t, err)
+
+	promise := requirePromise(t, val)
+	awaitPromiseState(t, owner, promise, goja.PromiseStateRejected)
+	require.Contains(t, promise.Result().String(), "network access denied")
+	require.Zero(t, contacts.Load())
+}
+
 func TestFetchKeepsWorkingAfterAResponsePanics(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))

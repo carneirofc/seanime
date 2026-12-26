@@ -102,6 +102,10 @@ func credentialGuardKey(req *http.Request) string {
 	if !addr.IsValid() || addr.IsLoopback() {
 		return ""
 	}
+	return clientNetwork(addr)
+}
+
+func clientNetwork(addr netip.Addr) string {
 	if addr.Is6() {
 		return netip.PrefixFrom(addr.WithZone(""), 64).Masked().String()
 	}

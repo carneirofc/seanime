@@ -30,6 +30,12 @@ type Config struct {
 		AccessAllowlist []string // Additional remote hosts/origins allowed through the passwordless API/events boundary
 		TrustedProxies  []string // Explicit reverse proxies allowed to supply forwarded client IP/host/proto headers
 		ExternalURL     string   // Canonical public URL used for proxy-aware secure cookies and request normalization
+		TrustedNetwork  bool     // Permits a non-loopback bind without OIDC login; never set it on a machine reachable from the internet
+
+		MaxUnpackedGiB      int
+		MaxUnpackedEntryGiB int
+		MinFreeDiskGiB      int
+
 		// Capabilities grants privileged actions that let a caller reach past the
 		// media library and touch the host: "exec", "filesystem", "extensions",
 		// "selfupdate", "nakama-host" (or "all" / "none"). Never derived from a
@@ -46,12 +52,12 @@ type Config struct {
 			ClientID         string
 			ClientSecret     string   // can be supplied via SEANIME_OIDC_CLIENT_SECRET instead of the config file
 			Scopes           []string // defaults to ["openid", "profile", "email"]
-			UsernameClaim    string   // ID-token claim matched against AllowedUsernames, defaults to "preferred_username"
+			UsernameClaim    string   // ID-token claim shown as the signed-in user's name, defaults to "preferred_username"
 			AllowedSubjects  []string // stable `sub` claim values; survives username changes at the IdP
-			AllowedUsernames []string // matched case-insensitively against UsernameClaim (falls back to "email")
+			AllowedUsernames []string // no longer admits anyone; kept so that an old config gets an explanation
 			ProviderName     string   // display name for the login button, defaults to "SSO"
-			SessionTTLDays   int      // sliding session expiry, defaults to 30
-			SessionMaxDays   int      // absolute session lifetime cap, defaults to 90
+			SessionTTLDays   int      // sliding session expiry, defaults to 7
+			SessionMaxDays   int      // absolute session lifetime cap, defaults to 30
 			AllowInsecure    bool     // dev only: permits http ExternalURL and non-__Host- cookies
 		}
 	}
@@ -202,14 +208,11 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, error) 
 	viper.SetDefault("server.oidc.scopes", []string{"openid", "profile", "email"})
 	viper.SetDefault("server.oidc.usernameClaim", "preferred_username")
 	viper.SetDefault("server.oidc.providerName", "SSO")
-	viper.SetDefault("server.oidc.sessionTTLDays", 30)
-	viper.SetDefault("server.oidc.sessionMaxDays", 90)
-	// Allow the OIDC client secret to be supplied via the environment instead of the config file
-	_ = viper.BindEnv("server.oidc.clientSecret", "SEANIME_OIDC_CLIENT_SECRET")
+	viper.SetDefault("server.oidc.sessionTTLDays", 7)
+	viper.SetDefault("server.oidc.sessionMaxDays", 30)
 	viper.SetDefault("stealth.url", stealth.DefaultURL)
 	viper.SetDefault("stealth.extensionMode", string(stealth.ModeFallback))
 	_ = viper.BindEnv("stealth.url", "SEANIME_STEALTH_URL")
-	_ = viper.BindEnv("stealth.token", "SEANIME_STEALTH_TOKEN")
 
 	// Create and populate the config file if it doesn't exist
 	if err = createConfigFile(configPath); err != nil {
@@ -220,6 +223,8 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, error) 
 	if err := viper.ReadInConfig(); err != nil {
 		return nil, err
 	}
+
+	keepEnvSecretsOutOfFile()
 
 	// Check if host or port have been overridden and differ from config file
 	existingHost := viper.GetString("server.host")
@@ -264,9 +269,11 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, error) 
 		return nil, err
 	}
 
+	applyEnvSecrets(cfg)
+
 	// Update the config if the version has changed
 	if err := updateVersion(cfg, options); err != nil {
-		return nil, err
+		logger.Warn().Err(err).Msg("app: Could not write config.toml, continuing with the values read from it")
 	}
 
 	// Before expanding the values, check if we need to override the working directory
@@ -286,6 +293,7 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, error) 
 		_ = viper.WriteConfig()
 		_ = viper.ReadInConfig()
 		_ = viper.Unmarshal(cfg)
+		applyEnvSecrets(cfg)
 		expandEnvironmentValues(cfg, cfg.Data.AppDataDir)
 	}
 
@@ -300,6 +308,28 @@ func NewConfig(options *ConfigOptions, logger *zerolog.Logger) (*Config, error) 
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+var envSecretVariables = map[string]string{
+	"server.oidc.clientsecret": "SEANIME_OIDC_CLIENT_SECRET",
+	"stealth.token":            "SEANIME_STEALTH_TOKEN",
+}
+
+func keepEnvSecretsOutOfFile() {
+	for key, variable := range envSecretVariables {
+		if os.Getenv(variable) != "" && viper.IsSet(key) {
+			viper.Set(key, "")
+		}
+	}
+}
+
+func applyEnvSecrets(cfg *Config) {
+	if secret := os.Getenv(envSecretVariables["server.oidc.clientsecret"]); secret != "" {
+		cfg.Server.Oidc.ClientSecret = secret
+	}
+	if token := os.Getenv(envSecretVariables["stealth.token"]); token != "" {
+		cfg.Stealth.Token = token
+	}
+}
 
 // IsOidcMode reports whether OIDC login is configured. While OIDC is active the
 // server password is ignored entirely and browser access requires an IdP session.
@@ -386,6 +416,38 @@ func setWorkingDirEnv(useBinaryPath bool) error {
 	return nil
 }
 
+const (
+	maxLimitGiB    = 1 << 20
+	diskReserveOff = -1
+)
+
+func (cfg *Config) unpackLimits() util.UnpackLimits {
+	return util.UnpackLimits{
+		Bytes:        int64(cfg.Server.MaxUnpackedGiB) << 30,
+		EntryBytes:   int64(cfg.Server.MaxUnpackedEntryGiB) << 30,
+		ReserveBytes: int64(cfg.Server.MinFreeDiskGiB) << 30,
+	}
+}
+
+func (cfg *Config) validateUnpackLimits() error {
+	for _, setting := range []struct {
+		name            string
+		value, smallest int
+	}{
+		{"server.maxUnpackedGiB", cfg.Server.MaxUnpackedGiB, 0},
+		{"server.maxUnpackedEntryGiB", cfg.Server.MaxUnpackedEntryGiB, 0},
+		{"server.minFreeDiskGiB", cfg.Server.MinFreeDiskGiB, diskReserveOff},
+	} {
+		if setting.value < setting.smallest || setting.value > maxLimitGiB {
+			return errInvalidConfigValue(setting.name, fmt.Sprintf("must be from %d to %d; 0 is the default", setting.smallest, maxLimitGiB))
+		}
+	}
+	if limits := cfg.unpackLimits().WithDefaults(); limits.EntryBytes > limits.Bytes {
+		return errInvalidConfigValue("server.maxUnpackedEntryGiB", "must not be larger than server.maxUnpackedGiB")
+	}
+	return nil
+}
+
 // validateConfig checks if the config values are valid
 func validateConfig(cfg *Config, logger *zerolog.Logger) error {
 	if cfg.Server.Host == "" {
@@ -459,21 +521,12 @@ func validateConfig(cfg *Config, logger *zerolog.Logger) error {
 		if !cfg.IsOidcMode() {
 			return errInvalidConfigValue("server.oidc", "issuerURL, clientID and clientSecret must all be set to enable OIDC login")
 		}
-		if cfg.Server.ExternalURL == "" {
-			return errInvalidConfigValue("server.externalURL", "must be set when OIDC login is enabled (used to derive the redirect URI)")
-		}
-		if !oidc.AllowInsecure && !strings.HasPrefix(cfg.Server.ExternalURL, "https://") {
-			return errInvalidConfigValue("server.externalURL", "must use https:// when OIDC login is enabled (set server.oidc.allowInsecure for local development)")
-		}
-		if len(oidc.AllowedSubjects) == 0 && len(oidc.AllowedUsernames) == 0 {
-			return errInvalidConfigValue("server.oidc", "at least one of allowedSubjects or allowedUsernames must be set; refusing to admit every IdP account")
-		}
-		if oidc.SessionTTLDays <= 0 {
-			return errInvalidConfigValue("server.oidc.sessionTTLDays", "must be positive")
-		}
-		if oidc.SessionMaxDays < oidc.SessionTTLDays {
-			return errInvalidConfigValue("server.oidc.sessionMaxDays", "cannot be lower than sessionTTLDays")
-		}
+	}
+	if err := validateExposure(cfg); err != nil {
+		return err
+	}
+	if err := cfg.validateUnpackLimits(); err != nil {
+		return err
 	}
 
 	if cfg.Server.Tls.Enabled {

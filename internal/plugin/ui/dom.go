@@ -719,6 +719,10 @@ func (d *DOMManager) assignDOMElementMethods(elementObj *goja.Object, elementId 
 			panic(d.ctx.vm.NewTypeError(ScriptManipulationError))
 		}
 
+		if isDangerousPropertyValue(name, value) && !d.unsafeScriptManipulation {
+			d.throwAndUnload(ScriptManipulationError)
+		}
+
 		// If setting innerHTML or outerHTML, check the value for dangerous content
 		nameLower := strings.ToLower(name)
 		if (nameLower == "innerhtml" || nameLower == "outerhtml") && !d.unsafeScriptManipulation {

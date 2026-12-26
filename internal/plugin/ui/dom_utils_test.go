@@ -133,6 +133,31 @@ func TestIsDangerousProperty(t *testing.T) {
 	}
 }
 
+func TestIsDangerousPropertyValue(t *testing.T) {
+	tests := []struct {
+		name     string
+		propName string
+		value    any
+		expected bool
+	}{
+		{"Script Href", "href", "javascript:alert(1)", true},
+		{"Script Action", "formAction", "java\nscript:alert(1)", true},
+		{"Array Becomes String", "href", []any{"javascript:alert(1)"}, true},
+		{"Web Href", "href", "https://example.com", false},
+		{"Text", "textContent", "javascript: an introduction", false},
+		{"Number", "tabIndex", int64(1), false},
+		{"Cleared Href", "href", nil, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isDangerousPropertyValue(tt.propName, tt.value); got != tt.expected {
+				t.Errorf("isDangerousPropertyValue(%q, %v) = %v, want %v", tt.propName, tt.value, got, tt.expected)
+			}
+		})
+	}
+}
+
 func TestContainsDangerousCSS(t *testing.T) {
 	tests := []struct {
 		name     string

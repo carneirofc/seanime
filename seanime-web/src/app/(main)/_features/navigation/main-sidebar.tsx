@@ -24,7 +24,8 @@ import { Modal } from "@/components/ui/modal"
 import { VerticalMenu, VerticalMenuItem } from "@/components/ui/vertical-menu"
 import { openTab } from "@/lib/helpers/browser"
 import { usePathname, useRouter } from "@/lib/navigation"
-import { ANILIST_PIN_URL, getAnilistAuthorizeUrl } from "@/lib/server/config"
+import { markAnilistLoginStarted, startAnilistLogin } from "@/lib/server/anilist-login"
+import { ANILIST_PIN_URL } from "@/lib/server/config"
 import { TORRENT_CLIENT, TORRENT_PROVIDER } from "@/lib/server/settings"
 import { WSEvents } from "@/lib/server/ws-events"
 import { useThemeSettings } from "@/lib/theme/theme-hooks"
@@ -612,7 +613,7 @@ function SidebarUser({ isCollapsed, expandedSidebar, onLogout }: { isCollapsed: 
                             {
                                 iconType: FiLogIn,
                                 name: "Login",
-                                onClick: () => openTab(getAnilistAuthorizeUrl(serverStatus?.anilistClientId)),
+                                onClick: () => openTab(startAnilistLogin(serverStatus?.anilistClientId)),
                             },
                         ]}
                     />
@@ -741,6 +742,7 @@ function SidebarUser({ isCollapsed, expandedSidebar, onLogout }: { isCollapsed: 
                         }))}
                         onSubmit={data => {
                             setLoggingIn(true)
+                            markAnilistLoginStarted()
                             router.push("/auth/callback#access_token=" + data.token.trim())
                             setLoginModal(false)
                             setLoggingIn(false)

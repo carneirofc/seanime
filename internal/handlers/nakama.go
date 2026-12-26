@@ -313,8 +313,11 @@ func (h *Handler) HandleNakamaHostTorrentstreamServeStream(c echo.Context) error
 	return nil
 }
 
+const maxDebridURLResponseBytes = 1 << 20
+
 var videoProxyClient = &http.Client{
 	Transport: &http.Transport{
+		DialContext:         security.HardenedDialContext(30*time.Second, 30*time.Second),
 		MaxIdleConns:        100,
 		MaxIdleConnsPerHost: 10,
 		IdleConnTimeout:     90 * time.Second,
@@ -438,11 +441,7 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 		// Add Nakama password for authentication
 		req.Header.Set("X-Seanime-Nakama-Token", h.App.Settings.GetNakama().RemoteServerPassword)
 
-		client := &http.Client{
-			Timeout: 30 * time.Second,
-		}
-
-		resp, err := client.Do(req)
+		resp, err := security.HardenedClient(30 * time.Second).Do(req)
 		if err != nil {
 			h.App.Logger.Error().Err(err).Str("url", urlEndpoint).Msg("nakama: Failed to get debrid stream URL")
 			return echo.NewHTTPError(http.StatusBadGateway, "failed to get stream URL")
@@ -462,7 +461,7 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 		}
 
 		var urlResp urlResponse
-		body, err := io.ReadAll(resp.Body)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxDebridURLResponseBytes))
 		if err != nil {
 			h.App.Logger.Error().Err(err).Msg("nakama: Failed to read debrid URL response")
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to read response")
@@ -525,6 +524,7 @@ func (h *Handler) HandleNakamaProxyStream(c echo.Context) error {
 
 	client := &http.Client{
 		Transport: &http.Transport{
+			DialContext:         security.HardenedDialContext(30*time.Second, 30*time.Second),
 			MaxIdleConns:        10,
 			MaxIdleConnsPerHost: 2,
 			IdleConnTimeout:     30 * time.Second,

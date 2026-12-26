@@ -613,10 +613,20 @@ function WebviewIframe({ webview, onUpdatePosition, onClose }: WebviewIframeProp
         }
     }, [isDragging, onUpdatePosition, webview.webviewId])
 
-    // Tell the plugin that the webview is loaded
-    const handleIframeLoaded = () => {
+    const frameHoldingPluginDocument = React.useRef<Window | null>(null)
+
+    const handlePluginDocumentLoaded = () => {
         log.info("Loaded iframe webview", webview.webviewId)
         sendWebviewLoadedEvent({ slot: webview.slot }, webview.extensionId)
+    }
+
+    const handleIframeLoaded = () => {
+        const frame = iframeRef.current?.contentWindow
+        const isEmptyFrame = !!frame && frameHoldingPluginDocument.current !== frame
+        if (!isEmptyFrame) return handlePluginDocumentLoaded()
+
+        frameHoldingPluginDocument.current = frame
+        frame.postMessage({ type: "seanime-webview-document", html: webview.src }, "*")
     }
 
     const { width: iframeWidth } = useMeasureElement(iframeRef, [webview.options?.hidden])
@@ -647,9 +657,10 @@ function WebviewIframe({ webview, onUpdatePosition, onClose }: WebviewIframeProp
             />}
 
             <iframe
+                key={webview.token}
                 ref={iframeRef}
                 id={`webview-${webview.webviewId}`}
-                srcDoc={webview.src}
+                src="/shell/webview-frame.html"
                 sandbox="allow-scripts allow-forms"
                 style={buildStyles}
                 onLoad={handleIframeLoaded}

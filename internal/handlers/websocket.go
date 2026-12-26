@@ -24,16 +24,19 @@ func (h *Handler) webSocketEventHandler(c echo.Context) error {
 		return c.JSON(http.StatusTooManyRequests, NewErrorResponse(errTooManyRequests))
 	}
 
+	sessionID := uint(0)
 	if h.App.IsOidcMode() {
 		// The session cookie rides along on the websocket upgrade request;
 		// no query-param token is involved in OIDC mode.
-		if _, ok := h.resolveServerSession(req); !ok {
+		session, ok := h.resolveServerSession(req)
+		if !ok {
 			authKey := authFailureRateLimitKey(req)
 			if !authFailureRateLimits.allow(authKey, maxAuthFailuresPerWindow, authFailureWindow) {
 				return c.JSON(http.StatusTooManyRequests, NewErrorResponse(errTooManyAuthenticationAttempts))
 			}
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		}
+		sessionID = session.ID
 		authFailureRateLimits.reset(authFailureRateLimitKey(req))
 	} else if h.App.Config.Server.Password != "" {
 		// When a server password is set, require auth via query param -- a browser
@@ -84,6 +87,10 @@ func (h *Handler) webSocketEventHandler(c echo.Context) error {
 		return err
 	}
 	defer ws.Close()
+	ws.SetReadLimit(maxClientEventBytes)
+	if sessionID != 0 {
+		defer h.bindEventStream(sessionID, ws)()
+	}
 
 	// Get connection ID from query parameter
 	id := contextClientId
@@ -109,7 +116,7 @@ func (h *Handler) webSocketEventHandler(c echo.Context) error {
 			} else {
 				h.App.Logger.Debug().Str("id", id).Msg("ws: Client disconnection")
 			}
-			h.App.WSEventManager.RemoveConn(id)
+			h.App.WSEventManager.RemoveConn(ws)
 			break
 		}
 

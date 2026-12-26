@@ -3012,6 +3012,15 @@ export type MemoryStatsResponse = {
 }
 
 /**
+ * - Filepath: internal/handlers/oidc_auth.go
+ * - Filename: oidc_auth.go
+ * - Package: handlers
+ */
+export type OidcLogoutResult = {
+    providerLogoutUrl: string
+}
+
+/**
  * - Filepath: internal/handlers/docs.go
  * - Filename: docs.go
  * - Package: handlers

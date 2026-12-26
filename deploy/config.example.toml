@@ -20,12 +20,20 @@ port = 43211
 # client IPs and rate limits are accurate. Set this to your proxy's address; in
 # Docker use the proxy container's IP or the internal network subnet.
 # REQUIRED when OIDC is configured: the server refuses to start without it, since
-# otherwise every client IP is whatever the caller claims. Override for local
-# development with server.oidc.allowInsecure.
+# otherwise all clients share the proxy's address for rate limiting. Ranges wider
+# than /8 (IPv4) or /16 (IPv6) are refused. Override for local development with
+# server.oidc.allowInsecure.
 trustedproxies = ["127.0.0.1"]
 
-# Canonical public URL. Required for OIDC redirects and proxy-aware secure cookies.
+# Canonical public URL: an https:// origin without a path. Required for OIDC redirects
+# and proxy-aware secure cookies. The server refuses to start when this is set and
+# [server.oidc] is not.
 externalurl = "https://seanime.example.com"
+
+# Only for a private network without OIDC: permits a bind address other than loopback.
+# Anyone who can connect then has the access the server password gives. Never set it on
+# a machine that is reachable from the internet.
+# trustednetwork = false
 
 # Privileged capabilities. These are the actions that reach past the media library
 # and touch the host, so they are granted here and nowhere else — no source address,
@@ -44,32 +52,48 @@ externalurl = "https://seanime.example.com"
 #   "nakama-host" serve the peer-to-peer host endpoints, which authenticate with
 #                 their own shared password instead of the session.
 #
-# Use "all" or "none" as shorthands. A local desktop install with no proxy, no
-# external URL and no OIDC defaults to "all"; anything else defaults to "none".
+# "none" is a shorthand; "all" is refused while OIDC is configured. A local desktop
+# install with no proxy, no external URL and no OIDC defaults to "all"; anything else
+# defaults to "none".
 # capabilities = ["filesystem"]
 
 # With OIDC active, secure mode defaults to "strict", which additionally confines
 # outbound fetches to publicly routable addresses so a compromised session cannot
-# reach internal services. Set "hardened" or "lax" only if you understand the
-# tradeoff; privileged actions are governed by capabilities above, not by this.
+# reach internal services. "hardened" is allowed; "lax" is refused while OIDC is
+# configured. Privileged actions are governed by capabilities above, not by this.
 # securemode = "strict"
+
+# Limits for unpacking an archive (debrid, plugin or release update), in GiB. A small
+# archive can expand enormously.
+#
+#   minfreediskgib       free space that unpacking and manga uploads leave on the
+#                        destination volume. On Kubernetes, set it above the kubelet's
+#                        eviction threshold (by default 10% of the node's file system).
+#                        -1 switches it off.
+#   maxunpackedgib       what one archive may unpack to. The default fits a season of
+#                        Blu-ray remuxes.
+#   maxunpackedentrygib  what one file in it may unpack to: half of maxunpackedgib unless set.
+# minfreediskgib = 2
+# maxunpackedgib = 256
+# maxunpackedentrygib = 128
 
 [server.oidc]
 issuerurl = "https://idp.example.com"       # discovery at <issuer>/.well-known/openid-configuration
 clientid = "seanime"
 # Prefer the SEANIME_OIDC_CLIENT_SECRET environment variable over storing the
-# secret here. Leave this unset when using the env var.
+# secret here. The server never writes the variable's value into this file.
 # clientsecret = ""
 
-# At least one of allowedsubjects / allowedusernames MUST be set — the server
-# refuses to start with an empty allowlist. Prefer subjects (stable across renames).
+# The `sub` claim of every account to admit. The server refuses to start without one.
+# Usernames and email addresses do not admit anyone, because an account can change them
+# or take over someone else's. To find a sub, sign in once: the refusal is logged with it.
+# Removing an entry ends that account's sessions at the next restart.
 allowedsubjects = ["248289761001"]
-allowedusernames = ["your-username"]
 
-# usernameclaim = "preferred_username"      # default; falls back to "email"
+# usernameclaim = "preferred_username"      # name shown in the UI; falls back to "email"
 # providername = "SSO"                      # login button label
-# sessionttldays = 30                       # sliding expiry
-# sessionmaxdays = 90                       # absolute cap
+# sessionttldays = 7                        # sliding expiry
+# sessionmaxdays = 30                       # absolute cap
 
 # TLS is terminated at the reverse proxy, so the built-in server runs plain HTTP
 # on the internal network. The self-signed [server.tls] block is a fallback only.

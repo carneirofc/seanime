@@ -179,6 +179,10 @@ func (c *ChromeDP) NewBrowser(call goja.FunctionCall) goja.Value {
 }
 
 func (c *ChromeDP) createBrowser(opts chromeOptions) (*Browser, error) {
+	if err := validateBrowserLaunch(); err != nil {
+		return nil, err
+	}
+
 	allocOpts := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.Flag("headless", opts.Headless),
 	)

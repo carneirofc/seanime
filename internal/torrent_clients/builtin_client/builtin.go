@@ -10,6 +10,7 @@ import (
 	"seanime/internal/database/db"
 	"seanime/internal/database/models"
 	"seanime/internal/util"
+	"seanime/internal/util/torrentutil"
 	"sort"
 	"strings"
 	"sync"
@@ -186,6 +187,8 @@ func New(opts *NewClientOptions) (*Client, error) {
 		cfg.EstablishedConnsPerTorrent = opts.MaxConnections
 	}
 
+	torrentutil.ApplyEgressPolicy(cfg)
+
 	inner, err := anacrolix.NewClient(cfg)
 	if err != nil {
 		_ = pc.Close()
@@ -292,7 +295,7 @@ func (c *Client) AddMagnet(magnet, destination string) (*anacrolix.Torrent, erro
 	if err := os.MkdirAll(destination, 0755); err != nil {
 		return nil, fmt.Errorf("create destination: %w", err)
 	}
-	spec, err := anacrolix.TorrentSpecFromMagnetUri(magnet)
+	spec, err := torrentutil.SpecFromMagnet(magnet)
 	if err != nil {
 		return nil, fmt.Errorf("parse magnet: %w", err)
 	}
@@ -348,7 +351,7 @@ func (c *Client) addPersisted(item *models.LocalTorrent) (*anacrolix.Torrent, er
 		return nil, nil
 	}
 
-	spec, err := anacrolix.TorrentSpecFromMagnetUri(item.Magnet)
+	spec, err := torrentutil.SpecFromMagnet(item.Magnet)
 	if err != nil {
 		return nil, fmt.Errorf("parse persisted magnet: %w", err)
 	}

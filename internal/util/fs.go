@@ -147,6 +147,10 @@ func normalizeComparablePath(input string) (string, error) {
 }
 
 func looksLikeWindowsPath(input string) bool {
+	if runtime.GOOS != "windows" && strings.HasPrefix(input, "/") {
+		return false
+	}
+
 	if len(input) >= 2 && input[1] == ':' {
 		return true
 	}
@@ -232,8 +236,14 @@ func UnzipFile(src, dest string) error {
 	}
 	defer os.RemoveAll(extractedDir)
 
+	budget := NewServerUnpackBudget(extractedDir)
+
 	// Iterate through the files in the archive
 	for _, f := range r.File {
+		if err := budget.AddEntry(f.Name); err != nil {
+			return err
+		}
+
 		mode := f.Mode()
 		if mode&os.ModeSymlink != 0 || (!mode.IsRegular() && !f.FileInfo().IsDir()) {
 			return fmt.Errorf("%w: %s", ErrUnsupportedArchiveEntry, f.Name)
@@ -266,7 +276,7 @@ func UnzipFile(src, dest string) error {
 		}
 
 		// Copy the file from the archive to the destination
-		err = CopyAndClose(outFile, rc)
+		err = budget.CopyAndClose(outFile, rc)
 		_ = rc.Close()
 
 		if err != nil {
@@ -316,6 +326,8 @@ func UnrarFile(src, dest string) error {
 	}
 	defer os.RemoveAll(extractedDir)
 
+	budget := NewServerUnpackBudget(extractedDir)
+
 	// Iterate through the files in the archive
 	for {
 		header, err := r.Next()
@@ -324,6 +336,9 @@ func UnrarFile(src, dest string) error {
 		}
 		if err != nil {
 			return fmt.Errorf("failed to get next file in archive: %w", err)
+		}
+		if err := budget.AddEntry(header.Name); err != nil {
+			return err
 		}
 
 		fpath, err := ResolveArchiveEntryPath(extractedDir, header.Name)
@@ -348,7 +363,7 @@ func UnrarFile(src, dest string) error {
 		}
 
 		// Copy the file from the archive to the destination
-		if err := CopyAndClose(outFile, r); err != nil {
+		if err := budget.CopyAndClose(outFile, r); err != nil {
 			return fmt.Errorf("failed to copy file: %w", err)
 		}
 	}

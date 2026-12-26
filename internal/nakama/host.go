@@ -14,11 +14,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		return true // Allow connections from any origin
-	},
-}
+var upgrader = websocket.Upgrader{}
 
 // buildRoomHostWsURL constructs the WebSocket URL with properly escaped parameters
 func buildRoomHostWsURL(baseURL, password, version string) (string, error) {
@@ -141,6 +137,7 @@ func (m *Manager) connectToRoomAsHost(room *Room) {
 		return
 	}
 
+	conn.SetReadLimit(maxPeerMessageBytes)
 	m.logger.Info().Str("roomId", room.ID).Msg("nakama: Connected to room as host")
 
 	// Store connection info (reuse hostConnection for simplicity)
@@ -337,6 +334,7 @@ func (m *Manager) reconnectToRoomAsHost(room *Room) {
 				}
 			}
 		} else {
+			conn.SetReadLimit(maxPeerMessageBytes)
 			// Success
 			m.logger.Info().Str("roomId", room.ID).Msg("nakama: Successfully reconnected to room as host")
 
@@ -482,6 +480,7 @@ func (m *Manager) HandlePeerConnection(w http.ResponseWriter, r *http.Request) {
 		m.logger.Error().Err(err).Msg("nakama: Failed to upgrade WebSocket connection")
 		return
 	}
+	conn.SetReadLimit(maxPeerMessageBytes)
 
 	username := r.Header.Get("X-Seanime-Nakama-Username")
 	// Generate a random username if username is not set (this shouldn't be the case because the peer will generate its own username)

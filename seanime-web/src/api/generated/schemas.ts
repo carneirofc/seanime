@@ -1823,6 +1823,11 @@ export const MemoryStatsResponseSchema = z.looseObject({
     numGoroutine: z.number(),
 })
 
+/** handlers.OidcLogoutResult — oidc_auth.go */
+export const OidcLogoutResultSchema = z.looseObject({
+    providerLogoutUrl: z.string(),
+})
+
 /** handlers.ServerAuthUser — status.go */
 export const ServerAuthUserSchema = z.looseObject({
     username: z.string(),

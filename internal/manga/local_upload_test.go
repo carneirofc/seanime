@@ -3,10 +3,13 @@ package manga
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	chapter_downloader "seanime/internal/manga/downloader"
 	manga_providers "seanime/internal/manga/providers"
+	"seanime/internal/util"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -182,6 +185,25 @@ func TestUploadLocalMangaArchiveRejectsBadArchives(t *testing.T) {
 		require.ErrorIs(t, err, ErrLocalMangaUploadUnsafeEntry)
 	})
 
+	t.Run("page larger than its header says", func(t *testing.T) {
+		_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
+			Series:   "Understated",
+			Filename: "chapter.cbz",
+			Source:   bytes.NewReader(buildZipDeclaringPageSize(t, 10)),
+		})
+		require.ErrorIs(t, err, zip.ErrFormat)
+		requireEmptyDir(t, filepath.Join(root, "Understated"))
+	})
+
+	t.Run("page header over the limit", func(t *testing.T) {
+		_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
+			Series:   "One Piece",
+			Filename: "chapter.cbz",
+			Source:   bytes.NewReader(buildZipDeclaringPageSize(t, maxLocalMangaPageSize+1)),
+		})
+		require.ErrorIs(t, err, ErrLocalMangaUploadTooLarge)
+	})
+
 	t.Run("invalid series name", func(t *testing.T) {
 		_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
 			Series:   "../escape",
@@ -194,6 +216,64 @@ func TestUploadLocalMangaArchiveRejectsBadArchives(t *testing.T) {
 	// A rejected upload must leave nothing behind.
 	requireNoStagingFiles(t, root)
 	require.NoDirExists(t, filepath.Join(root, "One Piece"))
+}
+
+func keepDiskFree(t *testing.T, reserve int64) {
+	t.Helper()
+	util.SetServerUnpackLimits(util.UnpackLimits{ReserveBytes: reserve})
+	t.Cleanup(func() { util.SetServerUnpackLimits(util.UnpackLimits{}) })
+}
+
+func TestUploadLocalMangaArchiveKeepsTheDiskReserve(t *testing.T) {
+	repository, root := newLocalMangaTestRepository(t)
+	keepDiskFree(t, 1<<62)
+
+	_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
+		Series:   "One Piece",
+		Filename: "Chapter 1.cbz",
+		Source:   bytes.NewReader(buildPageZip(t, "", 2)),
+	})
+	require.ErrorIs(t, err, util.ErrDiskReserve)
+	requireEmptyDir(t, root)
+}
+
+func TestWriteNormalizedCBZKeepsTheDiskReserve(t *testing.T) {
+	keepDiskFree(t, 1<<62)
+	archive := buildPageZip(t, "", 2)
+	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	chapter := &plannedChapter{filename: "Chapter 1.cbz", pages: reader.File}
+	err = writeNormalizedCBZ(filepath.Join(dir, chapter.filename), chapter, nil, util.NewServerDiskReserve(dir))
+	require.ErrorIs(t, err, util.ErrDiskReserve)
+	requireEmptyDir(t, dir)
+}
+
+func TestFailedUploadRemovesTheChaptersItAdded(t *testing.T) {
+	repository, root := newLocalMangaTestRepository(t)
+	seriesDir := filepath.Join(root, "One Piece")
+	writeLocalChapter(t, seriesDir, "Chapter 1.cbz", 1)
+	writeLocalChapter(t, seriesDir, "Chapter 9.cbz", 1)
+
+	_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
+		Series:    "One Piece",
+		Filename:  "volume.zip",
+		Overwrite: true,
+		Source: bytes.NewReader(buildZipWithBrokenPage(t, "Chapter 3/001.png", map[string][]byte{
+			"Chapter 1/001.png": pngBytes(t),
+			"Chapter 2/001.png": pngBytes(t),
+		})),
+	})
+	require.ErrorIs(t, err, zip.ErrFormat)
+
+	entries, err := os.ReadDir(seriesDir)
+	require.NoError(t, err)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	require.Equal(t, []string{"Chapter 1.cbz", "Chapter 9.cbz"}, names)
 }
 
 func TestUploadLocalMangaArchiveHonoursOverwrite(t *testing.T) {
@@ -335,6 +415,63 @@ func readZipEntryContents(t *testing.T, path string) zipContents {
 	}
 
 	return contents
+}
+
+func buildZipDeclaringPageSize(t *testing.T, declared uint64) []byte {
+	t.Helper()
+
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	writePageDeclaringSize(t, writer, "001.png", declared)
+	require.NoError(t, writer.Close())
+	return archive.Bytes()
+}
+
+func buildZipWithBrokenPage(t *testing.T, brokenPage string, pages map[string][]byte) []byte {
+	t.Helper()
+
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	for name, content := range pages {
+		entry, err := writer.Create(name)
+		require.NoError(t, err)
+		_, err = entry.Write(content)
+		require.NoError(t, err)
+	}
+	writePageDeclaringSize(t, writer, brokenPage, 10)
+	require.NoError(t, writer.Close())
+	return archive.Bytes()
+}
+
+func writePageDeclaringSize(t *testing.T, writer *zip.Writer, name string, declared uint64) {
+	t.Helper()
+
+	page := make([]byte, 1<<20)
+	var deflated bytes.Buffer
+	compressor, err := flate.NewWriter(&deflated, flate.BestCompression)
+	require.NoError(t, err)
+	_, err = compressor.Write(page)
+	require.NoError(t, err)
+	require.NoError(t, compressor.Close())
+
+	entry, err := writer.CreateRaw(&zip.FileHeader{
+		Name:               name,
+		Method:             zip.Deflate,
+		CRC32:              crc32.ChecksumIEEE(page),
+		CompressedSize64:   uint64(deflated.Len()),
+		UncompressedSize64: declared,
+	})
+	require.NoError(t, err)
+	_, err = entry.Write(deflated.Bytes())
+	require.NoError(t, err)
+}
+
+func requireEmptyDir(t *testing.T, dir string) {
+	t.Helper()
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	require.Empty(t, entries)
 }
 
 // requireNoStagingFiles asserts that no partial upload was left in the library

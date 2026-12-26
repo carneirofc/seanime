@@ -23,6 +23,9 @@ import (
 //	@route /api/v1/report/issue [POST]
 //	@returns bool
 func (h *Handler) HandleSaveIssueReport(c echo.Context) error {
+	if err := h.guardStrictLocalOnlyAction(c); err != nil {
+		return err
+	}
 
 	type body struct {
 		Description         string                  `json:"description"`
@@ -98,6 +101,9 @@ func (h *Handler) HandleSaveIssueReport(c echo.Context) error {
 //	@route /api/v1/report/issue/download [GET]
 //	@returns report.IssueReport
 func (h *Handler) HandleDownloadIssueReport(c echo.Context) error {
+	if err := h.guardStrictLocalOnlyAction(c); err != nil {
+		return err
+	}
 
 	issueReport, ok := h.App.ReportRepository.GetSavedIssueReport()
 	if !ok {

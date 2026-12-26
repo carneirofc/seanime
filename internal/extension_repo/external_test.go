@@ -51,6 +51,14 @@ func TestUninstallExternalExtensionClearsDisabledState(t *testing.T) {
 	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
+func TestUserConfigNeedsAnExtensionID(t *testing.T) {
+	repo, extensionDir := newExternalExtensionTestRepository(t)
+	outside := filepath.Join(filepath.Dir(extensionDir), "planted")
+	for _, id := range []string{"", "/../../planted", "../planted", outside, "some.extension"} {
+		require.Error(t, repo.SaveExtensionUserConfig(id, &extension.SavedUserConfig{Values: map[string]string{"key": "value"}}), id)
+	}
+}
+
 func newExternalExtensionTestRepository(t *testing.T) (*Repository, string) {
 	t.Helper()
 

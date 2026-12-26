@@ -119,6 +119,9 @@ func (h *Handler) HandleTorrentClientAction(c echo.Context) error {
 			return h.RespondWithError(c, err)
 		}
 	case "open":
+		if err := h.guardPrivilegedLocalExecution(c); err != nil {
+			return err
+		}
 		// Ensure the directory exists before attempting to open it, avoiding arbitrary string execution
 		if b.Dir == "" {
 			return h.RespondWithError(c, errors.New("directory not found"))
@@ -132,9 +135,6 @@ func (h *Handler) HandleTorrentClientAction(c echo.Context) error {
 			b.Dir = filepath.Dir(b.Dir)
 		}
 
-		if err := h.guardPrivilegedLocalExecution(c); err != nil {
-			return err
-		}
 		OpenDirInExplorer(b.Dir)
 	case "pause-all", "resume-all", "force-start", "queue-up", "queue-down", "move-storage", "recheck", "reannounce", "add-tracker", "remove-tracker", "set-file-priority", "set-sequential", "rename", "set-limits", "add-magnet":
 		client := h.App.TorrentClientRepository.GetSeanimeClient()

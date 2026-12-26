@@ -189,6 +189,7 @@ const _FileSelectorResponse: Exact<keyof typeof s.FileSelectorResponseSchema.sha
 const _LibraryDiskUsageResponse: Exact<keyof typeof s.LibraryDiskUsageResponseSchema.shape, keyof T.LibraryDiskUsageResponse> = true
 const _MalAuthResponse: Exact<keyof typeof s.MalAuthResponseSchema.shape, keyof T.MalAuthResponse> = true
 const _MemoryStatsResponse: Exact<keyof typeof s.MemoryStatsResponseSchema.shape, keyof T.MemoryStatsResponse> = true
+const _OidcLogoutResult: Exact<keyof typeof s.OidcLogoutResultSchema.shape, keyof T.OidcLogoutResult> = true
 const _RouteHandler: Exact<keyof typeof s.RouteHandlerSchema.shape, keyof T.RouteHandler> = true
 const _RouteHandlerApi: Exact<keyof typeof s.RouteHandlerApiSchema.shape, keyof T.RouteHandlerApi> = true
 const _RouteHandlerParam: Exact<keyof typeof s.RouteHandlerParamSchema.shape, keyof T.RouteHandlerParam> = true

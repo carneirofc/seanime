@@ -8,7 +8,6 @@ import (
 	"seanime/internal/core"
 	"seanime/internal/database/models"
 	"seanime/internal/util"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +24,8 @@ import (
 const (
 	oidcCallbackPath       = "/api/v1/auth/oidc/callback"
 	oidcStateCookieMaxAge  = 10 * time.Minute
+	oidcDiscoveryTimeout   = 5 * time.Second
+	oidcDiscoveryBackoff   = 2 * time.Second
 	errParamIdpDenied      = "idp_denied"
 	errParamNotAllowed     = "not_allowed"
 	errParamOidcFailed     = "oidc_failed"
@@ -40,6 +41,9 @@ type oidcRuntime struct {
 	provider *oidc.Provider
 	oauthCfg *oauth2.Config
 	verifier *oidc.IDTokenVerifier
+
+	endSessionEndpoint string
+	retryAfter         time.Time
 }
 
 var oidcRt oidcRuntime
@@ -52,18 +56,29 @@ func (h *Handler) getOidcRuntime(ctx context.Context) (*oauth2.Config, *oidc.IDT
 		return oidcRt.oauthCfg, oidcRt.verifier, nil
 	}
 
+	if time.Now().Before(oidcRt.retryAfter) {
+		return nil, nil, errOidcNotReady
+	}
+
 	cfg := h.App.Config.Server.Oidc
 
-	discoveryCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	discoveryCtx, cancel := context.WithTimeout(ctx, oidcDiscoveryTimeout)
 	defer cancel()
 
 	provider, err := oidc.NewProvider(discoveryCtx, cfg.IssuerURL)
 	if err != nil {
+		oidcRt.retryAfter = time.Now().Add(oidcDiscoveryBackoff)
 		h.App.Logger.Warn().Err(err).Str("issuer", cfg.IssuerURL).Msg("oidc: Provider discovery failed")
 		return nil, nil, errOidcNotReady
 	}
 
+	var metadata struct {
+		EndSessionEndpoint string `json:"end_session_endpoint"`
+	}
+	_ = provider.Claims(&metadata)
+
 	oidcRt.provider = provider
+	oidcRt.endSessionEndpoint = metadata.EndSessionEndpoint
 	oidcRt.oauthCfg = &oauth2.Config{
 		ClientID:     cfg.ClientID,
 		ClientSecret: cfg.ClientSecret,
@@ -118,7 +133,7 @@ func (h *Handler) expireAuthCookie(c echo.Context, name string) {
 
 // safeRedirectPath only accepts same-site absolute paths, preventing open redirects.
 func safeRedirectPath(p string) string {
-	if p == "" || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.Contains(p, "\\") {
+	if strings.HasPrefix(p, "/api/") || p == "" || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.Contains(p, "\\") {
 		return "/"
 	}
 	if u, err := url.Parse(p); err != nil || u.Scheme != "" || u.Host != "" {
@@ -228,6 +243,12 @@ func (h *Handler) HandleOidcCallback(c echo.Context) error {
 		return oidcErrorRedirect(c, errParamOidcFailed)
 	}
 
+	oidcCfg := h.App.Config.Server.Oidc
+	if issuer := c.QueryParam("iss"); issuer != "" && issuer != oidcCfg.IssuerURL {
+		h.App.Logger.Warn().Msg("oidc: Callback came from another issuer")
+		return oidcErrorRedirect(c, errParamOidcFailed)
+	}
+
 	exchangeCtx, cancel := context.WithTimeout(req.Context(), 15*time.Second)
 	defer cancel()
 	// The IdP tokens are used once to establish identity and then discarded
@@ -263,22 +284,23 @@ func (h *Handler) HandleOidcCallback(c echo.Context) error {
 		return v
 	}
 
-	oidcCfg := h.App.Config.Server.Oidc
+	if !isIssuedToClient(idToken.Audience, claimString("azp"), oidcCfg.ClientID) {
+		h.App.Logger.Warn().Msg("oidc: ID token was issued to another client")
+		return oidcErrorRedirect(c, errParamOidcFailed)
+	}
+
 	username := claimString(oidcCfg.UsernameClaim)
 	if username == "" {
 		username = claimString("email")
 	}
 
-	if !isOidcIdentityAllowed(idToken.Subject, username, oidcCfg.AllowedSubjects, oidcCfg.AllowedUsernames) {
-		h.App.Logger.Warn().Str("sub", idToken.Subject).Str("username", username).Msg("oidc: Identity not in allowlist")
+	if !h.App.IsAllowedOidcSubject(idToken.Subject) {
+		h.App.Logger.Warn().Str("sub", idToken.Subject).Str("username", username).
+			Msg("oidc: Account refused; add its sub to server.oidc.allowedSubjects to admit it")
 		if !authFailureRateLimits.allow(authKey, maxAuthFailuresPerWindow, authFailureWindow) {
 			return h.RespondWithStatusError(c, http.StatusTooManyRequests, errTooManyAuthenticationAttempts)
 		}
 		return oidcErrorRedirect(c, errParamNotAllowed)
-	}
-	if !slices.Contains(oidcCfg.AllowedSubjects, idToken.Subject) {
-		h.App.Logger.Warn().Str("sub", idToken.Subject).Str("username", username).
-			Msg("oidc: Identity admitted by username; pin server.oidc.allowedSubjects to this subject so the account survives username changes")
 	}
 
 	rawSessionToken, err := generateRandomToken(32)
@@ -289,6 +311,7 @@ func (h *Handler) HandleOidcCallback(c echo.Context) error {
 	now := time.Now()
 	session := &models.ServerSession{
 		TokenHash:  util.HashSHA256Hex(rawSessionToken),
+		Issuer:     oidcCfg.IssuerURL,
 		Subject:    idToken.Subject,
 		Username:   username,
 		Email:      claimString("email"),
@@ -301,32 +324,63 @@ func (h *Handler) HandleOidcCallback(c echo.Context) error {
 		return h.RespondWithError(c, err)
 	}
 
+	h.endPresentedSession(req)
 	authFailureRateLimits.reset(authKey)
-	c.SetCookie(h.newAuthCookie(h.sessionCookieName(), rawSessionToken, time.Duration(oidcCfg.SessionTTLDays)*24*time.Hour))
+	c.SetCookie(h.newAuthCookie(h.sessionCookieName(), rawSessionToken, time.Duration(oidcCfg.SessionMaxDays)*24*time.Hour))
 	h.App.Logger.Info().Str("username", username).Str("sub", idToken.Subject).Msg("oidc: Login successful")
 
 	return c.Redirect(http.StatusFound, safeRedirectPath(stateValues.Get("redirect")))
 }
 
+type OidcLogoutResult struct {
+	ProviderLogoutURL string `json:"providerLogoutUrl"`
+}
+
 // HandleOidcLogout
 //
 //	@summary logs out the current OIDC session.
-//	@desc Deletes the server-side session and expires the session cookie.
+//	@desc Deletes the server-side session, closes its event streams and expires the session cookie.
+//	@desc Returns the identity provider's logout page when it has one, so that the browser can end the single sign-on session too.
 //	@route /api/v1/auth/oidc/logout [POST]
-//	@returns bool
+//	@returns handlers.OidcLogoutResult
 func (h *Handler) HandleOidcLogout(c echo.Context) error {
 	if !h.App.IsOidcMode() {
 		return h.RespondWithStatusError(c, http.StatusNotFound, errors.New("OIDC login is not configured"))
 	}
 
-	if cookie, err := c.Request().Cookie(h.sessionCookieName()); err == nil && cookie.Value != "" {
-		tokenHash := util.HashSHA256Hex(cookie.Value)
-		_ = h.App.Database.DeleteServerSession(tokenHash)
-		core.InvalidateServerSessionCache(tokenHash)
-	}
+	h.endPresentedSession(c.Request())
 	h.expireAuthCookie(c, h.sessionCookieName())
 
-	return h.RespondWithData(c, true)
+	return h.RespondWithData(c, OidcLogoutResult{ProviderLogoutURL: h.providerLogoutURL(c.Request().Context())})
+}
+
+func (h *Handler) endPresentedSession(req *http.Request) {
+	cookie, err := req.Cookie(h.sessionCookieName())
+	if err != nil || cookie.Value == "" {
+		return
+	}
+	session, live := h.resolveServerSession(req)
+	if err := h.App.RevokeServerSession(cookie.Value); err != nil {
+		h.App.Logger.Error().Err(err).Msg("oidc: Could not delete the login session")
+	}
+	if live {
+		eventStreams.closeSession(session.ID)
+	}
+}
+
+func (h *Handler) providerLogoutURL(ctx context.Context) string {
+	if _, _, err := h.getOidcRuntime(ctx); err != nil {
+		return ""
+	}
+	endpoint, err := url.Parse(oidcRt.endSessionEndpoint)
+	if err != nil || endpoint.Host == "" || (endpoint.Scheme != "https" && endpoint.Scheme != "http") {
+		return ""
+	}
+	query := endpoint.Query()
+	query.Set("client_id", h.App.Config.Server.Oidc.ClientID)
+	query.Set("post_logout_redirect_uri", strings.TrimRight(h.App.Config.Server.ExternalURL, "/")+oidcLoginErrorPagePath)
+	endpoint.RawQuery = query.Encode()
+	return endpoint.String()
 }
 
 // HandleGetMediaToken
@@ -386,19 +440,11 @@ func (h *Handler) HandleGetWebsocketTicket(c echo.Context) error {
 	return h.RespondWithData(c, ticket)
 }
 
-func isOidcIdentityAllowed(subject, username string, allowedSubjects, allowedUsernames []string) bool {
-	if slices.Contains(allowedSubjects, subject) {
-		return true
+func isIssuedToClient(audience []string, authorizedParty, clientID string) bool {
+	if authorizedParty != "" {
+		return authorizedParty == clientID
 	}
-	if username == "" {
-		return false
-	}
-	for _, allowed := range allowedUsernames {
-		if strings.EqualFold(allowed, username) {
-			return true
-		}
-	}
-	return false
+	return len(audience) == 1
 }
 
 // resolveServerSession validates the session cookie on the request; see core.App.ResolveServerSession.

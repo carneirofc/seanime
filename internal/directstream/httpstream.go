@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"seanime/internal/library/anime"
 	"seanime/internal/mkvparser"
@@ -24,18 +25,36 @@ type httpBaseStream struct {
 	contentLength  int64
 	filepath       string
 	requestHeaders http.Header
+	httpClient     *http.Client
 	httpStream     *httputil.FileStream // Shared file-backed cache for multiple readers
 	cacheMu        sync.RWMutex         // Protects httpStream access
 }
 
-var videoProxyClient = &http.Client{
-	Transport: &http.Transport{
-		MaxIdleConns:        100,
-		MaxIdleConnsPerHost: 10,
-		IdleConnTimeout:     90 * time.Second,
-		TLSHandshakeTimeout: 10 * time.Second,
-		ForceAttemptHTTP2:   false, // Fixes issues on Linux
-	},
+type dialContext func(ctx context.Context, network, address string) (net.Conn, error)
+
+func newStreamClient(dial dialContext) *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{
+			DialContext:         dial,
+			MaxIdleConns:        100,
+			MaxIdleConnsPerHost: 10,
+			IdleConnTimeout:     90 * time.Second,
+			TLSHandshakeTimeout: 10 * time.Second,
+			ForceAttemptHTTP2:   false, // Fixes issues on Linux
+		},
+	}
+}
+
+var (
+	remoteStreamClient = newStreamClient(security.HardenedDialContext(30*time.Second, 30*time.Second))
+	ownServerClient    = newStreamClient((&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext)
+)
+
+func (s *httpBaseStream) client() *http.Client {
+	if s.httpClient == nil {
+		return remoteStreamClient
+	}
+	return s.httpClient
 }
 
 func (s *httpBaseStream) applyReqHeaders(dst http.Header) {
@@ -43,7 +62,11 @@ func (s *httpBaseStream) applyReqHeaders(dst http.Header) {
 }
 
 func (s *httpBaseStream) newMetadataReader() (io.ReadSeekCloser, error) {
-	return httputil.NewLazyHttpReadSeekerFromURLWithHeaders(s.streamUrl, s.requestHeaders)
+	reader, err := httputil.NewLazyHttpReadSeekerFromURLWithHeaders(s.streamUrl, s.requestHeaders)
+	if err != nil {
+		return nil, err
+	}
+	return reader.WithClient(s.client()), nil
 }
 
 func (s *httpBaseStream) LoadContentType() string {
@@ -56,7 +79,7 @@ func (s *httpBaseStream) LoadContentType() string {
 			s.cacheMu.RUnlock()
 		}
 
-		info, ok := s.manager.FetchStreamInfoWithHeaders(s.streamUrl, s.requestHeaders)
+		info, ok := s.manager.fetchStreamInfo(s.client(), s.streamUrl, s.requestHeaders)
 		if !ok {
 			s.logger.Warn().Str("url", s.streamUrl).Msg("directstream(http): Failed to fetch stream info for content type")
 			return
@@ -244,7 +267,7 @@ func (s *httpBaseStream) getStreamHandler(outer Stream) http.Handler {
 		security.CopyForwardableRequestHeaders(req.Header, r.Header)
 		s.applyReqHeaders(req.Header)
 
-		resp, err := videoProxyClient.Do(req)
+		resp, err := s.client().Do(req)
 		if err != nil {
 			s.logger.Error().Err(err).Str("range", rangeHeader).Msg("directstream(http): CDN proxy request failed")
 			http.Error(w, "Failed to proxy request", http.StatusInternalServerError)
@@ -286,7 +309,7 @@ func (s *httpBaseStream) initializeStream() error {
 
 	// Get content length first
 	if s.contentLength == 0 {
-		info, ok := s.manager.FetchStreamInfoWithHeaders(s.streamUrl, s.requestHeaders)
+		info, ok := s.manager.fetchStreamInfo(s.client(), s.streamUrl, s.requestHeaders)
 		if !ok {
 			return fmt.Errorf("failed to fetch stream info")
 		}
