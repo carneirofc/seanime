@@ -71768,6 +71768,15 @@
         "comments": []
       },
       {
+        "name": "destroyed",
+        "jsonName": "destroyed",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
         "name": "clientChan",
         "jsonName": "clientChan",
         "goType": "",
@@ -72171,22 +72180,24 @@
         "comments": []
       },
       {
-        "name": "activeHeadsWg",
-        "jsonName": "activeHeadsWg",
-        "goType": "sync.WaitGroup",
-        "typescriptType": "WaitGroup",
-        "usedTypescriptType": "WaitGroup",
-        "usedStructName": "sync.WaitGroup",
+        "name": "run",
+        "jsonName": "run",
+        "goType": "context.Context",
+        "typescriptType": "Context",
+        "usedTypescriptType": "Context",
+        "usedStructName": "context.Context",
         "required": false,
         "public": false,
         "comments": []
       },
       {
-        "name": "killCh",
-        "jsonName": "killCh",
-        "goType": "",
-        "typescriptType": "any",
-        "required": true,
+        "name": "stopRun",
+        "jsonName": "stopRun",
+        "goType": "context.CancelFunc",
+        "typescriptType": "CancelFunc",
+        "usedTypescriptType": "CancelFunc",
+        "usedStructName": "context.CancelFunc",
+        "required": false,
         "public": false,
         "comments": []
       },
@@ -72651,6 +72662,17 @@
         "typescriptType": "Record\u003cnumber, Pipeline\u003e",
         "usedTypescriptType": "Pipeline",
         "usedStructName": "cassette.Pipeline",
+        "required": false,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "destroyed",
+        "jsonName": "destroyed",
+        "goType": "atomic.Bool",
+        "typescriptType": "Bool",
+        "usedTypescriptType": "Bool",
+        "usedStructName": "atomic.Bool",
         "required": false,
         "public": false,
         "comments": []
