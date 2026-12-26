@@ -2481,7 +2481,7 @@
 // }
 
 // export function useOidcLogout() {
-//     return useServerMutation<boolean>({
+//     return useServerMutation<OidcLogoutResult>({
 //         endpoint: API_ENDPOINTS.OIDC_AUTH.OidcLogout.endpoint,
 //         method: API_ENDPOINTS.OIDC_AUTH.OidcLogout.methods[0],
 //         mutationKey: [API_ENDPOINTS.OIDC_AUTH.OidcLogout.key],

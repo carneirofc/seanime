@@ -175,6 +175,7 @@ type (
 		// MediaTokenSecret signs media/query HMAC tokens while OIDC login is active.
 		// Regenerated each boot so leaked query tokens die with the process.
 		MediaTokenSecret string
+		sessions         serverSessionCache
 		logoutInProgress atomic.Bool
 
 		// Plugin system

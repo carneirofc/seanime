@@ -83,20 +83,27 @@ var (
 	maxOauthFlowsPerWindow        = 10
 )
 
+func rateLimitClient(req *http.Request) string {
+	if addr := createRequestBoundaryView(req).clientIP; addr.IsValid() {
+		return clientNetwork(addr)
+	}
+	return strings.TrimSpace(req.RemoteAddr)
+}
+
 func authFailureRateLimitKey(req *http.Request) string {
-	return "auth:" + requestClientIP(req)
+	return "auth:" + rateLimitClient(req)
 }
 
 func websocketUpgradeRateLimitKey(req *http.Request) string {
-	return "ws:" + requestClientIP(req)
+	return "ws:" + rateLimitClient(req)
 }
 
 func controlPlaneMutationRateLimitKey(req *http.Request) string {
-	return "mutate:" + requestClientIP(req)
+	return "mutate:" + rateLimitClient(req)
 }
 
 func oauthFlowRateLimitKey(req *http.Request) string {
-	return "oauth:" + requestClientIP(req)
+	return "oauth:" + rateLimitClient(req)
 }
 
 func shouldRateLimitMutation(req *http.Request) bool {

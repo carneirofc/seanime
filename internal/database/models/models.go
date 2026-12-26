@@ -762,6 +762,7 @@ func (o StringSlice) Value() (driver.Value, error) {
 type ServerSession struct {
 	BaseModel
 	TokenHash  string    `gorm:"column:token_hash;uniqueIndex;not null" json:"-"`
+	Issuer     string    `gorm:"column:issuer" json:"-"`
 	Subject    string    `gorm:"column:subject;index" json:"subject"`
 	Username   string    `gorm:"column:username" json:"username"`
 	Email      string    `gorm:"column:email" json:"email"`

@@ -1989,7 +1989,8 @@ export const API_ENDPOINTS = {
         /**
          *  @description
          *  Route logs out the current OIDC session.
-         *  Deletes the server-side session and expires the session cookie.
+         *  Deletes the server-side session, closes its event streams and expires the session cookie.
+         *  Returns the identity provider's logout page when it has one, so that the browser can end the single sign-on session too.
          */
         OidcLogout: {
             key: "OIDC-AUTH-oidc-logout",

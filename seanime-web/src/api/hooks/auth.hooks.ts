@@ -1,7 +1,7 @@
 import { useServerMutation } from "@/api/client/requests"
 import { Login_Variables } from "@/api/generated/endpoint.types"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
-import { Status } from "@/api/generated/types"
+import { OidcLogoutResult, Status } from "@/api/generated/types"
 import { useSetServerStatus } from "@/app/(main)/_hooks/use-server-status"
 import { useRouter } from "@/lib/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -40,22 +40,16 @@ export function useLogin() {
     })
 }
 
-/**
- * Signs out of the server's OIDC session (unrelated to the AniList logout below).
- * The server deletes the session and expires the cookie; a full reload then lands
- * on the login shell.
- */
 export function useOidcLogout() {
-    return useServerMutation<boolean>({
-        endpoint: "/auth/oidc/logout",
-        method: "POST",
-        mutationKey: ["oidc-logout"],
-        onSuccess: () => {
-            window.location.href = "/login"
+    return useServerMutation<OidcLogoutResult>({
+        endpoint: API_ENDPOINTS.OIDC_AUTH.OidcLogout.endpoint,
+        method: API_ENDPOINTS.OIDC_AUTH.OidcLogout.methods[0],
+        mutationKey: [API_ENDPOINTS.OIDC_AUTH.OidcLogout.key],
+        onSuccess: data => {
+            window.location.replace(data?.providerLogoutUrl || "/login")
         },
-        onError: () => {
-            // The cookie may already be gone; land on the login shell either way
-            window.location.href = "/login"
+        onError: error => {
+            toast.error(error.message)
         },
     })
 }

@@ -30452,6 +30452,17 @@
         "comments": []
       },
       {
+        "name": "sessions",
+        "jsonName": "sessions",
+        "goType": "serverSessionCache",
+        "typescriptType": "INTERNAL_serverSessionCache",
+        "usedTypescriptType": "INTERNAL_serverSessionCache",
+        "usedStructName": "core.serverSessionCache",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
         "name": "logoutInProgress",
         "jsonName": "logoutInProgress",
         "goType": "atomic.Bool",
@@ -35261,6 +35272,15 @@
     "fields": [
       {
         "name": "TokenHash",
+        "jsonName": "",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Issuer",
         "jsonName": "",
         "goType": "string",
         "typescriptType": "string",
@@ -48336,6 +48356,25 @@
       {
         "name": "Username",
         "jsonName": "userName",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
+    "filepath": "../internal/handlers/oidc_auth.go",
+    "filename": "oidc_auth.go",
+    "name": "OidcLogoutResult",
+    "formattedName": "OidcLogoutResult",
+    "package": "handlers",
+    "fields": [
+      {
+        "name": "ProviderLogoutURL",
+        "jsonName": "providerLogoutUrl",
         "goType": "string",
         "typescriptType": "string",
         "required": true,

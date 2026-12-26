@@ -10366,9 +10366,10 @@
       "HandleOidcLogout",
       "",
       "\t@summary logs out the current OIDC session.",
-      "\t@desc Deletes the server-side session and expires the session cookie.",
+      "\t@desc Deletes the server-side session, closes its event streams and expires the session cookie.",
+      "\t@desc Returns the identity provider's logout page when it has one, so that the browser can end the single sign-on session too.",
       "\t@route /api/v1/auth/oidc/logout [POST]",
-      "\t@returns bool",
+      "\t@returns handlers.OidcLogoutResult",
       ""
     ],
     "filepath": "internal/handlers/oidc_auth.go",
@@ -10376,7 +10377,8 @@
     "api": {
       "summary": "logs out the current OIDC session.",
       "descriptions": [
-        "Deletes the server-side session and expires the session cookie."
+        "Deletes the server-side session, closes its event streams and expires the session cookie.",
+        "Returns the identity provider's logout page when it has one, so that the browser can end the single sign-on session too."
       ],
       "endpoint": "/api/v1/auth/oidc/logout",
       "methods": [
@@ -10384,9 +10386,9 @@
       ],
       "params": [],
       "bodyFields": [],
-      "returns": "bool",
-      "returnGoType": "bool",
-      "returnTypescriptType": "boolean"
+      "returns": "handlers.OidcLogoutResult",
+      "returnGoType": "handlers.OidcLogoutResult",
+      "returnTypescriptType": "OidcLogoutResult"
     }
   },
   {
