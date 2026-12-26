@@ -741,7 +741,7 @@ func TestGuardPrivilegedSettingsMutation(t *testing.T) {
 		c := e.NewContext(forgedLocalRequest(http.MethodPatch, "/api/v1/settings"), rec)
 
 		assert.NoError(t, h.guardPrivilegedSettingsMutation(c, prev,
-			&models.MediaPlayerSettings{Default: "mpv", MpvPath: "mpv", Host: "127.0.0.1"},
+			&models.MediaPlayerSettings{Default: "mpv", MpvPath: "mpv", VcTranslateTargetLanguage: "pt"},
 			&models.TorrentSettings{Default: "qbittorrent"}))
 	})
 
@@ -833,6 +833,30 @@ func TestPrivilegedSettingsChangedSocketsAndScreenshotDir(t *testing.T) {
 			next := *prev.MediaPlayer
 			mutate(&next)
 			assert.True(t, privilegedSettingsChanged(prev, &next, nil))
+		})
+	}
+}
+
+func TestPrivilegedSettingsChangedServiceAddress(t *testing.T) {
+	prev := &models.Settings{
+		MediaPlayer: &models.MediaPlayerSettings{Default: "vlc", Host: "127.0.0.1", VlcPort: 8080, MpcPort: 13579},
+		Torrent:     &models.TorrentSettings{Default: "qbittorrent", QBittorrentHost: "127.0.0.1", QBittorrentPort: 8081, TransmissionHost: "127.0.0.1", TransmissionPort: 9091},
+	}
+
+	for name, mutate := range map[string]func(*models.MediaPlayerSettings, *models.TorrentSettings){
+		"player host":       func(m *models.MediaPlayerSettings, _ *models.TorrentSettings) { m.Host = "169.254.169.254" },
+		"vlc port":          func(m *models.MediaPlayerSettings, _ *models.TorrentSettings) { m.VlcPort = 6443 },
+		"mpc port":          func(m *models.MediaPlayerSettings, _ *models.TorrentSettings) { m.MpcPort = 6443 },
+		"mpv prism":         func(m *models.MediaPlayerSettings, _ *models.TorrentSettings) { m.MpvPrismEnabled = true },
+		"qbittorrent host":  func(_ *models.MediaPlayerSettings, s *models.TorrentSettings) { s.QBittorrentHost = "10.43.0.1" },
+		"qbittorrent port":  func(_ *models.MediaPlayerSettings, s *models.TorrentSettings) { s.QBittorrentPort = 6443 },
+		"transmission host": func(_ *models.MediaPlayerSettings, s *models.TorrentSettings) { s.TransmissionHost = "10.43.0.1" },
+		"transmission port": func(_ *models.MediaPlayerSettings, s *models.TorrentSettings) { s.TransmissionPort = 6443 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			media, torrent := *prev.MediaPlayer, *prev.Torrent
+			mutate(&media, &torrent)
+			assert.True(t, privilegedSettingsChanged(prev, &media, &torrent))
 		})
 	}
 }

@@ -758,6 +758,10 @@ func privilegedSettingsChanged(prev *models.Settings, nextMedia *models.MediaPla
 			prevMedia.MpvSocket != nextMedia.MpvSocket ||
 			prevMedia.IinaSocket != nextMedia.IinaSocket ||
 			prevMedia.ScreenshotDir != nextMedia.ScreenshotDir ||
+			prevMedia.Host != nextMedia.Host ||
+			prevMedia.VlcPort != nextMedia.VlcPort ||
+			prevMedia.MpcPort != nextMedia.MpcPort ||
+			prevMedia.MpvPrismEnabled != nextMedia.MpvPrismEnabled ||
 			translateEndpointChanged(prevMedia, nextMedia) {
 			return true
 		}
@@ -767,7 +771,11 @@ func privilegedSettingsChanged(prev *models.Settings, nextMedia *models.MediaPla
 		prevTorrent := prev.GetTorrent()
 		if prevTorrent.Default != nextTorrent.Default ||
 			prevTorrent.QBittorrentPath != nextTorrent.QBittorrentPath ||
-			prevTorrent.TransmissionPath != nextTorrent.TransmissionPath {
+			prevTorrent.TransmissionPath != nextTorrent.TransmissionPath ||
+			prevTorrent.QBittorrentHost != nextTorrent.QBittorrentHost ||
+			prevTorrent.QBittorrentPort != nextTorrent.QBittorrentPort ||
+			prevTorrent.TransmissionHost != nextTorrent.TransmissionHost ||
+			prevTorrent.TransmissionPort != nextTorrent.TransmissionPort {
 			return true
 		}
 	}
