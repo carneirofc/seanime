@@ -244,7 +244,8 @@ func TestWriteNormalizedCBZKeepsTheDiskReserve(t *testing.T) {
 	require.NoError(t, err)
 
 	dir := t.TempDir()
-	err = writeNormalizedCBZ(filepath.Join(dir, "Chapter 1.cbz"), reader.File, nil, util.NewServerDiskReserve(dir))
+	chapter := &plannedChapter{filename: "Chapter 1.cbz", pages: reader.File}
+	err = writeNormalizedCBZ(filepath.Join(dir, chapter.filename), chapter, nil, util.NewServerDiskReserve(dir))
 	require.ErrorIs(t, err, util.ErrDiskReserve)
 	requireEmptyDir(t, dir)
 }
