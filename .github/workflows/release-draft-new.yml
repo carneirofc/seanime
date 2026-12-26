@@ -302,7 +302,7 @@ jobs:
           echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
           echo "created=$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)" >> "$GITHUB_OUTPUT"
 
-      # Only the runtime stage's apt-get runs emulated; the builds are cross-compiled.
+      # Only the runtime stage's package installation runs emulated; the builds are cross-compiled.
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:

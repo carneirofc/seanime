@@ -80,7 +80,7 @@ RUN tags=nosystray; \
         go build -tags="$tags" -trimpath -ldflags="$ldflags" -o /out/seanime .
 
 # ---- Stage 3: runtime -----------------------------------------------------
-FROM docker.io/library/debian:12-slim AS runtime
+FROM docker.io/library/alpine:3.25 AS runtime
 
 LABEL org.opencontainers.image.title="Seanime" \
       org.opencontainers.image.description="Seanime media server (fork)" \
@@ -91,12 +91,12 @@ LABEL org.opencontainers.image.title="Seanime" \
 # ffmpeg/ffprobe are required for on-the-fly transcoding; curl is used only by
 # the container healthcheck; ca-certificates for outbound TLS (OIDC discovery,
 # metadata providers).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ffmpeg ca-certificates curl tzdata
 
 # Non-root runtime user (best practice; container never runs as root).
-RUN useradd --create-home --uid 10001 appuser \
+RUN addgroup -g 10001 appuser \
+    && adduser -D -u 10001 -G appuser appuser \
     && mkdir -p /data \
     && chown -R appuser:appuser /data
 
