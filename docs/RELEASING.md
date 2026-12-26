@@ -26,7 +26,7 @@ release. The result is the `assembled` artifact.
 For a single platform, locally:
 
 ```sh
-npm ci && npm run build:web && npm run build:embed
+pnpm install && pnpm run build:web && pnpm run build:embed
 packaging/release/build.sh linux-amd64            # dist/release/, see --help
 dist/release/bin/linux-amd64/seanime -h           # the header shows the version
 ```
