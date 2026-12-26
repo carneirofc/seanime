@@ -325,6 +325,25 @@ func TestPlaylistManagerListenToEventsReopensCurrentEpisode(t *testing.T) {
 	require.Same(t, episodeOne, playPayload.PlaylistEpisode)
 }
 
+func TestPlaylistOnlyPlaysFilesFromTheLibrary(t *testing.T) {
+	for _, method := range []ClientPlaybackMethod{ClientPlaybackMethodNativePlayer, ClientPlaybackMethodDefault} {
+		t.Run(string(method), func(t *testing.T) {
+			h := newPlaylistTestWrapper(t)
+			h.manager.clientId = "web"
+			episode := newStreamPlaylistEpisode(951, 1, "1")
+			episode.Episode.LocalFile = &anime.LocalFile{Path: "/etc/passwd", MediaId: 951}
+			options := newClientPlaylistOptions("web")
+			options.LocalFilePlaybackMethod = method
+			h.manager.currentPlaylistData = mo.Some(&playlistData{playlist: newPlaylistFixture("queue", episode), options: options})
+
+			h.manager.playEpisode(episode)
+
+			require.True(t, h.manager.currentPlaylistData.IsAbsent())
+			require.Equal(t, "File is not in the library", h.wsEventManager.lastDirectedEvent(t, events.InfoToast).payload)
+		})
+	}
+}
+
 type playlistTestWrapper struct {
 	database        *db.Database
 	wsEventManager  *recordingPlaylistWSEventManager

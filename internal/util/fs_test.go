@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -95,6 +96,16 @@ func TestIsFileUnderDir(t *testing.T) {
 			require.Equal(t, test.expected, result)
 		})
 	}
+}
+
+func TestBackslashInNameDoesNotHideParentSegments(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("backslash is a separator on Windows")
+	}
+	escaping := `/media/library/a\b\c\d/../../../etc/passwd`
+	require.False(t, IsFileUnderDir(escaping, "/media/library"))
+	require.False(t, IsSubdirectory("/media/library", escaping))
+	require.True(t, IsFileUnderDir(`/media/library/a\b.mkv`, "/media/library"))
 }
 
 func TestSameDir(t *testing.T) {

@@ -147,6 +147,10 @@ func normalizeComparablePath(input string) (string, error) {
 }
 
 func looksLikeWindowsPath(input string) bool {
+	if runtime.GOOS != "windows" && strings.HasPrefix(input, "/") {
+		return false
+	}
+
 	if len(input) >= 2 && input[1] == ':' {
 		return true
 	}

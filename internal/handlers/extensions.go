@@ -572,6 +572,10 @@ func (h *Handler) HandleRunExtensionPlaygroundCode(c echo.Context) error {
 //	@route /api/v1/extensions/user-config/{id} [GET]
 //	@returns extension_repo.ExtensionUserConfig
 func (h *Handler) HandleGetExtensionUserConfig(c echo.Context) error {
+	if err := h.guardPrivilegedExtensionManagement(c); err != nil {
+		return err
+	}
+
 	id := c.Param("id")
 	if id == "" {
 		return h.RespondWithError(c, fmt.Errorf("id is required"))
@@ -586,6 +590,10 @@ func (h *Handler) HandleGetExtensionUserConfig(c echo.Context) error {
 //	@route /api/v1/extensions/user-config [POST]
 //	@returns bool
 func (h *Handler) HandleSaveExtensionUserConfig(c echo.Context) error {
+	if err := h.guardPrivilegedExtensionManagement(c); err != nil {
+		return err
+	}
+
 	type body struct {
 		ID      string            `json:"id"`      // The extension ID
 		Version int               `json:"version"` // The current extension user config definition version
