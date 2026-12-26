@@ -37,6 +37,7 @@ trustedproxies = ["127.0.0.1"]           # the reverse proxy's address(es)
 externalurl = "https://seanime.example.com"
 # securemode defaults to "strict" while OIDC is active; set "hardened" to opt out
 # capabilities = []                      # privileged actions, all denied by default here
+# maxunpackedgib = 256                   # what one downloaded archive may unpack to
 
 [server.oidc]
 issuerurl = "https://idp.example.com"    # discovery at <issuer>/.well-known/openid-configuration
@@ -144,6 +145,30 @@ For an internet-facing deployment:
       network access, which is why installing one needs the `extensions`
       capability.
 - [ ] **Keep the media library read-only** to the server if it never writes there.
+- [ ] **Set `maxunpackedgib`** below the free space of the volume that receives downloads.
+      See [Archive size limit](#archive-size-limit).
+
+## Archive size limit
+
+Seanime unpacks debrid downloads, archives handed to a plugin's `unzip`/`unrar` and its own
+release updates. `maxunpackedgib` under `[server]` caps what one archive may unpack to, in
+GiB. The default of 256 fits a season of Blu-ray remuxes, so on a smaller disk it does not
+stop an archive from filling it: set a lower value there, above all where the volume type
+does not enforce its size (Kubernetes `local-path`, a bind mount, a plain Docker volume).
+
+```toml
+[server]
+maxunpackedgib = 60
+```
+
+- The limit counts the bytes written, not the sizes the archive claims. A refused archive
+  leaves no files behind and is not downloaded again.
+- It applies to each archive. The archive itself stays on the volume while it is unpacked,
+  and several downloads can run at once, so leave room for both.
+- An archive may also hold at most 200,000 files and folders. This is not configurable.
+- Local manga has fixed limits of its own: an uploaded archive may unpack to 8 GiB, and a
+  chapter to 2 GiB when it is opened, because it is read into memory.
+- It does not cover files that are downloaded without an archive, or torrents.
 
 ## Signing in with GitHub
 

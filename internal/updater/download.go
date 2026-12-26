@@ -103,6 +103,12 @@ func (u *Updater) decompressZip(archivePath string, folderName string) (dest str
 	if err != nil {
 		return dest, err
 	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(dest)
+			dest = filepath.Dir(archivePath)
+		}
+	}()
 
 	r, err := zip.OpenReader(archivePath)
 	if err != nil {
@@ -112,7 +118,12 @@ func (u *Updater) decompressZip(archivePath string, folderName string) (dest str
 
 	u.logger.Debug().Msg("updater: Decompressing release assets (zip)")
 
+	budget := util.NewServerUnpackBudget()
 	for _, f := range r.File {
+		if err := budget.AddEntry(f.Name); err != nil {
+			return dest, err
+		}
+
 		mode := f.Mode()
 		if mode&os.ModeSymlink != 0 || (!mode.IsRegular() && !f.FileInfo().IsDir()) {
 			return dest, fmt.Errorf("%w: %s", util.ErrUnsupportedArchiveEntry, f.Name)
@@ -142,7 +153,7 @@ func (u *Updater) decompressZip(archivePath string, folderName string) (dest str
 			return dest, err
 		}
 
-		err = util.CopyAndClose(outFile, rc)
+		err = budget.CopyAndClose(outFile, rc)
 		rc.Close()
 
 		if err != nil {
@@ -178,6 +189,12 @@ func (u *Updater) decompressTarGz(archivePath string, folderName string) (dest s
 	if err != nil {
 		return dest, err
 	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(dest)
+			dest = filepath.Dir(archivePath)
+		}
+	}()
 
 	file, err := os.Open(archivePath)
 	if err != nil {
@@ -195,12 +212,16 @@ func (u *Updater) decompressTarGz(archivePath string, folderName string) (dest s
 
 	u.logger.Debug().Msg("updater: Decompressing release assets (gzip)")
 
+	budget := util.NewServerUnpackBudget()
 	for {
 		header, err := tr.Next()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
+			return dest, err
+		}
+		if err := budget.AddEntry(header.Name); err != nil {
 			return dest, err
 		}
 
@@ -224,7 +245,7 @@ func (u *Updater) decompressTarGz(archivePath string, folderName string) (dest s
 				return dest, err
 			}
 
-			if err := util.CopyAndClose(outFile, tr); err != nil {
+			if err := budget.CopyAndClose(outFile, tr); err != nil {
 				return dest, err
 			}
 		case tar.TypeXHeader, tar.TypeXGlobalHeader, tar.TypeGNULongName, tar.TypeGNULongLink:

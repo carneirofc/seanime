@@ -281,6 +281,8 @@ func NewApp(configOpts *ConfigOptions, selfupdater *updater.SelfUpdater) *App {
 	// Initialize DNS-over-HTTPS service in background
 	go doh.HandleDoH(cfg.Server.DoHUrl, logger)
 
+	util.SetServerUnpackLimits(cfg.unpackLimits())
+
 	// Route outbound requests through the stealth gateway where configured
 	stealthMode, _ := stealth.ParseMode(cfg.Stealth.ExtensionMode)
 	stealth.Configure(stealth.Config{

@@ -5,10 +5,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"seanime/internal/constants"
+	"seanime/internal/util"
 	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
+	"github.com/spf13/viper"
+	"github.com/stretchr/testify/require"
 )
 
 // These tests exercise the path resolution helpers directly rather than NewConfig, which
@@ -286,5 +289,21 @@ func unsetenv(t *testing.T, key string) {
 	t.Setenv(key, "")
 	if err := os.Unsetenv(key); err != nil {
 		t.Fatalf("unsetting %s: %v", key, err)
+	}
+}
+
+func TestUnpackLimitsFollowTheConfig(t *testing.T) {
+	cfg := &Config{}
+	require.Equal(t, util.UnpackLimits{}, cfg.unpackLimits())
+
+	file := viper.New()
+	file.SetConfigType("toml")
+	require.NoError(t, file.ReadConfig(strings.NewReader("[server]\nmaxunpackedgib = 40")))
+	require.NoError(t, file.Unmarshal(cfg))
+	require.Equal(t, util.UnpackLimits{Bytes: 40 << 30}, cfg.unpackLimits())
+
+	for value, valid := range map[int]bool{-1: false, 0: true, 1: true, maxUnpackedGiBCeiling: true, maxUnpackedGiBCeiling + 1: false} {
+		cfg.Server.MaxUnpackedGiB = value
+		require.Equal(t, valid, cfg.validateUnpackLimits() == nil, value)
 	}
 }

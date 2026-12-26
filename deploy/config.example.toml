@@ -63,6 +63,11 @@ externalurl = "https://seanime.example.com"
 # configured. Privileged actions are governed by capabilities above, not by this.
 # securemode = "strict"
 
+# What one downloaded archive (debrid, plugin or release update) may unpack to, in GiB.
+# The default fits a season of Blu-ray remuxes. Set it below the free space of the volume
+# that receives downloads, or a small archive that expands enormously can fill it.
+# maxunpackedgib = 256
+
 [server.oidc]
 issuerurl = "https://idp.example.com"       # discovery at <issuer>/.well-known/openid-configuration
 clientid = "seanime"

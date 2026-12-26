@@ -144,6 +144,55 @@ func TestUpdater_DecompressTarGzRejectsArchiveTraversal(t *testing.T) {
 	require.True(t, os.IsNotExist(statErr))
 }
 
+func TestUpdater_DecompressStopsAtTheLimit(t *testing.T) {
+	const version = "3.5.2"
+
+	for name, archive := range map[string][]byte{
+		"seanime.zip":    mustCreateZipArchive(t),
+		"seanime.tar.gz": mustCreateTarGzArchive(t),
+	} {
+		for reason, limits := range map[string]util.UnpackLimits{
+			"too many bytes":   {Bytes: 16},
+			"too many entries": {Entries: 2},
+		} {
+			t.Run(name+" with "+reason, func(t *testing.T) {
+				util.SetServerUnpackLimits(limits)
+				t.Cleanup(func() { util.SetServerUnpackLimits(util.UnpackLimits{}) })
+
+				root := t.TempDir()
+				archivePath := filepath.Join(root, name)
+				require.NoError(t, os.WriteFile(archivePath, archive, 0o600))
+				updater := New("0.2.0", util.NewLogger(), nil)
+				updater.LatestRelease = &Release{Version: version}
+
+				dest, err := updater.decompressAsset(archivePath, "")
+				require.ErrorIs(t, err, util.ErrArchiveTooLarge)
+				require.Equal(t, root, dest)
+				require.NoDirExists(t, filepath.Join(root, "seanime-"+version))
+
+				util.SetServerUnpackLimits(util.UnpackLimits{Bytes: 64, Entries: 3})
+				dest, err = updater.decompressAsset(archivePath, "")
+				require.NoError(t, err)
+				require.FileExists(t, filepath.Join(dest, "README.txt"))
+			})
+		}
+
+		t.Run(name+" keeps a folder that was there before", func(t *testing.T) {
+			root := t.TempDir()
+			archivePath := filepath.Join(root, name)
+			require.NoError(t, os.WriteFile(archivePath, archive, 0o600))
+			existing := filepath.Join(root, "seanime-"+version)
+			require.NoError(t, os.Mkdir(existing, 0o700))
+			updater := New("0.2.0", util.NewLogger(), nil)
+			updater.LatestRelease = &Release{Version: version}
+
+			_, err := updater.decompressAsset(archivePath, "")
+			require.Error(t, err)
+			require.DirExists(t, existing)
+		})
+	}
+}
+
 func TestDownloadAssetOutlastsTheAPITimeout(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		for range 6 {

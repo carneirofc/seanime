@@ -18,7 +18,7 @@ var renamePath = os.Rename
 //	Example:
 //	If "file.zip" contains `folder>file.text`, the file will be extracted to "/path/to/dest/{TMP}/folder/file.txt"
 //	unzipFile("file.zip", "/path/to/dest")
-func unzipFile(src, dest string) (string, error) {
+func unzipFile(src, dest string) (_ string, err error) {
 	r, err := zip.OpenReader(src)
 	if err != nil {
 		return "", fmt.Errorf("failed to open zip file: %w", err)
@@ -30,9 +30,20 @@ func unzipFile(src, dest string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to create temp folder: %w", err)
 	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(extractedDir)
+		}
+	}()
+
+	budget := util.NewServerUnpackBudget()
 
 	// Iterate through the files in the archive
 	for _, f := range r.File {
+		if err := budget.AddEntry(f.Name); err != nil {
+			return "", err
+		}
+
 		mode := f.Mode()
 		if mode&os.ModeSymlink != 0 || (!mode.IsRegular() && !f.FileInfo().IsDir()) {
 			return "", fmt.Errorf("%w: %s", util.ErrUnsupportedArchiveEntry, f.Name)
@@ -65,7 +76,7 @@ func unzipFile(src, dest string) (string, error) {
 		}
 
 		// Copy the file from the archive to the destination
-		err = util.CopyAndClose(outFile, rc)
+		err = budget.CopyAndClose(outFile, rc)
 		_ = rc.Close()
 
 		if err != nil {
@@ -80,7 +91,7 @@ func unzipFile(src, dest string) (string, error) {
 //	Example:
 //	If "file.rar" contains a folder "folder" with a file "file.txt", the file will be extracted to "/path/to/dest/{TM}/folder/file.txt"
 //	unrarFile("file.rar", "/path/to/dest")
-func unrarFile(src, dest string) (string, error) {
+func unrarFile(src, dest string) (_ string, err error) {
 	r, err := rardecode.OpenReader(src)
 	if err != nil {
 		return "", fmt.Errorf("failed to open rar file: %w", err)
@@ -92,6 +103,13 @@ func unrarFile(src, dest string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to create temp folder: %w", err)
 	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(extractedDir)
+		}
+	}()
+
+	budget := util.NewServerUnpackBudget()
 
 	// Iterate through the files in the archive
 	for {
@@ -100,6 +118,9 @@ func unrarFile(src, dest string) (string, error) {
 			break
 		}
 		if err != nil {
+			return "", err
+		}
+		if err := budget.AddEntry(header.Name); err != nil {
 			return "", err
 		}
 
@@ -125,7 +146,7 @@ func unrarFile(src, dest string) (string, error) {
 		}
 
 		// Copy the file from the archive to the destination
-		if err := util.CopyAndClose(outFile, r); err != nil {
+		if err := budget.CopyAndClose(outFile, r); err != nil {
 			return "", err
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -159,6 +160,33 @@ func TestDownloadFileRetriesWhenServerStalls(t *testing.T) {
 	content, err := os.ReadFile(filepath.Join(destination, "episode.mkv"))
 	require.NoError(t, err)
 	require.Equal(t, "complete", string(content))
+}
+
+func TestDownloadFileDoesNotRetryAnArchiveOverTheLimit(t *testing.T) {
+	initTestDownload(t, 3, func(int) time.Duration { return 0 })
+	limitUnpacking(t, util.UnpackLimits{Bytes: 1 << 10})
+
+	archivePath := writeZipFixture(t, map[string]string{"episode.mkv": strings.Repeat("\x00", 1<<20)})
+	logger := util.NewLogger()
+	destination := t.TempDir()
+	var getCalls atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			getCalls.Add(1)
+		}
+		http.ServeFile(w, r, archivePath)
+	}))
+	t.Cleanup(server.Close)
+
+	repo := &Repository{logger: logger, wsEventManager: events.NewMockWSEventManager(logger)}
+	ok := repo.downloadFileR(context.Background(), "torrent-1", server.URL+"/season.zip", destination, result.NewMap[string, downloadStatus]())
+
+	require.False(t, ok)
+	require.Equal(t, int32(1), getCalls.Load())
+	left, err := os.ReadDir(destination)
+	require.NoError(t, err)
+	require.Empty(t, left)
 }
 
 func TestTorrentDownloadCancellationOnFailure(t *testing.T) {

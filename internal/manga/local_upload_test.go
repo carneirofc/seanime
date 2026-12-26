@@ -3,6 +3,8 @@ package manga
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	chapter_downloader "seanime/internal/manga/downloader"
@@ -182,6 +184,25 @@ func TestUploadLocalMangaArchiveRejectsBadArchives(t *testing.T) {
 		require.ErrorIs(t, err, ErrLocalMangaUploadUnsafeEntry)
 	})
 
+	t.Run("page larger than its header says", func(t *testing.T) {
+		_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
+			Series:   "Understated",
+			Filename: "chapter.cbz",
+			Source:   bytes.NewReader(buildZipDeclaringPageSize(t, 10)),
+		})
+		require.ErrorIs(t, err, zip.ErrFormat)
+		requireEmptyDir(t, filepath.Join(root, "Understated"))
+	})
+
+	t.Run("page header over the limit", func(t *testing.T) {
+		_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
+			Series:   "One Piece",
+			Filename: "chapter.cbz",
+			Source:   bytes.NewReader(buildZipDeclaringPageSize(t, maxLocalMangaPageSize+1)),
+		})
+		require.ErrorIs(t, err, ErrLocalMangaUploadTooLarge)
+	})
+
 	t.Run("invalid series name", func(t *testing.T) {
 		_, err := repository.UploadLocalMangaArchive(&LocalMangaUploadOptions{
 			Series:   "../escape",
@@ -335,6 +356,41 @@ func readZipEntryContents(t *testing.T, path string) zipContents {
 	}
 
 	return contents
+}
+
+func buildZipDeclaringPageSize(t *testing.T, declared uint64) []byte {
+	t.Helper()
+
+	page := make([]byte, 1<<20)
+	var deflated bytes.Buffer
+	compressor, err := flate.NewWriter(&deflated, flate.BestCompression)
+	require.NoError(t, err)
+	_, err = compressor.Write(page)
+	require.NoError(t, err)
+	require.NoError(t, compressor.Close())
+
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	entry, err := writer.CreateRaw(&zip.FileHeader{
+		Name:               "001.png",
+		Method:             zip.Deflate,
+		CRC32:              crc32.ChecksumIEEE(page),
+		CompressedSize64:   uint64(deflated.Len()),
+		UncompressedSize64: declared,
+	})
+	require.NoError(t, err)
+	_, err = entry.Write(deflated.Bytes())
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+	return archive.Bytes()
+}
+
+func requireEmptyDir(t *testing.T, dir string) {
+	t.Helper()
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	require.Empty(t, entries)
 }
 
 // requireNoStagingFiles asserts that no partial upload was left in the library

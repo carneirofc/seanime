@@ -56,6 +56,10 @@ untrusted input instead of writing the check again:
   also resolves symlinks when the target exists. A handler that takes an absolute path calls
   `guardStrictFilesystemPath`, which allows the configured library and download roots without
   the `filesystem` capability.
+- **An archive:** `util.NewServerUnpackBudget()`. Call `AddEntry` for every entry and write through
+  `CopyAndClose` (or read through `Reader`), and remove what was written when either fails. The
+  operator sets the size with `server.maxUnpackedGiB`; content that goes to memory needs its own,
+  lower `util.UnpackLimits`.
 - **A URL from a user, extension or source:** `security.HardenedClient` (or
   `ValidateOutboundUrl` plus `HardenedDialContext`). It blocks private addresses in hardened
   and strict mode only.

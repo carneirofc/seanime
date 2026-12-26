@@ -31,6 +31,7 @@ type Config struct {
 		TrustedProxies  []string // Explicit reverse proxies allowed to supply forwarded client IP/host/proto headers
 		ExternalURL     string   // Canonical public URL used for proxy-aware secure cookies and request normalization
 		TrustedNetwork  bool     // Permits a non-loopback bind without OIDC login; never set it on a machine reachable from the internet
+		MaxUnpackedGiB  int
 		// Capabilities grants privileged actions that let a caller reach past the
 		// media library and touch the host: "exec", "filesystem", "extensions",
 		// "selfupdate", "nakama-host" (or "all" / "none"). Never derived from a
@@ -411,6 +412,19 @@ func setWorkingDirEnv(useBinaryPath bool) error {
 	return nil
 }
 
+const maxUnpackedGiBCeiling = 1 << 20
+
+func (cfg *Config) unpackLimits() util.UnpackLimits {
+	return util.UnpackLimits{Bytes: int64(cfg.Server.MaxUnpackedGiB) << 30}
+}
+
+func (cfg *Config) validateUnpackLimits() error {
+	if cfg.Server.MaxUnpackedGiB < 0 || cfg.Server.MaxUnpackedGiB > maxUnpackedGiBCeiling {
+		return errInvalidConfigValue("server.maxUnpackedGiB", fmt.Sprintf("must be from 1 to %d, or 0 for the default", maxUnpackedGiBCeiling))
+	}
+	return nil
+}
+
 // validateConfig checks if the config values are valid
 func validateConfig(cfg *Config, logger *zerolog.Logger) error {
 	if cfg.Server.Host == "" {
@@ -486,6 +500,9 @@ func validateConfig(cfg *Config, logger *zerolog.Logger) error {
 		}
 	}
 	if err := validateExposure(cfg); err != nil {
+		return err
+	}
+	if err := cfg.validateUnpackLimits(); err != nil {
 		return err
 	}
 

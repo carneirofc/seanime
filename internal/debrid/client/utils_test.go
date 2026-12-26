@@ -8,7 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"seanime/internal/testutil"
+	"seanime/internal/testutil/rarfixture"
 	"seanime/internal/util"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -284,4 +286,49 @@ func TestUnzipFileRejectsArchiveTraversal(t *testing.T) {
 	_, statErr := os.Stat(filepath.Join(dest, "escape.txt"))
 	require.Error(t, statErr)
 	require.True(t, os.IsNotExist(statErr))
+}
+
+func limitUnpacking(t *testing.T, limits util.UnpackLimits) {
+	t.Helper()
+	util.SetServerUnpackLimits(limits)
+	t.Cleanup(func() { util.SetServerUnpackLimits(util.UnpackLimits{}) })
+}
+
+func TestExtractionStopsAtTheLimit(t *testing.T) {
+	half := strings.Repeat("\x00", 40<<10)
+	zipPath := writeZipFixture(t, map[string]string{"Ep1.mkv": half, "Extras/Ep2.mkv": half})
+	rarPath := filepath.Join(t.TempDir(), "archive.rar")
+	require.NoError(t, os.WriteFile(rarPath, rarfixture.StoredWithUndeclaredSizes(
+		rarfixture.File{Name: "Ep1.mkv", Body: half},
+		rarfixture.File{Name: "Extras/Ep2.mkv", Body: half},
+	), 0o600))
+
+	for name, extract := range map[string]func(dest string) (string, error){
+		"zip": func(dest string) (string, error) { return unzipFile(zipPath, dest) },
+		"rar": func(dest string) (string, error) { return unrarFile(rarPath, dest) },
+	} {
+		t.Run(name+" within the limits", func(t *testing.T) {
+			limitUnpacking(t, util.UnpackLimits{Bytes: 80 << 10, Entries: 3})
+			extractedDir, err := extract(t.TempDir())
+			require.NoError(t, err)
+			content, err := os.ReadFile(filepath.Join(extractedDir, "Extras", "Ep2.mkv"))
+			require.NoError(t, err)
+			require.Equal(t, half, string(content))
+		})
+
+		for reason, limits := range map[string]util.UnpackLimits{
+			"too many bytes":   {Bytes: 80<<10 - 1},
+			"too many entries": {Entries: 2},
+		} {
+			t.Run(name+" with "+reason, func(t *testing.T) {
+				limitUnpacking(t, limits)
+				dest := t.TempDir()
+				_, err := extract(dest)
+				require.ErrorIs(t, err, util.ErrArchiveTooLarge)
+				left, err := os.ReadDir(dest)
+				require.NoError(t, err)
+				require.Empty(t, left)
+			})
+		}
+	}
 }
