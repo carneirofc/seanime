@@ -139,6 +139,9 @@ untrusted input instead of writing the check again:
 - `echo_bundle.go` sets the bundle's cache headers and compresses it. Same policy as
   `deploy/docker/Caddyfile.decoupled`: `/static/` file names are content-hashed and cached for good,
   everything else is revalidated (by ETag here). Keep the two in sync.
+- `content_policy.go` holds the Content-Security-Policy of the app, the login page and the plugin
+  webview frame. `Caddyfile.decoupled` repeats them, and a test compares the two. No inline
+  `<script>` and no `eval` in the bundle: the policy blocks both.
 - API-only (`-tags=noembedweb`): no static UI and no COOP/COEP headers; a separate web
   server serves the bundle on the same origin (`../deploy/README.md`, "Serving the UI
   separately"). In OIDC mode it gates the bundle through `GET /api/v1/auth/session-check`
@@ -221,6 +224,12 @@ exclusion list. Run them locally when you touch them.
 Note that `playlist` passes in isolation but fails in a full `./...` run — the excluded
 packages above pollute shared state. Fixing any of these should come with removing it from
 the exclusion list in `.github/workflows/test.yml`.
+
+`internal/e2e` (build tag `e2e`, `npm run test:e2e`) signs in to the built server through a real
+Keycloak: refused accounts, tampered and replayed callbacks, session end, the login rate limit,
+and the web app under its Content-Security-Policy in Chromium. It needs Podman and a built `web/`
+and generates its accounts and secrets. CI does not run it, so run it after a change to the login,
+the sessions, the security headers or the web bundle's scripts.
 
 See `../CONTRIBUTING.md` for test-helper conventions (`internal/testmocks/…`).
 

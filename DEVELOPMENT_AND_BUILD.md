@@ -52,6 +52,7 @@ All from the repository root.
 | Container image | `podman build --format docker -f deploy/docker/server.Dockerfile .` (or `docker build`) | see [`deploy/README.md`](deploy/README.md#docker-and-podman) |
 | Web checks | `npm run typecheck` · `test:web` · `lint:web` | tsgo, Vitest, Biome on `seanime-web` |
 | Go tests | `go test ./internal/<pkg>/...` | `npm run test:go` runs everything, including packages that need local fixtures; see [Testing](#testing) |
+| Login tests | `npm run test:e2e` | The built server against a real Keycloak in Podman; run `npm run build:web && npm run build:embed` first |
 
 Ports: the dev server listens on `43000` because the dev web client sends its localhost API
 calls there (`seanime-web/src/lib/server/config.ts`). A built binary defaults to `43211`.

@@ -32,6 +32,7 @@
     "build:all": "npm run build && npm run build:installer",
     "build:web": "npm run build --workspace seanime-web",
     "test:go": "go test ./...",
+    "test:e2e": "go test -tags=e2e -count=1 ./internal/e2e",
     "test:web": "npm run test --workspace seanime-web",
     "typecheck": "npm run typecheck --workspace seanime-web",
     "lint:web": "npm run lint --workspace seanime-web",
