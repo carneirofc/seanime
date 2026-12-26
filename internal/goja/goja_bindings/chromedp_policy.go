@@ -11,6 +11,13 @@ import (
 // the DevTools protocol is not held to the rules of one opened by a link: it may be a
 // file:// URL. Extensions get the browser to load web pages, so that is what is left open.
 
+func validateBrowserLaunch() error {
+	if security.IsStrict() && !security.Allows(security.CapabilityExec) {
+		return fmt.Errorf("the scripted browser needs the %q capability in strict mode", security.CapabilityExec)
+	}
+	return nil
+}
+
 // validateBrowserURL reports whether an extension may open rawURL.
 func validateBrowserURL(rawURL string) error {
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))

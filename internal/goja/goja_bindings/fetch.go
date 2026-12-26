@@ -204,6 +204,13 @@ func BindFetch(extensionId string, vm *goja.Runtime, owner goja_runtime.Owner, a
 	return f
 }
 
+func (f *Fetch) redirectWithinAllowedDomains(next *http.Request, _ []*http.Request) error {
+	if !f.isURLAllowed(next.URL.String()) {
+		return fmt.Errorf("network access denied: redirect to '%s' does not match any allowed domain patterns", next.URL.Host)
+	}
+	return nil
+}
+
 func (f *Fetch) isURLAllowed(urlStr string) bool {
 	if len(f.rules) == 0 {
 		return false
@@ -447,6 +454,8 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 				reqClient.SetRedirectPolicy(func(req *http.Request, via []*http.Request) error {
 					return fmt.Errorf("redirect mode error: received redirect to %s", req.URL.String())
 				})
+			default:
+				reqClient.SetRedirectPolicy(req.DefaultRedirectPolicy(), f.redirectWithinAllowedDomains)
 			}
 
 			request := reqClient.R()
