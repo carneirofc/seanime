@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the release archives. The release workflow runs this; so does a local dry run.
 #
-#   npm run build:web && npm run build:embed        # the UI to embed, once
+#   pnpm run build:web && pnpm run build:embed        # the UI to embed, once
 #   packaging/release/build.sh [--version V] [--outdir DIR] TARGET...
 #
 # TARGET is linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64, or
@@ -48,7 +48,7 @@ if [[ -z $version ]]; then
 		"$ROOT/internal/constants/constants.go" | head -n 1)
 fi
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "not a version: '$version'"
-[[ -f $ROOT/web/index.html || ${targets[*]} == linux-install ]] || die "web/ has no UI to embed: run npm run build:web && npm run build:embed"
+[[ -f $ROOT/web/index.html || ${targets[*]} == linux-install ]] || die "web/ has no UI to embed: run pnpm run build:web && pnpm run build:embed"
 
 epoch=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct)}
 build_time=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ)

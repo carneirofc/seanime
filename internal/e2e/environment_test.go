@@ -89,7 +89,7 @@ func buildServer(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("../..")
 	require.NoError(t, err)
-	require.FileExists(t, filepath.Join(root, "web", "index.html"), "build the web UI first: npm run build:web && npm run build:embed")
+	require.FileExists(t, filepath.Join(root, "web", "index.html"), "build the web UI first: pnpm run build:web && pnpm run build:embed")
 	binary := filepath.Join(t.TempDir(), "seanime")
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags=nosystray", "-o", binary, ".")
 	build.Dir = root
