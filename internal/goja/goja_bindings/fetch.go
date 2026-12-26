@@ -52,6 +52,21 @@ var (
 	clientViaStealth = stealth.ForceReq(req.C().SetTimeout(defaultTimeout))
 )
 
+const maxResponseBytes = 256 << 20
+
+func readResponse(resp *req.Response) error {
+	if resp == nil || resp.Response == nil || resp.Body == nil {
+		return nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := util.ReadAllLimited(resp.Body, maxResponseBytes)
+	if err != nil {
+		return fmt.Errorf("failed to read response: %w", err)
+	}
+	resp.SetBody(body)
+	return nil
+}
+
 // Fetch sends requests on other goroutines and settles their promises in callbacks given to post, which must run them
 // with exclusive use of vm.
 type Fetch struct {
@@ -458,7 +473,7 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 				reqClient.SetRedirectPolicy(req.DefaultRedirectPolicy(), f.redirectWithinAllowedDomains)
 			}
 
-			request := reqClient.R()
+			request := reqClient.R().DisableAutoReadResponse()
 
 			// Set headers
 			for k, v := range options.Headers {
@@ -498,6 +513,9 @@ func (f *Fetch) Fetch(call goja.FunctionCall) goja.Value {
 				resp, err = request.Options(url)
 			default:
 				resp, err = request.Send(options.Method, url)
+			}
+			if err == nil {
+				err = readResponse(resp)
 			}
 			return request, resp, err
 		}

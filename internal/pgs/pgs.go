@@ -270,6 +270,8 @@ func (d *PgsDecoder) parseWDS(data []byte) error {
 	return nil
 }
 
+const maxObjectPixels = 4096 * 2304
+
 // parseODS parses the RLE bitmap data
 func (d *PgsDecoder) parseODS(data []byte) (image.Image, error) {
 	// Header: ID(2) + Version(1) + Sequence(1) + DataLength(3) + Width(2) + Height(2)
@@ -286,6 +288,10 @@ func (d *PgsDecoder) parseODS(data []byte) (image.Image, error) {
 
 	// RLE data starts after header
 	rleData := data[11:]
+
+	if int(width)*int(height) > maxObjectPixels {
+		return nil, fmt.Errorf("ODS too large: %dx%d", width, height)
+	}
 
 	// Handle multi-segment objects
 	if sequenceFlag&0x80 != 0 {
@@ -323,7 +329,7 @@ func (d *PgsDecoder) parseODS(data []byte) (image.Image, error) {
 		}
 	} else {
 		// Middle segment - append data
-		if d.currentObject != nil && d.currentObject.ID == objectID {
+		if d.currentObject != nil && d.currentObject.ID == objectID && len(d.currentObject.Data) < maxObjectPixels {
 			d.currentObject.Data = append(d.currentObject.Data, rleData...)
 		}
 	}

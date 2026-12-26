@@ -5,7 +5,6 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
-	"io"
 	"os"
 	"path/filepath"
 	"seanime/internal/security"
@@ -26,6 +25,8 @@ import (
 const (
 	RegistryFilename = "registry.json"
 )
+
+const maxImageBytes = 64 << 20
 
 type (
 	ImageDownloader struct {
@@ -226,7 +227,7 @@ func (id *ImageDownloader) downloadImage(url string) {
 	}
 	defer resp.Body.Close()
 
-	buf, err := io.ReadAll(resp.Body)
+	buf, err := util.ReadAllLimited(resp.Body, maxImageBytes)
 	if err != nil {
 		id.logger.Error().Err(err).Msgf("image downloader: Failed to read image data from URL %s", url)
 		return

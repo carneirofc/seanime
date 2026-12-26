@@ -451,6 +451,8 @@ func (mp *MetadataParser) generateMimeCodec(metadata *Metadata) string {
 	return ret
 }
 
+const maxSubtitlePacketBytes = 32 << 20
+
 // ExtractSubtitles extracts subtitles from a streaming source by reading it as a continuous flow.
 func (mp *MetadataParser) ExtractSubtitles(ctx context.Context, newReader io.ReadSeekCloser, offset int64, backoffBytes int64, seekTargetTime float64) (<-chan *SubtitleEvent, <-chan error, <-chan struct{}) {
 	subtitleCh := make(chan *SubtitleEvent)
@@ -606,7 +608,7 @@ func (mp *MetadataParser) ExtractSubtitles(ctx context.Context, newReader io.Rea
 			// Decompress if needed
 			if track.contentEncodings != nil {
 				if zr, err := zlib.NewReader(bytes.NewReader(subtitleData)); err == nil {
-					if buf, err := io.ReadAll(zr); err == nil {
+					if buf, err := util.ReadAllLimited(zr, maxSubtitlePacketBytes); err == nil {
 						subtitleData = buf
 					}
 					_ = zr.Close()

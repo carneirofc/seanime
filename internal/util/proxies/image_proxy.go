@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"seanime/internal/security"
@@ -42,6 +41,8 @@ func newImageClient() *req.Client {
 	return client
 }
 
+const maxImageBytes = 64 << 20
+
 func (ip *ImageProxy) GetImage(url string, headers map[string]string) ([]byte, string, error) {
 	// The URL was pre-checked by the caller, but the address it resolves to at
 	// connect time — and after any redirect — is only enforceable here.
@@ -63,7 +64,7 @@ func (ip *ImageProxy) GetImage(url string, headers map[string]string) ([]byte, s
 		return nil, "", fmt.Errorf("image proxy: unexpected status %d for %s", resp.StatusCode, url)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := util.ReadAllLimited(resp.Body, maxImageBytes)
 	if err != nil {
 		return nil, "", err
 	}

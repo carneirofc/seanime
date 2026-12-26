@@ -116,7 +116,7 @@ func (h *Handler) webSocketEventHandler(c echo.Context) error {
 			} else {
 				h.App.Logger.Debug().Str("id", id).Msg("ws: Client disconnection")
 			}
-			h.App.WSEventManager.RemoveConn(id)
+			h.App.WSEventManager.RemoveConn(ws)
 			break
 		}
 
