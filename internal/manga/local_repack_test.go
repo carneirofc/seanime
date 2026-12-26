@@ -149,6 +149,27 @@ func TestRepackLocalMangaSeriesRefusesToClobberAnotherChapter(t *testing.T) {
 	require.Len(t, readZipPageNames(t, filepath.Join(seriesDir, "Chapter 1.cbz")), 5)
 }
 
+func TestRepackLocalMangaSeriesKeepsTheDiskReserve(t *testing.T) {
+	repository, root := newLocalMangaTestRepository(t)
+	seriesDir := filepath.Join(root, "One Piece")
+	require.NoError(t, os.MkdirAll(seriesDir, 0o755))
+	original := buildPageZip(t, "scans", 2)
+	require.NoError(t, os.WriteFile(filepath.Join(seriesDir, "Chapter 3.zip"), original, 0o600))
+	keepDiskFree(t, 1<<62)
+
+	result, err := repository.RepackLocalMangaSeries("One Piece", nil)
+	require.NoError(t, err)
+	require.Empty(t, result.Repacked)
+	require.Equal(t, []*LocalMangaRepackSkipped{{Name: "Chapter 3.zip", Reason: LocalMangaRepackFailed}}, result.Skipped)
+
+	entries, err := os.ReadDir(seriesDir)
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	kept, err := os.ReadFile(filepath.Join(seriesDir, "Chapter 3.zip"))
+	require.NoError(t, err)
+	require.Equal(t, original, kept)
+}
+
 func TestRepackLocalMangaSeriesRejectsUnknownSeries(t *testing.T) {
 	repository, _ := newLocalMangaTestRepository(t)
 

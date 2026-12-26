@@ -54,7 +54,7 @@ type UnpackBudget struct {
 	limits      UnpackLimits
 	bytesLeft   int64
 	entriesLeft int
-	reserve     *diskReserve
+	reserve     *DiskReserve
 }
 
 func NewUnpackBudget(limits UnpackLimits) *UnpackBudget {
@@ -65,9 +65,7 @@ func NewUnpackBudget(limits UnpackLimits) *UnpackBudget {
 func NewServerUnpackBudget(destination string) *UnpackBudget {
 	limits, _ := serverUnpackLimits.Load().(UnpackLimits)
 	budget := NewUnpackBudget(limits)
-	if budget.limits.ReserveBytes > 0 {
-		budget.reserve = &diskReserve{dir: destination, bytes: budget.limits.ReserveBytes}
-	}
+	budget.reserve = NewServerDiskReserve(destination)
 	return budget
 }
 

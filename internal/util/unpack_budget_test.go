@@ -240,6 +240,23 @@ func TestUnpackingIsRefusedWhenTheFreeSpaceIsUnknown(t *testing.T) {
 	})
 }
 
+func TestDiskReserveCoversPlainWrites(t *testing.T) {
+	const mib = int64(1 << 20)
+	disk := &fakeDisk{free: 50 * mib}
+	disk.use(t)
+
+	limitServerUnpacking(t, UnpackLimits{ReserveBytes: 20 * mib})
+	written, err := io.Copy(NewServerDiskReserve("destination").Writer(disk), io.LimitReader(zeros{}, 100*mib))
+	require.ErrorIs(t, err, ErrDiskReserve)
+	require.GreaterOrEqual(t, disk.reallyFree(), 20*mib)
+	require.Greater(t, written, 29*mib)
+
+	limitServerUnpacking(t, UnpackLimits{ReserveBytes: DiskReserveOff})
+	written, err = io.Copy(NewServerDiskReserve("destination").Writer(disk), io.LimitReader(zeros{}, 100*mib))
+	require.NoError(t, err)
+	require.Equal(t, 100*mib, written)
+}
+
 type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) {

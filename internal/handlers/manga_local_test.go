@@ -2,12 +2,17 @@ package handlers
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
 	"seanime/internal/manga"
+	"seanime/internal/util"
 	"testing"
 
+	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/require"
 )
 
@@ -148,4 +153,22 @@ func newReader(t *testing.T, body *bytes.Buffer, contentType string) *multipart.
 	require.NoError(t, err)
 
 	return multipart.NewReader(body, params["boundary"])
+}
+
+func TestLocalMangaUploadErrorStatus(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err    error
+		status int
+	}{
+		"archive too large":  {manga.ErrLocalMangaUploadTooLarge, http.StatusRequestEntityTooLarge},
+		"disk too full":      {util.ErrDiskReserve, http.StatusInsufficientStorage},
+		"free space unknown": {util.ErrDiskSpaceUnknown, http.StatusInsufficientStorage},
+	} {
+		t.Run(name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), recorder)
+			require.NoError(t, respondWithLocalMangaUploadError(&Handler{}, c, fmt.Errorf("upload: %w", tc.err)))
+			require.Equal(t, tc.status, recorder.Code)
+		})
+	}
 }

@@ -61,6 +61,8 @@ untrusted input instead of writing the check again:
   was written when either fails. All refusals match `util.ErrUnpackRefused`; do not retry them. The
   operator sets the limits with `server.maxUnpackedGiB`, `maxUnpackedEntryGiB` and `minFreeDiskGiB`.
   Content that goes to memory uses `util.NewUnpackBudget` with lower limits of its own.
+- **Other large writes to a library volume:** `util.NewServerDiskReserve(destination).Writer(file)`
+  keeps the same free space. Share one reserve between the writes of one operation.
 - **A URL from a user, extension or source:** `security.HardenedClient` (or
   `ValidateOutboundUrl` plus `HardenedDialContext`). It blocks private addresses in hardened
   and strict mode only.

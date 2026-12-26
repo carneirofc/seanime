@@ -66,9 +66,10 @@ externalurl = "https://seanime.example.com"
 # Limits for unpacking an archive (debrid, plugin or release update), in GiB. A small
 # archive can expand enormously.
 #
-#   minfreediskgib       free space that unpacking leaves on the destination volume. On
-#                        Kubernetes, set it above the kubelet's eviction threshold (by
-#                        default 10% of the node's file system). -1 switches it off.
+#   minfreediskgib       free space that unpacking and manga uploads leave on the
+#                        destination volume. On Kubernetes, set it above the kubelet's
+#                        eviction threshold (by default 10% of the node's file system).
+#                        -1 switches it off.
 #   maxunpackedgib       what one archive may unpack to. The default fits a season of
 #                        Blu-ray remuxes.
 #   maxunpackedentrygib  what one file in it may unpack to: half of maxunpackedgib unless set.

@@ -104789,6 +104789,70 @@
     "comments": []
   },
   {
+    "filepath": "../internal/util/disk_reserve.go",
+    "filename": "disk_reserve.go",
+    "name": "DiskReserve",
+    "formattedName": "Util_DiskReserve",
+    "package": "util",
+    "fields": [
+      {
+        "name": "dir",
+        "jsonName": "dir",
+        "goType": "string",
+        "typescriptType": "string",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "bytes",
+        "jsonName": "bytes",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "checked",
+        "jsonName": "checked",
+        "goType": "bool",
+        "typescriptType": "boolean",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "freeAtStart",
+        "jsonName": "freeAtStart",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "used",
+        "jsonName": "used",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "clearedUntil",
+        "jsonName": "clearedUntil",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": false,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
     "filepath": "../internal/util/disk_space.go",
     "filename": "disk_space.go",
     "name": "DiskSpace",
@@ -106394,10 +106458,10 @@
       {
         "name": "reserve",
         "jsonName": "reserve",
-        "goType": "diskReserve",
-        "typescriptType": "Util_diskReserve",
-        "usedTypescriptType": "Util_diskReserve",
-        "usedStructName": "util.diskReserve",
+        "goType": "DiskReserve",
+        "typescriptType": "Util_DiskReserve",
+        "usedTypescriptType": "Util_DiskReserve",
+        "usedStructName": "util.DiskReserve",
         "required": false,
         "public": false,
         "comments": []
