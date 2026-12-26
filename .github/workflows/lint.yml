@@ -71,18 +71,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck
-        run: npm run typecheck
+        run: pnpm run typecheck
 
   web-biome:
     name: Web (biome)
@@ -95,15 +98,18 @@ jobs:
           # Full history so Biome can diff against the base ref.
           fetch-depth: 0
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       # Biome's --changed works at FILE granularity, unlike golangci-lint's line-level
       # --new-from-merge-base. Diffing against upstream/main would therefore re-lint every
@@ -126,7 +132,7 @@ jobs:
             exit 0
           fi
           # biome.jsonc ignores generated files, so a change may leave nothing to check.
-          npx --no-install biome lint --changed --since="$BASE" --no-errors-on-unmatched
+          pnpm exec biome lint --changed --since="$BASE" --no-errors-on-unmatched
 
   workflow-lint:
     name: Workflows and scripts
