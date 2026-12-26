@@ -63,10 +63,18 @@ externalurl = "https://seanime.example.com"
 # configured. Privileged actions are governed by capabilities above, not by this.
 # securemode = "strict"
 
-# What one downloaded archive (debrid, plugin or release update) may unpack to, in GiB.
-# The default fits a season of Blu-ray remuxes. Set it below the free space of the volume
-# that receives downloads, or a small archive that expands enormously can fill it.
+# Limits for unpacking an archive (debrid, plugin or release update), in GiB. A small
+# archive can expand enormously.
+#
+#   minfreediskgib       free space that unpacking leaves on the destination volume. On
+#                        Kubernetes, set it above the kubelet's eviction threshold (by
+#                        default 10% of the node's file system). -1 switches it off.
+#   maxunpackedgib       what one archive may unpack to. The default fits a season of
+#                        Blu-ray remuxes.
+#   maxunpackedentrygib  what one file in it may unpack to: half of maxunpackedgib unless set.
+# minfreediskgib = 2
 # maxunpackedgib = 256
+# maxunpackedentrygib = 128
 
 [server.oidc]
 issuerurl = "https://idp.example.com"       # discovery at <issuer>/.well-known/openid-configuration

@@ -36,7 +36,7 @@ func unzipFile(src, dest string) (_ string, err error) {
 		}
 	}()
 
-	budget := util.NewServerUnpackBudget()
+	budget := util.NewServerUnpackBudget(extractedDir)
 
 	// Iterate through the files in the archive
 	for _, f := range r.File {
@@ -109,7 +109,7 @@ func unrarFile(src, dest string) (_ string, err error) {
 		}
 	}()
 
-	budget := util.NewServerUnpackBudget()
+	budget := util.NewServerUnpackBudget(extractedDir)
 
 	// Iterate through the files in the archive
 	for {

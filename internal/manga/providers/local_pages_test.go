@@ -86,7 +86,7 @@ func TestFindChapterPagesDisambiguatesRepeatedNames(t *testing.T) {
 
 func TestFindChapterPagesStopsAtTheLimit(t *testing.T) {
 	limits := chapterUnpackLimits
-	chapterUnpackLimits = util.UnpackLimits{Bytes: 64 << 10}
+	chapterUnpackLimits = util.UnpackLimits{Bytes: 64 << 10, EntryBytes: 40 << 10}
 	t.Cleanup(func() { chapterUnpackLimits = limits })
 
 	root := t.TempDir()

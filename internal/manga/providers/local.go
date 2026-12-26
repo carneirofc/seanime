@@ -27,7 +27,7 @@ const (
 	LocalServePath = "{{manga-local-assets}}"
 )
 
-var chapterUnpackLimits = util.UnpackLimits{Bytes: 2 << 30}
+var chapterUnpackLimits = util.UnpackLimits{Bytes: 2 << 30, EntryBytes: 256 << 20}
 
 type Local struct {
 	dir    string // Directory to scan for manga

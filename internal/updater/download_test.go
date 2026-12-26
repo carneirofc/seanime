@@ -151,12 +151,17 @@ func TestUpdater_DecompressStopsAtTheLimit(t *testing.T) {
 		"seanime.zip":    mustCreateZipArchive(t),
 		"seanime.tar.gz": mustCreateTarGzArchive(t),
 	} {
-		for reason, limits := range map[string]util.UnpackLimits{
-			"too many bytes":   {Bytes: 16},
-			"too many entries": {Entries: 2},
+		for reason, refusal := range map[string]struct {
+			limits util.UnpackLimits
+			err    error
+		}{
+			"too many bytes":      {util.UnpackLimits{Bytes: 16, EntryBytes: 16, ReserveBytes: util.DiskReserveOff}, util.ErrArchiveTooLarge},
+			"too many entries":    {util.UnpackLimits{Entries: 2, ReserveBytes: util.DiskReserveOff}, util.ErrArchiveTooLarge},
+			"one entry too large": {util.UnpackLimits{EntryBytes: 12, ReserveBytes: util.DiskReserveOff}, util.ErrArchiveTooLarge},
+			"a disk too full":     {util.UnpackLimits{ReserveBytes: 1 << 62}, util.ErrDiskReserve},
 		} {
 			t.Run(name+" with "+reason, func(t *testing.T) {
-				util.SetServerUnpackLimits(limits)
+				util.SetServerUnpackLimits(refusal.limits)
 				t.Cleanup(func() { util.SetServerUnpackLimits(util.UnpackLimits{}) })
 
 				root := t.TempDir()
@@ -166,11 +171,11 @@ func TestUpdater_DecompressStopsAtTheLimit(t *testing.T) {
 				updater.LatestRelease = &Release{Version: version}
 
 				dest, err := updater.decompressAsset(archivePath, "")
-				require.ErrorIs(t, err, util.ErrArchiveTooLarge)
+				require.ErrorIs(t, err, refusal.err)
 				require.Equal(t, root, dest)
 				require.NoDirExists(t, filepath.Join(root, "seanime-"+version))
 
-				util.SetServerUnpackLimits(util.UnpackLimits{Bytes: 64, Entries: 3})
+				util.SetServerUnpackLimits(util.UnpackLimits{Bytes: 64, Entries: 3, ReserveBytes: util.DiskReserveOff})
 				dest, err = updater.decompressAsset(archivePath, "")
 				require.NoError(t, err)
 				require.FileExists(t, filepath.Join(dest, "README.txt"))

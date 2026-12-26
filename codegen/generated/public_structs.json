@@ -30657,9 +30657,9 @@
         "name": "Server",
         "jsonName": "Server",
         "goType": "INTERNAL_Config_Server",
-        "inlineStructType": "struct{\nHost string\nPort int\nOffline bool\nUseBinaryPath bool\nSystray bool\nDoHUrl string\nPassword string\nSecureMode string\nAccessAllowlist []string\nTrustedProxies []string\nExternalURL string\nTrustedNetwork bool\nMaxUnpackedGiB int\nCapabilities []string\nTls __STRUCT__\nOidc __STRUCT__}",
+        "inlineStructType": "struct{\nHost string\nPort int\nOffline bool\nUseBinaryPath bool\nSystray bool\nDoHUrl string\nPassword string\nSecureMode string\nAccessAllowlist []string\nTrustedProxies []string\nExternalURL string\nTrustedNetwork bool\nMaxUnpackedGiB int\nMaxUnpackedEntryGiB int\nMinFreeDiskGiB int\nCapabilities []string\nTls __STRUCT__\nOidc __STRUCT__}",
         "typescriptType": "INTERNAL_Config_Server",
-        "usedTypescriptType": "{ Host: string; Port: number; Offline: boolean; UseBinaryPath: boolean; Systray: boolean; DoHUrl: string; Password: string; SecureMode: string; AccessAllowlist: Array\u003cstring\u003e; TrustedProxies: Array\u003cstring\u003e; ExternalURL: string; TrustedNetwork: boolean; MaxUnpackedGiB: number; Capabilities: Array\u003cstring\u003e; Tls: { Enabled: boolean; CertPath: string; KeyPath: string; }; Oidc: { IssuerURL: string; ClientID: string; ClientSecret: string; Scopes: Array\u003cstring\u003e; UsernameClaim: string; AllowedSubjects: Array\u003cstring\u003e; AllowedUsernames: Array\u003cstring\u003e; ProviderName: string; SessionTTLDays: number; SessionMaxDays: number; AllowInsecure: boolean; }; }",
+        "usedTypescriptType": "{ Host: string; Port: number; Offline: boolean; UseBinaryPath: boolean; Systray: boolean; DoHUrl: string; Password: string; SecureMode: string; AccessAllowlist: Array\u003cstring\u003e; TrustedProxies: Array\u003cstring\u003e; ExternalURL: string; TrustedNetwork: boolean; MaxUnpackedGiB: number; MaxUnpackedEntryGiB: number; MinFreeDiskGiB: number; Capabilities: Array\u003cstring\u003e; Tls: { Enabled: boolean; CertPath: string; KeyPath: string; }; Oidc: { IssuerURL: string; ClientID: string; ClientSecret: string; Scopes: Array\u003cstring\u003e; UsernameClaim: string; AllowedSubjects: Array\u003cstring\u003e; AllowedUsernames: Array\u003cstring\u003e; ProviderName: string; SessionTTLDays: number; SessionMaxDays: number; AllowInsecure: boolean; }; }",
         "usedStructName": "core.Config_Server",
         "required": true,
         "public": true,
@@ -30942,6 +30942,24 @@
       {
         "name": "MaxUnpackedGiB",
         "jsonName": "MaxUnpackedGiB",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MaxUnpackedEntryGiB",
+        "jsonName": "MaxUnpackedEntryGiB",
+        "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "MinFreeDiskGiB",
+        "jsonName": "MinFreeDiskGiB",
         "goType": "int",
         "typescriptType": "number",
         "required": true,
@@ -106308,9 +106326,27 @@
         "comments": []
       },
       {
+        "name": "EntryBytes",
+        "jsonName": "EntryBytes",
+        "goType": "int64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
         "name": "Entries",
         "jsonName": "Entries",
         "goType": "int",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "ReserveBytes",
+        "jsonName": "ReserveBytes",
+        "goType": "int64",
         "typescriptType": "number",
         "required": true,
         "public": true,
@@ -106352,6 +106388,17 @@
         "goType": "int",
         "typescriptType": "number",
         "required": true,
+        "public": false,
+        "comments": []
+      },
+      {
+        "name": "reserve",
+        "jsonName": "reserve",
+        "goType": "diskReserve",
+        "typescriptType": "Util_diskReserve",
+        "usedTypescriptType": "Util_diskReserve",
+        "usedStructName": "util.diskReserve",
+        "required": false,
         "public": false,
         "comments": []
       }

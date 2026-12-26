@@ -118,7 +118,7 @@ func (u *Updater) decompressZip(archivePath string, folderName string) (dest str
 
 	u.logger.Debug().Msg("updater: Decompressing release assets (zip)")
 
-	budget := util.NewServerUnpackBudget()
+	budget := util.NewServerUnpackBudget(dest)
 	for _, f := range r.File {
 		if err := budget.AddEntry(f.Name); err != nil {
 			return dest, err
@@ -212,7 +212,7 @@ func (u *Updater) decompressTarGz(archivePath string, folderName string) (dest s
 
 	u.logger.Debug().Msg("updater: Decompressing release assets (gzip)")
 
-	budget := util.NewServerUnpackBudget()
+	budget := util.NewServerUnpackBudget(dest)
 	for {
 		header, err := tr.Next()
 		if err == io.EOF {

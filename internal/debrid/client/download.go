@@ -484,9 +484,9 @@ func (r *Repository) downloadFile(ctx context.Context, giveUp context.CancelFunc
 		}
 		return true
 	}
-	if errors.Is(err, util.ErrArchiveTooLarge) {
+	if errors.Is(err, util.ErrUnpackRefused) {
 		giveUp()
-		r.logger.Warn().Str("torrentItemId", tId).Msg("debrid: Not retrying, server.maxUnpackedGiB in config.toml sets how much an archive may unpack to")
+		r.logger.Warn().Str("torrentItemId", tId).Msg("debrid: Not retrying a refused archive, maxUnpackedGiB, maxUnpackedEntryGiB and minFreeDiskGiB under [server] in config.toml set the limits")
 	}
 	if err != nil {
 		r.logger.Err(err).Str("tmpDownloadedFilePath", tmpDownloadedFilePath).Msg("debrid: Failed to extract downloaded file")

@@ -37,7 +37,8 @@ trustedproxies = ["127.0.0.1"]           # the reverse proxy's address(es)
 externalurl = "https://seanime.example.com"
 # securemode defaults to "strict" while OIDC is active; set "hardened" to opt out
 # capabilities = []                      # privileged actions, all denied by default here
-# maxunpackedgib = 256                   # what one downloaded archive may unpack to
+# minfreediskgib = 2                     # free disk space that unpacking an archive leaves
+# maxunpackedgib = 256                   # what one archive may unpack to
 
 [server.oidc]
 issuerurl = "https://idp.example.com"    # discovery at <issuer>/.well-known/openid-configuration
@@ -145,30 +146,45 @@ For an internet-facing deployment:
       network access, which is why installing one needs the `extensions`
       capability.
 - [ ] **Keep the media library read-only** to the server if it never writes there.
-- [ ] **Set `maxunpackedgib`** below the free space of the volume that receives downloads.
-      See [Archive size limit](#archive-size-limit).
+- [ ] **Set `minfreediskgib` and `maxunpackedgib`** for the disk that receives downloads.
+      See [Archive limits](#archive-limits).
 
-## Archive size limit
+## Archive limits
 
 Seanime unpacks debrid downloads, archives handed to a plugin's `unzip`/`unrar` and its own
-release updates. `maxunpackedgib` under `[server]` caps what one archive may unpack to, in
-GiB. The default of 256 fits a season of Blu-ray remuxes, so on a smaller disk it does not
-stop an archive from filling it: set a lower value there, above all where the volume type
-does not enforce its size (Kubernetes `local-path`, a bind mount, a plain Docker volume).
+release updates. A small archive can expand enormously, so unpacking stops at these limits:
+
+| Key under `[server]` | Default | Limits |
+| --- | --- | --- |
+| `minfreediskgib` | 2 | free space, in GiB, that unpacking leaves on the destination volume; `-1` switches this off |
+| `maxunpackedgib` | 256 | what one archive may unpack to, in GiB |
+| `maxunpackedentrygib` | half of `maxunpackedgib` | what one file in an archive may unpack to, in GiB |
 
 ```toml
 [server]
-maxunpackedgib = 60
+minfreediskgib = 25
+maxunpackedgib = 15
+maxunpackedentrygib = 12
 ```
 
-- The limit counts the bytes written, not the sizes the archive claims. A refused archive
+- **On a small disk, `minfreediskgib` is the one that matters.** The other defaults fit a
+  season of Blu-ray remuxes and a film from the largest Blu-ray disc, not a small disk.
+- The free space is that of the whole file system. A volume type that does not enforce its
+  size (Kubernetes `local-path`, a bind mount, a plain Docker volume) shares it with
+  everything else on the disk, so set `maxunpackedgib` to what the volume is meant to hold.
+- **On Kubernetes**, choose a reserve above the kubelet's eviction threshold. By default it
+  evicts pods when less than 10% of the node's file system is free, 15% on the file system
+  that holds the images.
+- The free space is checked again every 4 MiB, so other downloads to the same disk count.
+  When it cannot be read, or the volume reports no size, the archive is refused. Set
+  `minfreediskgib = -1` for such a volume, a network mount for example.
+- The limits count the bytes written, not the sizes the archive claims. A refused archive
   leaves no files behind and is not downloaded again.
-- It applies to each archive. The archive itself stays on the volume while it is unpacked,
-  and several downloads can run at once, so leave room for both.
+- They apply to each archive. The archive itself stays on the volume while it is unpacked.
 - An archive may also hold at most 200,000 files and folders. This is not configurable.
 - Local manga has fixed limits of its own: an uploaded archive may unpack to 8 GiB, and a
   chapter to 2 GiB when it is opened, because it is read into memory.
-- It does not cover files that are downloaded without an archive, or torrents.
+- They do not cover files that are downloaded without an archive, or torrents.
 
 ## Signing in with GitHub
 
