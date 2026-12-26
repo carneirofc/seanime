@@ -192,7 +192,7 @@ func (r *Repository) repackChapterFile(
 
 	for _, chapter := range chapters {
 		stagedPath := filepath.Join(seriesDir, localMangaUploadStagingPrefix+chapter.filename)
-		if err := writeNormalizedCBZ(stagedPath, chapter.pages, metadata, reserve); err != nil {
+		if err := writeNormalizedCBZ(stagedPath, chapter, metadata, reserve); err != nil {
 			_ = reader.Close()
 			cleanup()
 			r.logger.Warn().Err(err).Str("chapter", name).Msg("manga: Failed to repack chapter")

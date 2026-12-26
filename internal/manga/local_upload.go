@@ -176,7 +176,7 @@ func (r *Repository) UploadLocalMangaArchive(opts *LocalMangaUploadOptions) (ret
 	for _, chapter := range chapters {
 		chapterPath := filepath.Join(seriesDir, chapter.filename)
 		_, statErr := os.Stat(chapterPath)
-		if err := writeNormalizedCBZ(chapterPath, chapter.pages, metadata, reserve); err != nil {
+		if err := writeNormalizedCBZ(chapterPath, chapter, metadata, reserve); err != nil {
 			return nil, err
 		}
 		if os.IsNotExist(statErr) {
@@ -482,7 +482,7 @@ func existingChapterFiles(seriesDir string, chapters []*plannedChapter) []string
 	return conflicts
 }
 
-// writeNormalizedCBZ writes pages into destPath as a proper CBZ: a flat archive
+// writeNormalizedCBZ writes a chapter into destPath as a proper CBZ: a flat archive
 // of images renamed to zero-padded positions, followed by the ComicInfo.xml
 // document that describes them.
 //
@@ -492,7 +492,7 @@ func existingChapterFiles(seriesDir string, chapters []*plannedChapter) []string
 //
 // The write goes to a temp file that is renamed into place only once complete,
 // so a failed write never leaves a half-built chapter for the scanner to find.
-func writeNormalizedCBZ(destPath string, pages []*zip.File, metadata *localMangaSeriesMetadata, reserve *util.DiskReserve) (err error) {
+func writeNormalizedCBZ(destPath string, chapter *plannedChapter, metadata *localMangaSeriesMetadata, reserve *util.DiskReserve) (err error) {
 	tmpPath := destPath + ".tmp"
 
 	f, err := os.Create(tmpPath)
@@ -507,9 +507,9 @@ func writeNormalizedCBZ(destPath string, pages []*zip.File, metadata *localManga
 	}()
 
 	zw := zip.NewWriter(reserve.Writer(f))
-	pageInfos := make([]chapter_downloader.ComicInfoPage, 0, len(pages))
+	pageInfos := make([]chapter_downloader.ComicInfoPage, 0, len(chapter.pages))
 
-	for position, page := range pages {
+	for position, page := range chapter.pages {
 		// Page images are already compressed; Store avoids pointless deflate work.
 		w, wErr := zw.CreateHeader(&zip.FileHeader{
 			Name:   formatPageEntryName(position, page.Name),
@@ -528,7 +528,7 @@ func writeNormalizedCBZ(destPath string, pages []*zip.File, metadata *localManga
 	}
 
 	if metadata != nil {
-		info := buildLocalChapterComicInfo(metadata, filepath.Base(destPath), pageInfos)
+		info := buildLocalChapterComicInfo(metadata, chapter.filename, pageInfos)
 		data, mErr := info.Marshal()
 		if mErr != nil {
 			return mErr
