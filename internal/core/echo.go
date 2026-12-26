@@ -39,7 +39,7 @@ func NewEchoApp(app *App, webFS *embed.FS) *echo.Echo {
 
 	if app.Config.IsOidcMode() {
 		app.Logger.Debug().Msg("app: OIDC mode, adding security headers middleware")
-		e.Use(securityHeadersMiddleware(app))
+		e.Use(securityHeadersMiddleware(app), sharedCacheMiddleware)
 	}
 
 	e.Use(untrustedContentPolicyMiddleware)
