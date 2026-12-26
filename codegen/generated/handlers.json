@@ -5755,8 +5755,8 @@
       "isTrustedCORSOriginWithCookies is the CORS policy while cookie-credential auth",
       "(OIDC login) is active. Because CORS runs with AllowCredentials, reflecting an",
       "arbitrary origin would let any website ride the session cookie; only the",
-      "canonical external origin, local development origins and explicit allowlist",
-      "entries are accepted.",
+      "canonical external origin and explicit allowlist entries are accepted, plus",
+      "loopback origins while the external URL is on loopback itself.",
       ""
     ],
     "filepath": "internal/handlers/local_security.go",
