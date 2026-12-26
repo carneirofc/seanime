@@ -105,6 +105,19 @@ func TestPrivateNetworkRanges(t *testing.T) {
 		"fc00::1",         // IPv6 unique-local
 		"fe80::1",         // IPv6 link-local
 		"ff02::1",         // IPv6 multicast
+		"0.1.2.3",
+		"192.0.0.8",
+		"198.18.0.1",
+		"240.0.0.1",
+		"255.255.255.255",
+		"::ffff:10.0.0.1",
+		"::10.0.0.1",
+		"64:ff9b::10.0.0.1",
+		"64:ff9b:1::1",
+		"2001::1",
+		"2002:0a00:0001::1",
+		"fec0::1",
+		"fe80::1%eth0",
 	}
 
 	allowed := []string{
@@ -112,6 +125,8 @@ func TestPrivateNetworkRanges(t *testing.T) {
 		"8.8.8.8",
 		"203.0.113.10",
 		"2606:4700:4700::1111",
+		"64:ff9b::1.1.1.1",
+		"2002:0101:0101::1",
 	}
 
 	for _, raw := range blocked {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -92,18 +93,45 @@ func ValidateOutboundUrl(rawURL string) error {
 	return nil
 }
 
-// cgnatPrefix is RFC 6598 carrier-grade NAT space, routinely used for cluster and
-// VPN networks (Tailscale, EKS pods) and not publicly routable.
-var cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
+var specialPurposePrefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+	netip.MustParsePrefix("100::/64"),
+	netip.MustParsePrefix("2001::/32"),
+	netip.MustParsePrefix("fc00::/7"),
+	netip.MustParsePrefix("fec0::/10"),
+}
 
-// uniqueLocalPrefix is the IPv6 equivalent of RFC 1918.
-var uniqueLocalPrefix = netip.MustParsePrefix("fc00::/7")
+var (
+	nat64Prefix  = netip.MustParsePrefix("64:ff9b::/96")
+	sixToFourNet = netip.MustParsePrefix("2002::/16")
+)
+
+func embeddedIPv4(addr netip.Addr) (netip.Addr, bool) {
+	bytes := addr.As16()
+	switch {
+	case nat64Prefix.Contains(addr):
+		return netip.AddrFrom4([4]byte(bytes[12:16])), true
+	case sixToFourNet.Contains(addr):
+		return netip.AddrFrom4([4]byte(bytes[2:6])), true
+	default:
+		return netip.Addr{}, false
+	}
+}
 
 func isPrivateNetworkAddr(addr netip.Addr) bool {
-	addr = addr.Unmap()
+	addr = addr.Unmap().WithZone("")
 
 	if !addr.IsValid() {
 		return true
+	}
+	if ipv4, ok := embeddedIPv4(addr); ok {
+		return isPrivateNetworkAddr(ipv4)
 	}
 
 	return addr.IsLoopback() ||
@@ -113,8 +141,11 @@ func isPrivateNetworkAddr(addr netip.Addr) bool {
 		addr.IsMulticast() ||
 		addr.IsUnspecified() ||
 		addr.IsInterfaceLocalMulticast() ||
-		cgnatPrefix.Contains(addr) ||
-		uniqueLocalPrefix.Contains(addr)
+		slices.ContainsFunc(specialPurposePrefixes, func(prefix netip.Prefix) bool { return prefix.Contains(addr) })
+}
+
+func BlocksOutboundAddr(addr netip.Addr) bool {
+	return BlocksPrivateEgress() && isPrivateNetworkAddr(addr)
 }
 
 // ErrBlockedOutboundAddress is returned by the hardened dialer when a connection
@@ -166,6 +197,25 @@ func HardenedDialContext(timeout time.Duration, keepAlive time.Duration) func(ct
 	}
 
 	return dialer.DialContext
+}
+
+func HardenedListenPacket(network string, address string) (net.PacketConn, error) {
+	conn, err := net.ListenPacket(network, address)
+	if err != nil {
+		return nil, err
+	}
+	return hardenedPacketConn{conn}, nil
+}
+
+type hardenedPacketConn struct {
+	net.PacketConn
+}
+
+func (c hardenedPacketConn) WriteTo(p []byte, target net.Addr) (int, error) {
+	if err := hardenedDialControl(target.Network(), target.String(), nil); err != nil {
+		return 0, err
+	}
+	return c.PacketConn.WriteTo(p, target)
 }
 
 var (
