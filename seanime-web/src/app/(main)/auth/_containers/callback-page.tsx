@@ -1,7 +1,9 @@
 import { useLogin } from "@/api/hooks/auth.hooks"
 import { websocketConnectedAtom } from "@/app/websocket-provider"
+import { Button } from "@/components/ui/button"
 import { LoadingOverlay } from "@/components/ui/loading-spinner"
 import { useRouter } from "@/lib/navigation"
+import { takeAnilistLoginStarted } from "@/lib/server/anilist-login"
 import { useAtomValue } from "jotai/react"
 import React from "react"
 import { toast } from "sonner"
@@ -21,6 +23,7 @@ export function CallbackPage(props: CallbackPageProps) {
     const { mutate: login } = useLogin()
 
     const called = React.useRef(false)
+    const [unrequestedToken, setUnrequestedToken] = React.useState<string | null>(null)
 
     React.useEffect(() => {
         if (typeof window !== "undefined" && websocketConnected) {
@@ -40,14 +43,38 @@ export function CallbackPage(props: CallbackPageProps) {
             window.history.replaceState(null, "", window.location.pathname + window.location.search)
 
             if (!!_token && !called.current) {
-                login({ token: _token })
                 called.current = true
+                if (takeAnilistLoginStarted()) {
+                    login({ token: _token })
+                } else {
+                    setUnrequestedToken(_token)
+                }
             } else {
                 toast.error("Invalid token")
                 router.push("/")
             }
         }
     }, [websocketConnected])
+
+    if (unrequestedToken) return (
+        <div className="p-12 space-y-4 text-center max-w-xl mx-auto">
+            <h3>Sign in to AniList?</h3>
+            <p className="text-[--muted]">
+                This link signs the server in to an AniList account, but the sign-in was not started in this browser.
+                Continue only if you started it yourself, otherwise your progress goes to someone else's account.
+            </p>
+            <div className="flex gap-2 justify-center">
+                <Button intent="white" onClick={() => router.push("/")}>Cancel</Button>
+                <Button
+                    intent="gray-outline"
+                    onClick={() => {
+                        login({ token: unrequestedToken })
+                        setUnrequestedToken(null)
+                    }}
+                >Continue</Button>
+            </div>
+        </div>
+    )
 
     return (
         <div>

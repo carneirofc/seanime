@@ -10,7 +10,8 @@ import { Card } from "@/components/ui/card"
 import { defineSchema, Field, Form } from "@/components/ui/form"
 import { logger } from "@/lib/helpers/debug"
 import { usePathname, useRouter } from "@/lib/navigation"
-import { ANILIST_PIN_URL, getAnilistAuthorizeUrl } from "@/lib/server/config"
+import { markAnilistLoginStarted, startAnilistLogin } from "@/lib/server/anilist-login"
+import { ANILIST_PIN_URL } from "@/lib/server/config"
 import { WSEvents } from "@/lib/server/ws-events"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
@@ -150,7 +151,7 @@ export function ServerDataWrapper(props: ServerDataWrapperProps) {
                         <h3>Welcome!</h3>
                         <Button
                             onClick={() => {
-                                window.open(getAnilistAuthorizeUrl(currentServerStatus.anilistClientId), "_self")
+                                window.open(startAnilistLogin(currentServerStatus.anilistClientId), "_self")
                             }}
                             leftIcon={<svg
                                 xmlns="http://www.w3.org/2000/svg" fill="currentColor" width="24" height="24"
@@ -200,6 +201,7 @@ export function ServerDataWrapper(props: ServerDataWrapperProps) {
                                 token: z.string().min(1, "Token is required"),
                             }))}
                             onSubmit={data => {
+                                markAnilistLoginStarted()
                                 router.push("/auth/callback#access_token=" + data.token.trim())
                             }}
                         >
