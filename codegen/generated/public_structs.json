@@ -104771,6 +104771,34 @@
     "comments": []
   },
   {
+    "filepath": "../internal/util/disk_space.go",
+    "filename": "disk_space.go",
+    "name": "DiskSpace",
+    "formattedName": "Util_DiskSpace",
+    "package": "util",
+    "fields": [
+      {
+        "name": "Total",
+        "jsonName": "Total",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      },
+      {
+        "name": "Free",
+        "jsonName": "Free",
+        "goType": "uint64",
+        "typescriptType": "number",
+        "required": true,
+        "public": true,
+        "comments": []
+      }
+    ],
+    "comments": []
+  },
+  {
     "filepath": "../internal/util/filecache/filecache.go",
     "filename": "filecache.go",
     "name": "CacheStore",
