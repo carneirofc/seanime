@@ -6,9 +6,10 @@ import { useDebounce } from "@/hooks/use-debounce"
 import { colord } from "colord"
 import React, { forwardRef, useMemo } from "react"
 import { HexColorPicker } from "react-colorful"
-import { Controller, FormState, get, useController, useFormContext } from "react-hook-form"
+import { FieldError, FieldValues, FormState, get, useController, useFormContext } from "react-hook-form"
 import { BiPlus, BiTrash } from "react-icons/bi"
 import { useUpdateEffect } from "react-use"
+import * as z from "zod"
 import { Autocomplete, AutocompleteProps } from "../autocomplete"
 import { BasicFieldOptions } from "../basic-field"
 import { Checkbox, CheckboxGroup, CheckboxGroupProps, CheckboxProps } from "../checkbox"
@@ -46,7 +47,7 @@ export type FieldProps = React.ComponentPropsWithRef<"div">
  * @description This wrapper makes it easier to work with custom form components by controlling their state.
  * @example
  * // Props order
- * <Controller>
+ * // Rendered with the state of useController
  *    <InputComponent
  *       defaultValue={}   // Can be overridden
  *       onChange={}       // Can be overridden
@@ -54,7 +55,6 @@ export type FieldProps = React.ComponentPropsWithRef<"div">
  *       {...props}        // <FieldComponent {...} /> -> <Field.Component {...} />
  *       error={}          // Cannot be overridden
  *    />
- * </Controller>
  * @param InputComponent
  */
 export function withControlledInput<T extends FieldBaseProps>(InputComponent: React.FC<T>) {
@@ -65,34 +65,33 @@ export function withControlledInput<T extends FieldBaseProps>(InputComponent: Re
 
             /* Get the `required` status from the Schema */
             const required = useMemo(() => {
-                return !!get(shape, inputProps.name) &&
-                    !get(shape, inputProps.name)?.isOptional() &&
-                    !get(shape, inputProps.name)?.isNullable()
+                const field = get<typeof shape, z.ZodType | undefined>(shape, inputProps.name)
+                return !!field && !field.isOptional() && !field.isNullable()
             }, [shape])
 
+            const { field: { ref: _ref, ...field } } = useController({
+                name: inputProps.name,
+                control,
+                rules: { required: inputProps.required },
+            })
+            const mergedRef = useMergeRefs(ref, _ref)
+
+            /**
+             * We pass "value, onChange, onBlur, error, required" to all components that will be defined using the wrapper.
+             * For other components like "Switch" and "Checkbox" which do not use the "value" prop, you need to deconstruct it to avoid it
+             * being passed.
+             */
             return (
-                <Controller
-                    name={inputProps.name}
-                    control={control}
-                    rules={{ required: inputProps.required }}
-                    render={({ field: { ref: _ref, ...field } }) => (
-                        /**
-                         * We pass "value, onChange, onBlur, error, required" to all components that will be defined using the wrapper.
-                         * For other components like "Switch" and "Checkbox" which do not use the "value" prop, you need to deconstruct it to avoid it
-                         * being passed.
-                         */
-                        <InputComponent
-                            value={field.value} // Default prop, can be overridden in Field component definition
-                            onChange={callAllHandlers(inputProps.onChange, field.onChange)} // Default prop, can be overridden in Field component
-                            onBlur={callAllHandlers(inputProps.onBlur, field.onBlur)} // Default prop, can be overridden in Field component
-                            // required={required}
-                            {...inputProps as any} // Props passed in <FieldComponent /> then props passed in <Field.Component />
-                            // The props below will not be overridden.
-                            // e.g: <Field.ComponentField error="Error" /> will not work
-                            error={getFormError(field.name, formState)?.message}
-                            ref={useMergeRefs(ref, _ref)}
-                        />
-                    )}
+                <InputComponent
+                    value={field.value} // Default prop, can be overridden in Field component definition
+                    onChange={callAllHandlers(inputProps.onChange, field.onChange)} // Default prop, can be overridden in Field component
+                    onBlur={callAllHandlers(inputProps.onBlur, field.onBlur)} // Default prop, can be overridden in Field component
+                    // required={required}
+                    {...inputProps as any} // Props passed in <FieldComponent /> then props passed in <Field.Component />
+                    // The props below will not be overridden.
+                    // e.g: <Field.ComponentField error="Error" /> will not work
+                    error={getFormError(field.name, formState)?.message}
+                    ref={mergedRef}
                 />
             )
         },
@@ -186,7 +185,7 @@ const ColorPickerField = React.memo(withControlledInput(forwardRef<HTMLInputElem
         const controller = useController({ name: props.name })
         const validColorRef = React.useRef("#000")
 
-        const [value, setValue] = React.useState(get(context.formState.defaultValues, props.name) || "#000")
+        const [value, setValue] = React.useState(get<FieldValues | undefined, string | undefined>(context.formState.defaultValues, props.name) || "#000")
         const deferredValue = useDebounce(value, 200)
 
         const valueRef = React.useRef(value)
@@ -388,7 +387,7 @@ const DirectorySelectorField = React.memo(withControlledInput(forwardRef<HTMLInp
         const context = useFormContext()
         const controller = useController({ name: props.name })
 
-        const defaultValue = useMemo(() => get(context.formState.defaultValues, props.name) ?? "", [])
+        const defaultValue = useMemo(() => get<FieldValues | undefined, string | undefined>(context.formState.defaultValues, props.name) ?? "", [])
 
         React.useEffect(() => {
             controller.field.onChange(defaultValue)
@@ -412,39 +411,35 @@ const MultiDirectorySelectorField = React.memo(withControlledInput(forwardRef<HT
         const context = useFormContext()
         const controller = useController({ name: props.name })
 
-        const [paths, setPaths] = React.useState<string[]>([])
+        const nextRowId = React.useRef(0)
+        const newRow = (path: string) => ({ id: nextRowId.current++, path })
+        const [rows, setRows] = React.useState<{ id: number, path: string }[]>([])
 
-        const defaultValue = useMemo(() => get(context.formState.defaultValues, props.name) ?? [], [])
+        const defaultValue = useMemo(() => get<FieldValues | undefined, string[] | undefined>(context.formState.defaultValues, props.name) ?? [], [])
         React.useEffect(() => {
-            setPaths(defaultValue)
+            setRows(defaultValue.map(newRow))
         }, [])
 
 
         React.useEffect(() => {
-            controller.field.onChange(paths.filter(p => p))
-        }, [paths])
+            controller.field.onChange(rows.map(row => row.path).filter(p => p))
+        }, [rows])
 
         return <div className="space-y-2">
             <div>
                 {label && <label className="block text-md font-medium">{label}</label>}
                 {help && <p className="text-sm text-(--muted)">{help}</p>}
             </div>
-            {paths?.map((v, i) => (
-                <div className="flex items-center gap-2" key={i}>
+            {rows.map(({ id, path }) => (
+                <div className="flex items-center gap-2" key={id}>
                     <div className="w-full">
                         <DirectorySelector
                             shouldExist={shouldExist}
                             {...props}
                             label="Directory"
-                            value={v ?? ""}
-                            defaultValue={v ?? ""}
-                            onSelect={value => {
-                                setPaths(prev => {
-                                    const newPaths = [...prev]
-                                    newPaths[i] = value
-                                    return newPaths
-                                })
-                            }}
+                            value={path ?? ""}
+                            defaultValue={path ?? ""}
+                            onSelect={value => setRows(prev => prev.map(row => row.id === id ? { id, path: value } : row))}
                             ref={ref}
                             fieldClass="w-full"
                         />
@@ -454,7 +449,7 @@ const MultiDirectorySelectorField = React.memo(withControlledInput(forwardRef<HT
                         size="sm"
                         intent="alert-subtle"
                         icon={<BiTrash />}
-                        onClick={() => setPaths(prev => prev.filter((_, index) => index !== i))}
+                        onClick={() => setRows(prev => prev.filter(row => row.id !== id))}
                     />
                 </div>
             ))}
@@ -463,7 +458,7 @@ const MultiDirectorySelectorField = React.memo(withControlledInput(forwardRef<HT
                 size="sm"
                 intent="gray-subtle"
                 icon={<BiPlus />}
-                onClick={() => setPaths(prev => [...prev, ""])}
+                onClick={() => setRows(prev => [...prev, newRow("")])}
             />
         </div>
     },
@@ -530,7 +525,7 @@ Field.displayName = "Field"
  * -----------------------------------------------------------------------------------------------*/
 
 export const getFormError = (name: string, formState: FormState<{ [x: string]: any }>) => {
-    return get(formState.errors, name)
+    return get<typeof formState.errors, FieldError | undefined>(formState.errors, name)
 }
 
 export type ReactRef<T> = React.RefCallback<T> | React.MutableRefObject<T>

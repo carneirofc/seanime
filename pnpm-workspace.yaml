@@ -8,6 +8,11 @@ permissions:
     build: false
   '@tanstack/router-plugin':
     skills: false
+  '@tanstack/react-router':
+    skills: false
+  # Its install script downloads a newer font list from Google. The package ships one.
+  lfa-ponyfill:
+    build: false
 
 overrides:
   semver: ^7.7.2

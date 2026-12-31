@@ -20,7 +20,7 @@ so contributors find the right entry point fast.
 | State & Utils | Global atoms, helpers | `src/lib/**`, `src/app/(main)/_atoms/**` | Jotai | Imported by features |
 | Validation | Schemas for untrusted input | `src/lib/validation/**` | zod 4 | See "Validation" below |
 | Build Targets | Per-target env config | `.env.web`, `.env.mobile`, `rsbuild.config.ts` | Rsbuild / Rspack | `pnpm run build` |
-| Testing | Unit tests | `src/**/*.test.ts` | Vitest 4 | `pnpm run test` |
+| Testing | Unit tests | `src/**/*.test.ts` | Vitest 5 | `pnpm run test` |
 | Static Assets | Icons, public files | `public/` | N/A | Served by Rsbuild |
 
 ## App Shell
@@ -129,9 +129,14 @@ Rules for the runtime schemas:
   each is described in the root `AGENTS.md`; typecheck must stay at zero.
 - The Biome formatter is safe to run on files you touch but is not a gate.
 - House style: 4-space indent, double quotes, no semicolons. Match the surrounding code.
-- Dependencies track their latest majors, with one hold: `@tanstack/react-table` stays on v8.
-  v9 is an API rewrite of everything `src/components/ui/datagrid/` is built on, a file set
-  upstream also edits. Migrate it as its own change, not inside a routine upgrade.
+- Dependencies follow their latest releases, with these holds:
+  - `@tanstack/react-table` stays on v8. v9 is an API rewrite of everything
+    `src/components/ui/datagrid/` is built on, a file set upstream also edits. Migrate it as its
+    own change, not inside a routine upgrade.
+  - `hls.js` has an exact version. Play a transcoded video, seek and change the quality before
+    changing it.
+  - `jassub` stays on 2.5.18. Later releases import a part of the worker from `wasmWorkerUrl`,
+    which `rsbuild.config.ts` would have to publish next to `jassub-worker.js`.
 - `src/components/shared/resizable.tsx` adapts react-resizable-panels v4 to the props callers
   use (`direction`, `autoSaveId`, numeric sizes as percentages); v4 itself reads numbers as pixels.
 
