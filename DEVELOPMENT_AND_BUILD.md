@@ -1,7 +1,8 @@
 # Seanime Development and Build Guide
 
 Stack: Go (Echo, GORM/SQLite, Goja plugins) and a React + Rsbuild + TanStack Router web UI.
-`hls.js` is pinned to `1.5.20`: 1.6.0 and above cause `appendBuffer` fatal errors.
+`hls.js` is pinned to an exact version. Before you change it, play a transcoded video in Chromium,
+seek in it and change the quality.
 
 ## Quick start
 

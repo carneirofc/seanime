@@ -50,8 +50,10 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     ignore:
-      # 1.6 and later fail fatally in appendBuffer.
+      # Pinned to a version that was tested with the transcoder. DEVELOPMENT_AND_BUILD.md says how.
       - dependency-name: hls.js
+      # Later versions load a part of the worker from a URL that rsbuild.config.ts does not publish.
+      - dependency-name: jassub
       # v9 is a rewrite of the API the datagrid is built on.
       - dependency-name: '@tanstack/react-table'
         update-types: ['version-update:semver-major']
