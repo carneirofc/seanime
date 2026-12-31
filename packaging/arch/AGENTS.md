@@ -34,15 +34,20 @@ stealth gateway.
   `4.1.0rc1`, because pacman ranks `4.1.0.rc.1` above `4.1.0`.
 - The gateway has the version of its own project. `epoch=1` stays: installs from when it
   shared the server's version could not be upgraded without it.
-- The Camoufox browser is not packaged. The gateway unit's `ExecStartPre` downloads it into
-  `~/.cache/camoufox` on first start, only when it is missing.
+- The Camoucat browser (Camoufox before its rename) is not packaged. The gateway unit's
+  `ExecStartPre` downloads the build that the locked `camoucat` pins (1.3 GB) when it is missing:
+  on first start and after an update that moves the pin. It goes to `~/.cache/camoucat`, or to an
+  existing `~/.cache/camoufox`, where the old build stays next to it.
+- `check()` runs the import of that `ExecStartPre` in the built venv. Keep it on one line as
+  `-c "from MODULE import NAME; ..."`.
 - The venv is tied to the system Python minor version. Bump `pkgrel` after a Python upgrade.
+  The gateway needs Python 3.11 or newer, and its locked `camoucore` one below 3.15.
 
 ## Work Guidance
 
 - After editing a local source file, run `updpkgsums`, then regenerate `.SRCINFO` with
   `makepkg --printsrcinfo > .SRCINFO` before publishing to the AUR.
-- Keep `depends` of the gateway in step with what Camoufox's Firefox links against.
+- Keep `depends` of the gateway in step with what Camoucat's Firefox links against.
 
 ## Verification
 

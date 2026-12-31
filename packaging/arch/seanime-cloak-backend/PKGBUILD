@@ -1,6 +1,6 @@
 # Maintainer: carneirofc <claudiofcarneiro@gmail.com>
 #
-# seanime-cloak-backend-git: the stealth gateway (Camoufox + curl_cffi) in a self-contained
+# seanime-cloak-backend-git: the stealth gateway (Camoucat + curl_cffi) in a self-contained
 # venv under /opt, with a systemd user unit. Its source repository is private; Seanime works
 # without it.
 #
@@ -14,12 +14,12 @@ pkgname=seanime-cloak-backend-git
 epoch=1
 pkgver=0.1.0.r0.g0000000
 pkgrel=1
-pkgdesc="Stealth-browsing gateway for Seanime (Camoufox + curl_cffi)"
+pkgdesc="Stealth-browsing gateway for Seanime (Camoucat + curl_cffi)"
 arch=(x86_64 aarch64)
 url="https://github.com/carneirofc/seanime-extensions"
 license=(MIT)
-# Python for the venv; the rest are what the Camoufox (Firefox) build links against.
-depends=(python gtk3 libx11 libxcb libxcomposite libxdamage libxrandr libxtst
+# Python for the venv; the rest are what the Camoucat (Firefox) build links against.
+depends=('python>=3.11' gtk3 libx11 libxcb libxcomposite libxdamage libxrandr libxtst
          alsa-lib dbus-glib nss ttf-liberation)
 makedepends=(git uv)
 optdepends=('xorg-server-xvfb: CLOAK_HEADLESS=virtual (headful on a hidden display)')
@@ -31,7 +31,7 @@ source=(
   "cloak-backend.sh"
 )
 sha256sums=('SKIP'
-            '76f9b5314df1addc5616f8453034cb927b7f0c685cefe9e4608fb1fd32de8ae4'
+            '263f1589acaba26b7115cbc41d9baef88910f1b144043770e53f58976cb9c058'
             '7b05e827f1614b4421878e29304132c59220a5bded55db2063669fad9d37678e')
 _gateway_dir=/opt/seanime-cloak-backend
 
@@ -59,6 +59,14 @@ check() {
   UV_CACHE_DIR="$srcdir/uv-cache" UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT="$srcdir/cloak-check-venv" \
     uv run --frozen --extra geoip pytest -q
+
+  # The unit calls the browser package by name before every start. Run that import, which
+  # downloads nothing, in the venv that ships: a rename then fails here, not on the user's
+  # machine. -B: package() compiles the .pyc files, with the installed paths.
+  local import
+  import=$(sed -n 's/^ExecStartPre=.* -c "\(from [^;]*\);.*/\1/p' "$srcdir/seanime-cloak-backend.service")
+  [[ -n $import ]] || { echo "no import found in the unit's ExecStartPre" >&2; return 1; }
+  "$srcdir/cloak-venv/bin/python" -I -B -c "$import"
 }
 
 package() {
