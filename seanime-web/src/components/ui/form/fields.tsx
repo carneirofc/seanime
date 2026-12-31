@@ -6,9 +6,10 @@ import { useDebounce } from "@/hooks/use-debounce"
 import { colord } from "colord"
 import React, { forwardRef, useMemo } from "react"
 import { HexColorPicker } from "react-colorful"
-import { Controller, FormState, get, useController, useFormContext } from "react-hook-form"
+import { Controller, FieldError, FieldValues, FormState, get, useController, useFormContext } from "react-hook-form"
 import { BiPlus, BiTrash } from "react-icons/bi"
 import { useUpdateEffect } from "react-use"
+import * as z from "zod"
 import { Autocomplete, AutocompleteProps } from "../autocomplete"
 import { BasicFieldOptions } from "../basic-field"
 import { Checkbox, CheckboxGroup, CheckboxGroupProps, CheckboxProps } from "../checkbox"
@@ -65,9 +66,8 @@ export function withControlledInput<T extends FieldBaseProps>(InputComponent: Re
 
             /* Get the `required` status from the Schema */
             const required = useMemo(() => {
-                return !!get(shape, inputProps.name) &&
-                    !get(shape, inputProps.name)?.isOptional() &&
-                    !get(shape, inputProps.name)?.isNullable()
+                const field = get<typeof shape, z.ZodType | undefined>(shape, inputProps.name)
+                return !!field && !field.isOptional() && !field.isNullable()
             }, [shape])
 
             return (
@@ -186,7 +186,7 @@ const ColorPickerField = React.memo(withControlledInput(forwardRef<HTMLInputElem
         const controller = useController({ name: props.name })
         const validColorRef = React.useRef("#000")
 
-        const [value, setValue] = React.useState(get(context.formState.defaultValues, props.name) || "#000")
+        const [value, setValue] = React.useState(get<FieldValues | undefined, string | undefined>(context.formState.defaultValues, props.name) || "#000")
         const deferredValue = useDebounce(value, 200)
 
         const valueRef = React.useRef(value)
@@ -388,7 +388,7 @@ const DirectorySelectorField = React.memo(withControlledInput(forwardRef<HTMLInp
         const context = useFormContext()
         const controller = useController({ name: props.name })
 
-        const defaultValue = useMemo(() => get(context.formState.defaultValues, props.name) ?? "", [])
+        const defaultValue = useMemo(() => get<FieldValues | undefined, string | undefined>(context.formState.defaultValues, props.name) ?? "", [])
 
         React.useEffect(() => {
             controller.field.onChange(defaultValue)
@@ -414,7 +414,7 @@ const MultiDirectorySelectorField = React.memo(withControlledInput(forwardRef<HT
 
         const [paths, setPaths] = React.useState<string[]>([])
 
-        const defaultValue = useMemo(() => get(context.formState.defaultValues, props.name) ?? [], [])
+        const defaultValue = useMemo(() => get<FieldValues | undefined, string[] | undefined>(context.formState.defaultValues, props.name) ?? [], [])
         React.useEffect(() => {
             setPaths(defaultValue)
         }, [])
@@ -530,7 +530,7 @@ Field.displayName = "Field"
  * -----------------------------------------------------------------------------------------------*/
 
 export const getFormError = (name: string, formState: FormState<{ [x: string]: any }>) => {
-    return get(formState.errors, name)
+    return get<typeof formState.errors, FieldError | undefined>(formState.errors, name)
 }
 
 export type ReactRef<T> = React.RefCallback<T> | React.MutableRefObject<T>

@@ -73,7 +73,7 @@ export const getFieldsFromSchema = (schema: z.ZodType): FieldValues[] => {
 
 
 export const getNestedSchema = (schema: z.ZodType, path: string) => {
-    return get((schema as any).shape, path)
+    return get<z.ZodRawShape, z.ZodType>((schema as z.ZodObject).shape, path)
 }
 
 export const zodFieldResolver = <T extends z.ZodType>(schema: T) => {
