@@ -12,7 +12,7 @@ import (
 func (a *AppContextImpl) BindApp(vm *goja.Runtime, logger *zerolog.Logger, ext *extension.Extension) {
 	appObj := vm.NewObject()
 	// Plugins compare this with the upstream release that added an API.
-	appObj.Set("getVersion", constants.UpstreamVersion)
+	_ = appObj.Set("getVersion", constants.UpstreamVersion)
 	appObj.Set("getVersionName", constants.VersionName)
 
 	appObj.Set("invalidateClientQuery", func(keys []string) {
