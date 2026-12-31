@@ -144,7 +144,7 @@ export function getZodParsedDescription<T extends {
     const obj = getZodDescriptions(schema)
     const parsedDescription: any = (typeof obj[key as keyof typeof obj] === "string" || obj[key as keyof typeof obj] instanceof String) ? JSON.parse(
         obj[key as keyof typeof obj]) : undefined
-    if (parsedDescription.constructor == Object) {
+    if (parsedDescription.constructor === Object) {
         return parsedDescription as T
     }
     return undefined
