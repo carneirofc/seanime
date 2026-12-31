@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🐛 extensions: A regular expression in an extension or plugin that runs longer than 5 seconds is stopped with an error (`RangeError`) instead of hanging the extension.
+- 🦺 deps: The Go modules and web packages are updated, except a few that are held back on purpose.
+- 📦 arch: The stealth gateway package runs the Camoucat browser, the new name of Camoufox. The first start after this update downloads the new build, 1.3 GB, and Seanime waits for it when both are started together. To avoid the wait, run `/opt/seanime-cloak-backend/bin/python -m camoucat fetch` before you restart the services. The old browser stays in `~/.cache/camoufox`; `camoucat remove --select`, run the same way, deletes a single build.
 - 📝 docs: The installation guide says from which release on each download exists, and how to install on Arch Linux before that (`seanime-git`).
 - 📦 arch: `seanime-git` builds from public sources only. The stealth gateway, whose repository is private, has a recipe of its own in `packaging/arch/seanime-cloak-backend`, built with `scripts/package-cloak-backend.sh`. `scripts/package.sh` no longer builds it. Both packages keep their names.
 - 🐛 installer: The Linux and Windows installers no longer pick up an old binary from the root of the checkout, and the Linux one stops when the build it finds has another version. `--binary` still takes any file.
