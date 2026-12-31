@@ -35,7 +35,7 @@ func dialTestHost(t *testing.T, headers http.Header) (*http.Response, error) {
 // that never answers.
 func TestHostRefusesPeerBeforeTheUpgrade(t *testing.T) {
 	for name, tt := range map[string]struct{ peerID, version, reason string }{
-		"no peer ID":    {"", constants.Version, "Missing PeerID header"},
+		"no peer ID":    {"", constants.UpstreamVersion, "Missing PeerID header"},
 		"other version": {"peer", "0.0.1", "Server version mismatch"},
 	} {
 		t.Run(name, func(t *testing.T) {

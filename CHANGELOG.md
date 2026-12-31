@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🐛 extensions: An extension's `semverConstraint` is checked against the upstream release this fork is based on, and `$app.getVersion` returns that release to plugins, because extensions are written for upstream. The check never ran before, since it skipped versions with a `-fork.N` suffix, so an extension that asks for a newer upstream release than 3.10.5 is now listed as incompatible.
+- 🐛 nakama: Hosts, peers and the rooms service compare the upstream base instead of the fork's version. Servers on the same base can watch together whichever release they run, upstream 3.10.5 included.
+- 🐛 server: The tour of what is new appears after updating from a `-fork.N` version too.
+- ✨ server: The start-up header names the upstream release this version is based on.
 - 🐛 nakama: A peer that runs another version is told so. The host answered after it had accepted the connection, so the peer saw an open connection that never did anything.
 - 🦺 security: **Breaking:** the server refuses to start when its configuration publishes it unsafely: an external URL or a non-loopback `host` without OIDC login, or OIDC login with a plaintext URL, no `allowedsubjects`, missing or far too wide `trustedproxies`, `securemode = "lax"` or `capabilities = ["all"]`. On a private network without OIDC, set `trustednetwork = true` under `[server]` to keep a non-loopback bind.
 - 🦺 security: **Breaking:** only `allowedsubjects` admits accounts with OIDC login. `allowedusernames` is ignored with a warning, because usernames and email addresses can change hands at the identity provider. A refused login logs the `sub` to add. Everyone has to sign in again once after this update.

@@ -71,8 +71,12 @@ func PrintHeader() {
 		Padding(0, 1).
 		Render(constants.VersionName)
 
+	upstreamVersion := lipgloss.NewStyle().
+		Padding(0, 1).
+		Render("based on upstream " + constants.UpstreamVersion)
+
 	// Combine title elements
-	titleRow := lipgloss.JoinHorizontal(lipgloss.Center, titleBox, versionBox, versionName)
+	titleRow := lipgloss.JoinHorizontal(lipgloss.Center, titleBox, versionBox, versionName, upstreamVersion)
 
 	// Add a decorative line
 	// lineWidth := min(80, physicalWidth-4)

@@ -117,7 +117,7 @@ func (m *Manager) CreateAndJoinRoom() error {
 // connectToRoomAsHost establishes a WebSocket connection to the room as host
 func (m *Manager) connectToRoomAsHost(room *Room) {
 	// Websocket URL to connect to
-	wsURL, err := buildRoomHostWsURL(room.HostWsUrl, room.Password, constants.Version)
+	wsURL, err := buildRoomHostWsURL(room.HostWsUrl, room.Password, protocolVersion)
 	if err != nil {
 		m.logger.Error().Err(err).Msg("nakama: Failed to build room host WS URL")
 		m.wsEventManager.SendEvent(events.ErrorToast, "Failed to parse room URL")
@@ -310,7 +310,7 @@ func (m *Manager) reconnectToRoomAsHost(room *Room) {
 		default:
 		}
 
-		wsURL, parseErr := buildRoomHostWsURL(room.HostWsUrl, room.Password, constants.Version)
+		wsURL, parseErr := buildRoomHostWsURL(room.HostWsUrl, room.Password, protocolVersion)
 		if parseErr != nil {
 			m.logger.Error().Err(parseErr).Msg("nakama: Failed to build room host WS URL")
 			return
@@ -490,7 +490,7 @@ func (m *Manager) HandlePeerConnection(w http.ResponseWriter, r *http.Request) {
 	}
 
 	serverVersion := r.Header.Get("X-Seanime-Nakama-Server-Version")
-	if serverVersion != constants.Version {
+	if serverVersion != protocolVersion {
 		http.Error(w, "Server version mismatch", http.StatusBadRequest)
 		return
 	}

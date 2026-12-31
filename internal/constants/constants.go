@@ -15,6 +15,9 @@ var (
 )
 
 const (
+	// UpstreamVersion is the upstream release this fork is synced to. Extensions, plugins and
+	// Nakama peers are written against upstream, so they get this one instead of Version.
+	UpstreamVersion      = "3.10.5"
 	VersionName          = "Saisei"
 	GcTime               = time.Minute * 30
 	ConfigFileName       = "config.toml"

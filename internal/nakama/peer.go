@@ -220,7 +220,7 @@ func (m *Manager) attemptDirectConnection(connCtx context.Context) error {
 	headers := http.Header{}
 	headers.Set("X-Seanime-Nakama-Token", m.settings.RemoteServerPassword)
 	headers.Set("X-Seanime-Nakama-Username", username)
-	headers.Set("X-Seanime-Nakama-Server-Version", constants.Version)
+	headers.Set("X-Seanime-Nakama-Server-Version", protocolVersion)
 	headers.Set("X-Seanime-Nakama-Peer-Id", peerID)
 
 	// Create a dialer with the connection context
@@ -361,7 +361,7 @@ func (m *Manager) attemptRoomConnection(connCtx context.Context) error {
 	q.Set("password", m.settings.RemoteServerPassword)
 	q.Set("peerId", peerID)
 	q.Set("name", username)
-	q.Set("version", constants.Version)
+	q.Set("version", protocolVersion)
 	u.RawQuery = q.Encode()
 	wsURL := u.String()
 

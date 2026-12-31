@@ -12,15 +12,45 @@ import (
 // Tours represents all version tours available to highlight changes
 var Tours = map[string][]string{
 	// Tour version -> [previous version, current version]
-	"3.5.0":  {"< 3.5.0", "< 3.6.0, >= 3.5.0"},
-	"3.7.0":  {"< 3.7.0", "< 3.8.0, >= 3.7.0"},
-	"3.8.0":  {"< 3.8.0", "< 3.9.0, >= 3.8.0"},
-	"3.9.0":  {"< 3.9.0", "< 3.10.0, >= 3.9.0"},
-	"3.10.0": {"< 3.10.0", "< 3.11.0, >= 3.10.0"},
+	"3.5.0": {"< 3.5.0", "< 3.6.0, >= 3.5.0"},
+	"3.7.0": {"< 3.7.0", "< 3.8.0, >= 3.7.0"},
+	"3.8.0": {"< 3.8.0", "< 3.9.0, >= 3.8.0"},
+	"3.9.0": {"< 3.9.0", "< 3.10.0, >= 3.9.0"},
+	// 4.x starts from upstream 3.10. "-0" makes a constraint accept the old -fork.N versions.
+	"3.10.0": {"< 3.10.0-0", ">= 3.10.0-0, < 5.0.0-0"},
+}
+
+// tourFor returns the newest tour that applies to an update, or "" if there is none.
+func tourFor(previous, current *semver.Version) string {
+	var newest *semver.Version
+	for tour, constraints := range Tours {
+		from, err := semver.NewConstraint(constraints[0])
+		if err != nil {
+			continue
+		}
+		to, err := semver.NewConstraint(constraints[1])
+		if err != nil {
+			continue
+		}
+		version, err := semver.NewVersion(tour)
+		if err != nil || !from.Check(previous) || !to.Check(current) {
+			continue
+		}
+		if newest == nil || version.GreaterThan(newest) {
+			newest = version
+		}
+	}
+	if newest == nil {
+		return ""
+	}
+	return newest.Original()
 }
 
 // runMigrations checks the previous version and runs any necessary migrations based on the version difference.
 // This is run synchronously on app startup.
+//
+// Both versions are this fork's own. A migration or tour picked from upstream needs the fork
+// version that ships it (4.1.0-0, not 3.11.0): an installation on 4.0.0 is never below 3.11.0.
 func (a *App) runMigrations() {
 
 	//go func() {
@@ -49,21 +79,9 @@ func (a *App) runMigrations() {
 		if hasUpdated {
 			currVersion, _ := semver.NewVersion(constants.Version)
 			if currVersion != nil {
-				for tourVersion, tourConstraints := range Tours {
-					from := tourConstraints[0]
-					to := tourConstraints[1]
-					fromC, err := semver.NewConstraint(from)
-					if err != nil {
-						continue
-					}
-					toC, err := semver.NewConstraint(to)
-					if err != nil {
-						continue
-					}
-					if fromC.Check(previousVersion) && toC.Check(currVersion) {
-						a.Logger.Debug().Msgf("app: Tour for %s", tourVersion)
-						a.ShowTour = tourVersion
-					}
+				if tour := tourFor(previousVersion, currVersion); tour != "" {
+					a.Logger.Debug().Msgf("app: Tour for %s", tour)
+					a.ShowTour = tour
 				}
 			}
 		}
