@@ -1,13 +1,14 @@
 name: Release Draft
 
-# Pushing a tag vX.Y.Z-fork.N builds everything and leaves a draft release to review and
-# publish by hand (docs/RELEASING.md). A manual run from a branch is a dry run: same builds,
+# Pushing a tag vX.Y.Z or vX.Y.Z-rc.N builds everything and leaves a draft release to review
+# and publish by hand (docs/RELEASING.md). A manual run from a branch is a dry run: same builds,
 # no container push, no attestations, no release.
 on:
   push:
     tags:
-      # Upstream's plain vX.Y.Z tags must never start a release here.
-      - 'v*-fork.*'
+      # From 4.0.0 on: the lower tags are upstream's. The version job checks the rest.
+      - 'v[4-9].*'
+      - 'v[1-9][0-9]+.*'
   workflow_dispatch:
 
 # Each job asks for what it needs. Only `release` can write to the repository and only
@@ -33,33 +34,38 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # to find the tagged commit on main
           persist-credentials: false
 
-      # The tag is the version. constants.go only names builds made without a tag.
+      # A tag has to name the version in constants.go and CHANGELOG.md, and a commit on this
+      # repository's main. That keeps out upstream's tags and tags on unreviewed branches.
       - name: Determine version
         id: version
         run: |
-          SOURCE_VERSION=$(sed -n 's/^[[:space:]]*Version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' internal/constants/constants.go | head -n 1)
+          PUBLISH=false
+          PRERELEASE=false
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            VERSION=${GITHUB_REF_NAME#v}
-            PUBLISH=true
-            if [ "$VERSION" != "$SOURCE_VERSION" ]; then
-              echo "::warning file=internal/constants/constants.go::Version is $SOURCE_VERSION but the tag is $GITHUB_REF_NAME. The release uses the tag; builds from source will still call themselves $SOURCE_VERSION."
+            packaging/release/version.sh check "$GITHUB_REF_NAME"
+            if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+              echo "::error::$GITHUB_REF_NAME is not on main. Merge the release commit first, then tag it there."
+              exit 1
             fi
+            PUBLISH=true
           else
-            VERSION=$SOURCE_VERSION
-            PUBLISH=false
+            packaging/release/version.sh check
           fi
-          if ! [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-fork\.[1-9][0-9]*$ ]]; then
-            echo "::error::'$VERSION' is not X.Y.Z-fork.N; see docs/DISTRIBUTION.md, Versioning."
-            exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          VERSION=$(packaging/release/version.sh)
+          case $VERSION in *-rc.*) PRERELEASE=true ;; esac
+          {
+            echo "version=$VERSION"
+            echo "publish=$PUBLISH"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
           echo "Version $VERSION, publish: $PUBLISH" >> "$GITHUB_STEP_SUMMARY"
 
   # Gate the release on a secret scan of the source: the checked-out tree, plus every
@@ -458,14 +464,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           # A re-run replaces its own draft. A published release is never touched.
           if DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
             if [ "$DRAFT" != true ]; then
-              echo "::error::$TAG is already published. Tag a new fork.N instead."
+              echo "::error::$TAG is already published. Release the next version instead."
               exit 1
             fi
             gh release delete "$TAG" --yes
           fi
-          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file out/notes.md out/assets/*
+          # GitHub never offers a pre-release as the latest release, so the updater does not either.
+          gh release create "$TAG" --draft --prerelease="$PRERELEASE" --verify-tag --title "$TAG" --notes-file out/notes.md out/assets/*
           echo "Draft ready: review and publish it (docs/RELEASING.md)." >> "$GITHUB_STEP_SUMMARY"

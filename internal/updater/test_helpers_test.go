@@ -74,7 +74,7 @@ func newUpdaterTestFixture(t *testing.T) *updaterTestFixture {
 			"tag_name":     release.TagName,
 			"name":         release.Name,
 			"draft":        false,
-			"prerelease":   false,
+			"prerelease":   !release.Released,
 			"published_at": release.PublishedAt,
 			"body":         release.Body,
 			"assets": []map[string]any{

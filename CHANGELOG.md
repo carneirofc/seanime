@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 💥 version: This fork has its own version numbers, starting at 4.0.0, instead of `X.Y.Z-fork.N`. The upstream release it is based on is recorded separately. `docs/DISTRIBUTION.md` says when which number goes up. **3.9.1-fork.3 and older have to be updated by hand once**: their updater asks the upstream project.
+- 👷 release: The version is defined in `constants.go` only. `packaging/release/version.sh` changes it together with the changelog, and CI fails when these and the tag disagree. Tags have to be on `main`, and release candidates (`v4.1.0-rc.1`) are possible.
 - 🐛 extensions: An extension's `semverConstraint` is checked against the upstream release this fork is based on, and `$app.getVersion` returns that release to plugins, because extensions are written for upstream. The check never ran before, since it skipped versions with a `-fork.N` suffix, so an extension that asks for a newer upstream release than 3.10.5 is now listed as incompatible.
 - 🐛 nakama: Hosts, peers and the rooms service compare the upstream base instead of the fork's version. Servers on the same base can watch together whichever release they run, upstream 3.10.5 included.
 - 🐛 server: The tour of what is new appears after updating from a `-fork.N` version too.
