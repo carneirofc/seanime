@@ -16,7 +16,9 @@ install time with the paths you chose.
 ## Prerequisites
 
 - A **built server binary** at `dist/seanime` — run `pnpm run build`, or pass
-  `--build-first`.
+  `--build-first`. Next to an unpacked release it is the `seanime` of the release archive.
+  The installer stops when that binary has another version than the files around it, and uses
+  one from anywhere else only when `--binary` names it.
 - `ffmpeg` on `PATH` for on-the-fly transcoding. The installer warns if it is missing.
 - Optional: `imagemagick` for crisp icons at every size (see [Icons](#icons-desktop-icon-path)),
   `curl` or `wget` so the launcher can tell when the server is ready.
@@ -57,9 +59,9 @@ packaging/linux/install.sh --uninstall
 
 | Flag | Default | |
 | --- | --- | --- |
-| `--binary PATH` | `dist/seanime`, then `dist/seanime-linux-*`, then `./seanime` | source binary; relative paths resolve against the repo root |
+| `--binary PATH` | `dist/seanime`; `./seanime` next to an unpacked release | source binary; relative paths resolve against the repo root |
 | `--prefix DIR` | `~/.local` (`/usr/local` with `--system`) | binary in `<prefix>/bin`, entry and icons in `<prefix>/share` |
-| `--datadir DIR` | `~/.config/Seanime` (`/var/lib/seanime` with `--system`) | must be absolute |
+| `--datadir DIR` | the existing installation's, else `~/.config/Seanime` (`/var/lib/seanime` with `--system`) | must be absolute |
 | `--host ADDR` / `--port N` | `127.0.0.1` / `43211` | seeded into `config.toml` on a first install; see [Address](#address) |
 | `--build-first` | | run `pnpm run build` first |
 | `--add-to-path` | | see [PATH](#icons-desktop-icon-path) |
@@ -70,6 +72,18 @@ packaging/linux/install.sh --uninstall
 | `--system` | | system-wide, with a service user and a systemd unit (needs root) |
 | `--systemd` | implied by `--system` | per-user: install and enable a `--user` unit |
 | `--uninstall` | | honours `--prefix` and `--system` |
+
+## Upgrading
+
+Run the installer again from the new version, with the same `--prefix`, `--system` and
+`--systemd` as the first time. It replaces the program files, keeps the data directory,
+`config.toml` and `launcher.env`, and restarts a running service. Coming from an older version
+needs nothing else: the server migrates its data on the first start.
+
+The systemd unit is replaced too. Your own changes belong in a drop-in
+(`systemctl edit seanime`, with `--user` for a per-user install). If the old unit differed, the
+installer keeps it as `seanime.service.old` and moves its `ReadWritePaths=` and
+`ReadOnlyPaths=` lines to `seanime.service.d/media.conf`.
 
 ## What gets installed where
 
@@ -181,8 +195,9 @@ Two things this costs you, both intentional:
 
 - **`selfupdate` cannot work.** `ProtectSystem=strict` makes `/usr` read-only. Update
   the binary the way you installed it.
-- **A media root outside the data directory is invisible** until you add a
-  `ReadWritePaths=` (or `ReadOnlyPaths=`) line for it to the unit. If you grant
+- **A media root outside the data directory is read-only** until you add a
+  `ReadWritePaths=` line for it under `[Service]` with `sudo systemctl edit seanime`; below
+  `/home` it is not visible at all (`ProtectHome=true`). If you grant
   `filesystem` or `exec` in `config.toml`, relax the matching unit directive in the
   same change — otherwise the failure looks like a Seanime bug.
 

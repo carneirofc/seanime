@@ -67,6 +67,10 @@ jobs:
       - name: go build (API-only)
         run: CGO_ENABLED=0 go build -tags=nosystray,noembedweb -o /dev/null .
 
+      # Here because it builds stand-ins for the server with Go.
+      - name: Linux installer
+        run: packaging/linux/install_test.sh
+
   web-test:
     name: Web (vitest)
     runs-on: ubuntu-latest
