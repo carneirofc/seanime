@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 📦 arch: `seanime-git` builds from public sources only. The stealth gateway, whose repository is private, has a recipe of its own in `packaging/arch/seanime-cloak-backend`, built with `scripts/package-cloak-backend.sh`. `scripts/package.sh` no longer builds it. Both packages keep their names.
 - 🐛 installer: The Linux and Windows installers no longer pick up an old binary from the root of the checkout, and the Linux one stops when the build it finds has another version. `--binary` still takes any file.
 - 🐛 installer: Updating without repeating `--datadir` keeps the data directory in use instead of pointing the service at the default one. `--system` keeps `ReadWritePaths=` lines added to the unit, in a drop-in, and a copy of the unit it replaces.
 - 💥 version: This fork has its own version numbers, starting at 4.0.0, instead of `X.Y.Z-fork.N`. The upstream release it is based on is recorded separately. `docs/DISTRIBUTION.md` says when which number goes up. **3.9.1-fork.3 and older have to be updated by hand once**: their updater asks the upstream project.
