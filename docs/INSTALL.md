@@ -23,6 +23,10 @@ the same server, web UI included, in several forms:
 > The self-updater in v3.9.1-fork.3 and earlier looks at the upstream project, so it does not
 > offer 4.0.0. Update those by hand once, in the same way as a first installation. Your data
 > and settings are kept.
+>
+> **From 3.x to 4.0.0**: back up the data directory first. A server that other machines can
+> reach without a login no longer starts until its `config.toml` says that this is intended; see
+> the *Breaking* entries in the [changelog](../CHANGELOG.md).
 
 `ffmpeg` is optional and enables transcoding; the container image includes it.
 

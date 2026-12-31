@@ -77,8 +77,8 @@ packaging/linux/install.sh --uninstall
 
 Run the installer again from the new version, with the same `--prefix`, `--system` and
 `--systemd` as the first time. It replaces the program files, keeps the data directory,
-`config.toml` and `launcher.env`, and restarts a running service. Coming from an older version
-needs nothing else: the server migrates its data on the first start.
+`config.toml` and `launcher.env`, and restarts a running service. The server migrates its data
+on the first start.
 
 The systemd unit is replaced too. Your own changes belong in a drop-in
 (`systemctl edit seanime`, with `--user` for a per-user install). If the old unit differed, the
