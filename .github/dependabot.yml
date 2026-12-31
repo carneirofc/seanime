@@ -34,6 +34,8 @@ updates:
       # Held where the 5rahim/torrent fork needs them.
       - dependency-name: github.com/anacrolix/dht/v2
       - dependency-name: github.com/anacrolix/stm
+      - dependency-name: github.com/anacrolix/generics
+      - dependency-name: github.com/anacrolix/log
     commit-message:
       prefix: chore
       include: scope
