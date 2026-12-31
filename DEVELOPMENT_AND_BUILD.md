@@ -96,12 +96,12 @@ Arch):
 
 ```bash
 pnpm run build:web && pnpm run build:embed
-packaging/release/build.sh --version 3.10.5-fork.1 linux-amd64 windows-amd64   # into dist/release/
+packaging/release/build.sh linux-amd64 windows-amd64   # into dist/release/
 ```
 
-`--version` is linked over the default in `internal/constants/constants.go`
-(`-ldflags "-X seanime/internal/constants.Version=..."`); the release workflow passes the git
-tag. `seanime -h` prints the version in its header. See
+The version is the one in `internal/constants/constants.go`, changed with
+`packaging/release/version.sh`. `--version` links another one into a test build
+(`-ldflags "-X seanime/internal/constants.Version=..."`). `seanime -h` prints it in its header. See
 [`docs/RELEASING.md`](docs/RELEASING.md) for the whole procedure.
 
 ## Development
@@ -166,7 +166,7 @@ Running it as a server (Docker/Podman, reverse proxy, OIDC) is in
 
 ## Arch Linux
 
-`scripts/` holds the same five commands as the author's other Arch-packaged projects.
+`scripts/` holds the same commands as the author's other Arch-packaged projects.
 They wrap the pnpm scripts above, run from any directory, and suit automation such as
 Ansible: they never prompt without a terminal, log on stderr and print only result paths
 on stdout, and exit 3 when pacman packages are missing.
@@ -178,12 +178,12 @@ scripts/dev.sh              # pnpm run dev (scripts/dev.sh go|web|codegen for on
 scripts/build.sh            # pnpm run build; prints dist/seanime
 scripts/install.sh          # build, then packaging/linux/install.sh for this user (its flags pass through)
 scripts/package.sh -si      # packaging/arch/PKGBUILD from the committed HEAD, installed
+scripts/package-cloak-backend.sh -si   # the optional stealth gateway (private sources)
 ```
 
-`scripts/package.sh` builds the split package in `~/.cache/arch-build/seanime`, leaving
-the checkout clean: `seanime-git` (the server, launcher, desktop entry, icons and a
-systemd user unit, `systemctl --user enable --now seanime`) and
-`seanime-cloak-backend-git` (the stealth gateway); see
+`scripts/package.sh` builds `seanime-git` in `~/.cache/arch-build/seanime`, leaving the
+checkout clean: the server, launcher, desktop entry, icons and a systemd user unit
+(`systemctl --user enable --now seanime`). The gateway is a package of its own; see
 [`packaging/arch/AGENTS.md`](packaging/arch/AGENTS.md). `scripts/lib.sh` is shared
 verbatim with those other repositories; `scripts/project.sh` holds what is seanime's.
 

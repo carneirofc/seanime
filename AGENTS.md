@@ -7,7 +7,7 @@ nearest `AGENTS.md`.
 
 - Go backend: `internal/AGENTS.md`.
 - Frontend: `seanime-web/AGENTS.md`.
-- Arch Linux packaging (split PKGBUILD for seanime + the cloak-backend gateway):
+- Arch Linux packaging (one PKGBUILD for seanime, one for the cloak-backend gateway):
   `packaging/arch/AGENTS.md`.
 - Linux AppImages (release build, artifact verification, secret scanning):
   `packaging/appimage/AGENTS.md`.
@@ -44,6 +44,13 @@ quality gates below: **this fork's own changes are held to the full standard, wh
 inherited upstream backlog is not a merge blocker.** Changes that rewrite files wholesale
 (a formatter, a broad regeneration) conflict with every upstream pull and are avoided.
 
+## Version
+
+`internal/constants/constants.go` defines the fork's `Version` (plain SemVer from 4.0.0 on) and
+the `UpstreamVersion` it is synced to. Change them with `packaging/release/version.sh`, never by
+hand. Compare with upstream's numbers only through `UpstreamVersion`. Rules:
+`docs/DISTRIBUTION.md`, "Versioning".
+
 ## Code quality
 
 Conventions for contributors — coding style, testing helpers, PR expectations, AI
@@ -57,6 +64,8 @@ disclosure — live in `CONTRIBUTING.md`. This section covers only the automated
 | `go test` | `.github/workflows/test.yml` | All packages except a documented exclusion list |
 | API-only build (`noembedweb`) | `.github/workflows/test.yml` | Root package compiles without the embedded UI |
 | Vitest | `.github/workflows/test.yml` | Whole frontend |
+| Version in `constants.go` and `CHANGELOG.md` agree | `.github/workflows/lint.yml` | `packaging/release/version.sh check`; the release workflow also compares the tag |
+| Linux installer | `.github/workflows/test.yml` | `packaging/linux/install_test.sh` |
 | Codegen freshness | `.github/workflows/test.yml` | Fails if `go generate ./codegen` changes the tree |
 | Vulnerability + secret scanning | `.github/workflows/security.yml` | Whole repo, plus a weekly schedule |
 | actionlint, zizmor, shellcheck | `.github/workflows/lint.yml` | All workflows and Dependabot config; `scripts/` and `packaging/` shell scripts |

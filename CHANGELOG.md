@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 📝 docs: The installation guide says from which release on each download exists, and how to install on Arch Linux before that (`seanime-git`).
 - 📦 arch: `seanime-git` builds from public sources only. The stealth gateway, whose repository is private, has a recipe of its own in `packaging/arch/seanime-cloak-backend`, built with `scripts/package-cloak-backend.sh`. `scripts/package.sh` no longer builds it. Both packages keep their names.
 - 🐛 installer: The Linux and Windows installers no longer pick up an old binary from the root of the checkout, and the Linux one stops when the build it finds has another version. `--binary` still takes any file.
 - 🐛 installer: Updating without repeating `--datadir` keeps the data directory in use instead of pointing the service at the default one. `--system` keeps `ReadWritePaths=` lines added to the unit, in a drop-in, and a copy of the unit it replaces.
@@ -49,7 +50,7 @@ All notable changes to this project will be documented in this file.
 - ⚡️ performance: Library matching is about six times faster in the benchmark. The video player, the explorer and the setup wizard load on demand, which makes the first page load 22-27% smaller. API responses are compressed, the web UI is cached by the browser, and image proxying reuses connections.
 - 🐛 server: One-shot requests have a timeout, an extension's `fetch` survives a response that panics, and data races in the torrent search and filler caches are fixed.
 - ✨ updater: Self-update checks the download against GitHub's SHA-256 and refuses to replace a binary installed by a package manager, an AppImage or a container.
-- 👷 release: Drafts are built from `v*-fork.*` tags instead of every push to `main`, with `SHA256SUMS`, provenance attestations and a server image on GHCR. A `seanime-bin` Arch package installs from the release archives. See `docs/INSTALL.md`, `docs/DISTRIBUTION.md` and `docs/RELEASING.md`.
+- 👷 release: Drafts are built from version tags instead of every push to `main`, with `SHA256SUMS`, provenance attestations and a server image on GHCR. A `seanime-bin` Arch package installs from the release archives. See `docs/INSTALL.md`, `docs/DISTRIBUTION.md` and `docs/RELEASING.md`.
 - 👷 ci: Actions are pinned by commit SHA, workflows and shell scripts are linted, Dependabot covers actions, modules and base images, and the Go job also tests `handlers`, `goja_bindings` and `shared_platform`.
 - 🚚 layout: Installers live in `packaging/linux` and `packaging/windows`, container files in `deploy/docker`, and the deployment guide is `deploy/README.md`, installed as `DEPLOYMENT.md`.
 - ✨ mobile: Crash reports and startup failures are recorded (upstream 4f406fe8f).
