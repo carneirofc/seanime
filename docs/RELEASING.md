@@ -4,13 +4,20 @@ The version scheme and the channels are described in [`DISTRIBUTION.md`](DISTRIB
 
 ## 1. Prepare `main`
 
-In one commit, `chore(release): vX.Y.Z-fork.N`:
+Choose the number ([when to raise which](DISTRIBUTION.md#versioning)), then:
 
-- set `Version` in `internal/constants/constants.go` to `X.Y.Z-fork.N`;
-- rename `## Unreleased` in `CHANGELOG.md` to `## vX.Y.Z-fork.N`. That section becomes the
-  release notes.
+```sh
+packaging/release/version.sh set X.Y.Z
+git commit -am "chore(release): vX.Y.Z"
+```
+
+That sets `Version` in `internal/constants/constants.go` and renames `## Unreleased` in
+`CHANGELOG.md` to `## vX.Y.Z`. That section becomes the release notes.
 
 Push it and wait for Lint, Test and Security to pass.
+
+For a release candidate, use `X.Y.Z-rc.N` here and below. The changelog then keeps its
+`## Unreleased`, and the candidate's notes are taken from it.
 
 ## 2. Dry run (when packaging or the workflow changed)
 
@@ -35,12 +42,17 @@ dist/release/bin/linux-amd64/seanime -h           # the header shows the version
 
 ```sh
 git switch main && git pull
-git tag -a vX.Y.Z-fork.N -m vX.Y.Z-fork.N
-git push origin vX.Y.Z-fork.N                     # only this tag: --tags would push upstream's too
+git tag -a vX.Y.Z -m vX.Y.Z
+git push origin vX.Y.Z                            # only this tag, never --tags
 ```
 
-The workflow stops early if the tag has another form, and warns if `constants.go` does not
-match it.
+The workflow stops early if the tag is not on `main`, or if `constants.go` and `CHANGELOG.md`
+do not have the same version.
+
+> [!WARNING]
+> `git push --tags` would push upstream's tags too. GitHub runs the workflows of the tagged
+> commit, and upstream's own release workflow starts on every `v*` tag. Nothing in this
+> repository's workflow can stop that one.
 
 ## 4. Review the draft
 
@@ -50,7 +62,7 @@ The draft appears under *Releases* when the workflow is done. Check that:
 - a download verifies and starts:
 
   ```sh
-  gh release download vX.Y.Z-fork.N --dir /tmp/rc && cd /tmp/rc
+  gh release download vX.Y.Z --dir /tmp/rc && cd /tmp/rc
   sha256sum -c SHA256SUMS
   gh attestation verify seanime-*_Linux_x86_64.tar.gz --repo carneirofc/seanime
   tar -xzf seanime-*_Linux_x86_64.tar.gz && ./seanime --datadir /tmp/rc/data --port 43999
@@ -62,14 +74,16 @@ Publish the draft with *Set as the latest release* checked and *Set as a pre-rel
 **unchecked**: the self-updater ignores pre-releases. From here every installation is offered
 the update, and Release Published moves the image's `latest` tag.
 
+The draft of a release candidate is already marked as a pre-release. Leave it that way.
+
 ## If something goes wrong
 
 - **The workflow failed**: *Re-run failed jobs*. A re-run replaces its own draft.
 - **The draft is bad**: delete the draft and the tag
-  (`git push --delete origin vX.Y.Z-fork.N`), fix, and tag again. The new run overwrites the
+  (`git push --delete origin vX.Y.Z`), fix, and tag again. The new run overwrites the
   image tag.
 - **A published release is bad**: do not touch its files or its tag, because people already
-  have them. Publish `fork.N+1`.
+  have them. Publish the next patch release.
 
 ## One-time repository setup
 
@@ -77,6 +91,8 @@ the update, and Release Published moves the image's `latest` tag.
   visibility*. New GHCR packages start private.
 - *Settings > Releases > Enable release immutability*, so that a published release and its tag
   cannot be changed any more.
-- *Settings > Rules*: a tag ruleset for `v*-fork.*` that limits who may create, move and delete
-  those tags. Pushing one is what publishes an image.
+- *Settings > Rules*: a tag ruleset for `v*` that limits who may create, move and delete those
+  tags. Pushing one is what publishes an image.
+- In each clone, `git config remote.upstream.tagOpt --no-tags`. Upstream's tags have the same
+  form as ours, and a fetch would otherwise bring in a `vX.Y.Z` that is not this fork's.
 - Optional: the secrets `APPIMAGE_GPG_PRIVATE_KEY` and `APPIMAGE_GPG_PASSPHRASE`.

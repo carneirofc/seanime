@@ -59,7 +59,7 @@
 #endif
 
 ; VersionInfoVersion must be purely numeric (x.x.x.x), so strip any prerelease
-; suffix (e.g. "-fork.1") for that field only. The display AppVersion used for
+; suffix (e.g. "-rc.1") for that field only. The display AppVersion used for
 ; shortcuts and the output filename keeps the full string.
 #define DashPos Pos("-", AppVersion)
 #if DashPos > 0

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build the Arch package from packaging/arch/PKGBUILD and print the packages' paths.
+# Build the Arch package of the server, seanime-git, from packaging/arch/PKGBUILD and print
+# the packages' paths. It needs public sources only; the stealth gateway is built by
+# scripts/package-cloak-backend.sh.
 # makepkg works on a copy of packaging/arch in ~/.cache/arch-build/<repository> and
 # clones this checkout's committed HEAD; the checkout itself is left untouched.
 #

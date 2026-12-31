@@ -117,7 +117,7 @@ func (m *Manager) CreateAndJoinRoom() error {
 // connectToRoomAsHost establishes a WebSocket connection to the room as host
 func (m *Manager) connectToRoomAsHost(room *Room) {
 	// Websocket URL to connect to
-	wsURL, err := buildRoomHostWsURL(room.HostWsUrl, room.Password, constants.Version)
+	wsURL, err := buildRoomHostWsURL(room.HostWsUrl, room.Password, protocolVersion)
 	if err != nil {
 		m.logger.Error().Err(err).Msg("nakama: Failed to build room host WS URL")
 		m.wsEventManager.SendEvent(events.ErrorToast, "Failed to parse room URL")
@@ -310,7 +310,7 @@ func (m *Manager) reconnectToRoomAsHost(room *Room) {
 		default:
 		}
 
-		wsURL, parseErr := buildRoomHostWsURL(room.HostWsUrl, room.Password, constants.Version)
+		wsURL, parseErr := buildRoomHostWsURL(room.HostWsUrl, room.Password, protocolVersion)
 		if parseErr != nil {
 			m.logger.Error().Err(parseErr).Msg("nakama: Failed to build room host WS URL")
 			return
@@ -475,19 +475,13 @@ func (m *Manager) HandlePeerConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conn, err := upgrader.Upgrade(w, r, nil)
-	if err != nil {
-		m.logger.Error().Err(err).Msg("nakama: Failed to upgrade WebSocket connection")
-		return
-	}
-	conn.SetReadLimit(maxPeerMessageBytes)
-
 	username := r.Header.Get("X-Seanime-Nakama-Username")
 	// Generate a random username if username is not set (this shouldn't be the case because the peer will generate its own username)
 	if username == "" {
 		username = "Peer_" + util.RandomStringWithAlphabet(8, "bcdefhijklmnopqrstuvwxyz0123456789")
 	}
 
+	// An HTTP error can only be sent before the upgrade.
 	peerID := r.Header.Get("X-Seanime-Nakama-Peer-Id")
 	if peerID == "" {
 		m.logger.Error().Msg("nakama: Peer connection missing PeerID header")
@@ -496,10 +490,17 @@ func (m *Manager) HandlePeerConnection(w http.ResponseWriter, r *http.Request) {
 	}
 
 	serverVersion := r.Header.Get("X-Seanime-Nakama-Server-Version")
-	if serverVersion != constants.Version {
+	if serverVersion != protocolVersion {
 		http.Error(w, "Server version mismatch", http.StatusBadRequest)
 		return
 	}
+
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		m.logger.Error().Err(err).Msg("nakama: Failed to upgrade WebSocket connection")
+		return
+	}
+	conn.SetReadLimit(maxPeerMessageBytes)
 
 	// Check for existing connection with the same PeerID (reconnection scenario)
 	var existingConnID string

@@ -8,10 +8,10 @@ or from a release binary; running Seanime as a networked server is covered in [`
 | --- | --- | --- | --- |
 | [`linux/`](linux/) | Per-user or system-wide install: launcher, XDG entry, icons, systemd unit | `pnpm run install:linux`, or `packaging/linux/install.sh --help` | [`linux/README.md`](linux/README.md) |
 | [`windows/`](windows/) | Per-user install script, and an Inno Setup `setup.exe` | `pnpm run install:windows`, `pnpm run build:installer` | [`windows/README.md`](windows/README.md) |
-| [`arch/`](arch/) | `seanime-git` and `seanime-cloak-backend-git` pacman packages | `scripts/package.sh` | [`arch/AGENTS.md`](arch/AGENTS.md) |
+| [`arch/`](arch/) | `seanime-git` pacman package; the optional gateway `seanime-cloak-backend-git` in a directory of its own | `scripts/package.sh`, `scripts/package-cloak-backend.sh` | [`arch/AGENTS.md`](arch/AGENTS.md) |
 | [`arch-bin/`](arch-bin/) | `seanime-bin`, a `PKGBUILD` that installs the release binary | attached to every release by `release/pkgbuild.sh` | [`arch/AGENTS.md`](arch/AGENTS.md) |
 | [`appimage/`](appimage/) | The release AppImages, verified and secret-scanned | `packaging/appimage/build.sh` (CI) | [`appimage/AGENTS.md`](appimage/AGENTS.md) |
-| [`release/`](release/) | The release archives, checksums and notes | `packaging/release/build.sh --help` | [`../docs/RELEASING.md`](../docs/RELEASING.md) |
+| [`release/`](release/) | The version, and the release archives, checksums and notes | `packaging/release/version.sh --help`, `packaging/release/build.sh --help` | [`../docs/RELEASING.md`](../docs/RELEASING.md) |
 
 The `*.in` templates in `linux/` are shared: `linux/install.sh` and both Arch `PKGBUILD`s
 render them, so a change there reaches all three.

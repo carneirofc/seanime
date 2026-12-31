@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"seanime/internal/constants"
 	"seanime/internal/database/models"
 	debrid_client "seanime/internal/debrid/client"
 	"seanime/internal/directstream"
@@ -27,6 +28,11 @@ import (
 )
 
 const maxPeerMessageBytes = 8 << 20
+
+// protocolVersion is what a host, its peers and the upstream rooms service compare; they
+// refuse anything but an exact match. The messages are upstream's, so this is the upstream
+// base: servers on the same base understand each other, whichever release they run.
+const protocolVersion = constants.UpstreamVersion
 
 type ConnectionMode string
 

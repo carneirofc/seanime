@@ -5,7 +5,7 @@ the same server, web UI included, in several forms:
 
 | You have | Use | Updates |
 | --- | --- | --- |
-| Arch Linux | [`seanime-bin` package](#arch-linux) | pacman |
+| Arch Linux | [`seanime-bin` or `seanime-git` package](#arch-linux) | pacman |
 | Another Linux desktop | [AppImage](#appimage), or [binary + installer](#linux-binary) | new file / self-update |
 | A Linux server without containers | [binary + installer, `--system`](#as-a-system-service) | re-run the installer |
 | Docker or Podman | [`ghcr.io/carneirofc/seanime`](#container) | pull the new tag |
@@ -15,9 +15,18 @@ the same server, web UI included, in several forms:
 
 > [!NOTE]
 > Checksums, attestations, AppImages, the `PKGBUILD`, the Linux installer archive and the
-> container image exist from the first release after v3.10.2-fork.2. Older releases carry
-> only the archives and the Windows setup. The self-updater in v3.9.1-fork.2 and earlier
-> looks at the upstream project, so update those by hand once.
+> container image exist **from v4.0.0 on**. Older releases carry only the archives and the
+> Windows setup. If the [latest release](https://github.com/carneirofc/seanime/releases/latest)
+> is still a 3.x version, build [from source](#from-source); on Arch Linux, as
+> [`seanime-git`](#from-source-seanime-git).
+>
+> The self-updater in v3.9.1-fork.3 and earlier looks at the upstream project, so it does not
+> offer 4.0.0. Update those by hand once, in the same way as a first installation. Your data
+> and settings are kept.
+>
+> **From 3.x to 4.0.0**: back up the data directory first. A server that other machines can
+> reach without a login no longer starts until its `config.toml` says that this is intended; see
+> the *Breaking* entries in the [changelog](../CHANGELOG.md).
 
 `ffmpeg` is optional and enables transcoding; the container image includes it.
 
@@ -26,7 +35,7 @@ the same server, web UI included, in several forms:
 The Linux and macOS commands below assume a POSIX shell with the version in `V`:
 
 ```sh
-V=3.10.5-fork.1        # without the leading v; see the releases page
+V=4.0.0                # without the leading v; see the releases page
 base=https://github.com/carneirofc/seanime/releases/download/v$V
 ```
 
@@ -48,8 +57,13 @@ gh attestation verify <file> --repo carneirofc/seanime \
 
 ## Arch Linux
 
-Each release has a `PKGBUILD` with its checksums filled in. It installs the release binary,
-a menu entry, icons and a systemd user unit; nothing is compiled.
+Both packages install the server, a menu entry, icons and a systemd user unit. Install
+`base-devel` first.
+
+### Release binary: `seanime-bin`
+
+Each release from v4.0.0 on has a `PKGBUILD` with its checksums filled in; nothing is compiled.
+While the latest release is older, the download below fails with a 404.
 
 ```sh
 mkdir -p ~/seanime-bin && cd ~/seanime-bin
@@ -57,18 +71,30 @@ curl -fLO https://github.com/carneirofc/seanime/releases/latest/download/PKGBUIL
 makepkg -si
 ```
 
+### From source: `seanime-git`
+
+Builds the current state of `main`, from public sources only:
+
+```sh
+git clone https://github.com/carneirofc/seanime.git && cd seanime
+scripts/package.sh -si
+```
+
+### Using it
+
 Start it from the application menu, or as a service:
 
 ```sh
 systemctl --user enable --now seanime.service
 ```
 
-- **Upgrade**: repeat the commands, then `systemctl --user try-restart seanime.service`.
-- **Uninstall**: `systemctl --user disable --now seanime.service; sudo pacman -Rs seanime-bin`.
+- **Upgrade**: repeat the commands (`git pull` instead of `git clone`), then
+  `systemctl --user try-restart seanime.service`.
+- **Uninstall**: `systemctl --user disable --now seanime.service`, then
+  `sudo pacman -Rs seanime-bin` (or `seanime-git`).
 
-`seanime-git`, built from source together with the stealth gateway, is in
-[`packaging/arch`](../packaging/arch/). It needs access to the private `seanime-extensions`
-repository.
+The packages mention an optional stealth gateway, `seanime-cloak-backend-git`. Its sources are
+in a private repository, and Seanime works without it.
 
 ## AppImage
 
@@ -106,7 +132,8 @@ packaging/linux/install.sh --systemd              # ~/.local/bin, menu entry, us
 entry only. See [`packaging/linux/README.md`](../packaging/linux/README.md) for what goes where.
 
 - **Upgrade**: use *Update now* in the web interface, `seanime --update`, or repeat the
-  steps with the new version. The installer keeps your settings and restarts a running service.
+  steps with the new version, in a new directory and with the same options. The installer keeps
+  your settings and restarts a running service.
 - **Uninstall**: `packaging/linux/install.sh --uninstall`.
 
 ### As a system service
@@ -158,7 +185,7 @@ installs for the current user, without administrator rights. The files are not c
 so SmartScreen warns: check the file first, then choose *More info > Run anyway*.
 
 ```powershell
-$V = "3.10.5-fork.1"
+$V = "4.0.0"
 $base = "https://github.com/carneirofc/seanime/releases/download/v$V"
 Invoke-WebRequest "$base/seanime-setup-$V.exe" -OutFile "seanime-setup-$V.exe"
 Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS

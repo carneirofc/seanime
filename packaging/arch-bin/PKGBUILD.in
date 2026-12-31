@@ -10,7 +10,7 @@
 
 pkgname=seanime-bin
 _version=@VERSION@
-pkgver=${_version//-/.}
+pkgver=${_version/-rc./rc} # pacman ranks 4.1.0rc1 below 4.1.0, and 4.1.0.rc.1 above it
 pkgrel=1
 pkgdesc="Self-hosted anime and manga media server with AniList integration (release binary)"
 arch=(x86_64 aarch64)

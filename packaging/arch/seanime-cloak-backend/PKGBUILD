@@ -1,0 +1,102 @@
+# Maintainer: carneirofc <claudiofcarneiro@gmail.com>
+#
+# seanime-cloak-backend-git: the stealth gateway (Camoufox + curl_cffi) in a self-contained
+# venv under /opt, with a systemd user unit. Its source repository is private; Seanime works
+# without it.
+#
+# Build:   scripts/package-cloak-backend.sh -si, which gives makepkg's git the GitHub CLI's
+#          login. Plain makepkg -si works where git needs no password for GitHub.
+# See packaging/arch/AGENTS.md.
+
+pkgname=seanime-cloak-backend-git
+# Up to 3.10.2.fork.2 this package carried the server's version; the epoch lets pacman
+# upgrade from that to the gateway's own, lower one.
+epoch=1
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc="Stealth-browsing gateway for Seanime (Camoufox + curl_cffi)"
+arch=(x86_64 aarch64)
+url="https://github.com/carneirofc/seanime-extensions"
+license=(MIT)
+# Python for the venv; the rest are what the Camoufox (Firefox) build links against.
+depends=(python gtk3 libx11 libxcb libxcomposite libxdamage libxrandr libxtst
+         alsa-lib dbus-glib nss ttf-liberation)
+makedepends=(git uv)
+optdepends=('xorg-server-xvfb: CLOAK_HEADLESS=virtual (headful on a hidden display)')
+provides=(cloak-backend)
+options=(!strip !debug)
+source=(
+  "seanime-extensions::git+$url.git"
+  "seanime-cloak-backend.service"
+  "cloak-backend.sh"
+)
+sha256sums=('SKIP'
+            '76f9b5314df1addc5616f8453034cb927b7f0c685cefe9e4608fb1fd32de8ae4'
+            '7b05e827f1614b4421878e29304132c59220a5bded55db2063669fad9d37678e')
+_gateway_dir=/opt/seanime-cloak-backend
+
+pkgver() {
+  cd seanime-extensions
+  local version
+  version=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' cloak-backend/pyproject.toml | head -n 1)
+  printf '%s.r%s.g%s' "${version//-/.}" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+  # A relocatable venv built against the system Python, filled from uv.lock, so
+  # package() can move it to /opt unchanged. Rebuild this package after a
+  # Python minor-version upgrade, like any Python package.
+  cd "$srcdir/seanime-extensions/cloak-backend"
+  rm -rf "$srcdir/cloak-venv"
+  export UV_CACHE_DIR="$srcdir/uv-cache" UV_PYTHON_DOWNLOADS=never
+  uv venv --relocatable --python /usr/bin/python3 "$srcdir/cloak-venv"
+  UV_PROJECT_ENVIRONMENT="$srcdir/cloak-venv" \
+    uv sync --frozen --no-dev --extra geoip --no-editable
+}
+
+check() {
+  cd "$srcdir/seanime-extensions/cloak-backend"
+  UV_CACHE_DIR="$srcdir/uv-cache" UV_PYTHON=/usr/bin/python3 UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT="$srcdir/cloak-check-venv" \
+    uv run --frozen --extra geoip pytest -q
+}
+
+package() {
+  install -dm755 "$pkgdir${_gateway_dir}"
+  cp -a "$srcdir/cloak-venv/." "$pkgdir${_gateway_dir}/"
+  # Records the build directory; nothing reads it at run time.
+  rm -f "$pkgdir${_gateway_dir}"/lib/python3*/site-packages/cloak_backend-*.dist-info/direct_url.json
+  # Byte-compile at the final location, so the .pyc files name /opt paths and
+  # the unprivileged service never tries to write them.
+  python -m compileall -q -j0 -s "$pkgdir" "$pkgdir${_gateway_dir}/lib"
+  install -Dm755 "$srcdir/cloak-backend.sh" "$pkgdir/usr/bin/cloak-backend"
+  install -Dm644 "$srcdir/seanime-cloak-backend.service" \
+    "$pkgdir/usr/lib/systemd/user/seanime-cloak-backend.service"
+
+  cd "$srcdir/seanime-extensions/cloak-backend"
+  install -Dm644 .env.example "$pkgdir/usr/share/doc/seanime-cloak-backend/env.example"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/seanime-cloak-backend/README.md"
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/licenses/$pkgname/LICENSE" <<'EOF'
+MIT License
+
+Copyright (c) carneirofc
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+EOF
+}

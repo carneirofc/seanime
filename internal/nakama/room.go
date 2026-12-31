@@ -38,7 +38,7 @@ type CreateRoomResponse struct {
 func (m *Manager) createRoom(password string) (*Room, error) {
 	reqBody := CreateRoomRequest{
 		Password: password,
-		Version:  constants.Version,
+		Version:  protocolVersion,
 	}
 
 	jsonData, err := json.Marshal(reqBody)

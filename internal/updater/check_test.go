@@ -87,34 +87,6 @@ func TestUpdater_CompareVersion(t *testing.T) {
 			latestVersion: "0.2.1",
 			shouldUpdate:  false,
 		},
-		// Fork releases are vX.Y.Z-fork.N, see docs/DISTRIBUTION.md
-		{
-			currVersion:   "3.10.2-fork.2",
-			latestVersion: "3.10.5-fork.1",
-			shouldUpdate:  true,
-		},
-		{
-			currVersion:   "3.10.5-fork.9",
-			latestVersion: "3.10.5-fork.10",
-			shouldUpdate:  true,
-		},
-		{
-			currVersion:   "3.10.5-fork.10",
-			latestVersion: "3.10.5-fork.9",
-			shouldUpdate:  false,
-		},
-		{
-			// The upstream release a fork build is based on is not an update
-			currVersion:   "3.10.5-fork.1",
-			latestVersion: "3.10.5",
-			shouldUpdate:  false,
-		},
-		{
-			// A "release candidate" identifier would outrank the release it precedes
-			currVersion:   "3.10.5-fork.3-rc.1",
-			latestVersion: "3.10.5-fork.3",
-			shouldUpdate:  false,
-		},
 	}
 
 	for _, tt := range tests {
@@ -144,6 +116,46 @@ func TestUpdater(t *testing.T) {
 	assert.True(t, isOlder)
 	assert.True(t, shouldUpdate)
 	assert.Equal(t, -3, updateTypeI)
+}
+
+func TestUpdater_ReleaseIsOffered(t *testing.T) {
+	for _, tt := range []struct {
+		installed, latest string
+		offered           string // the type of the update, "" for none
+	}{
+		// The versions this fork used before 4.0.0
+		{"3.8.7-fork.2", "4.0.0", MajorRelease},
+		{"3.9.0-fork.1", "4.0.0", MajorRelease},
+		{"3.9.1-fork.1", "4.0.0", MajorRelease},
+		{"3.9.1-fork.2", "4.0.0", MajorRelease},
+		{"3.9.1-fork.3", "4.0.0", MajorRelease},
+		{"3.10.2-fork.2", "4.0.0", MajorRelease},
+		{"4.0.0", "4.0.0", ""},
+		{"4.0.0", "4.0.1", PatchRelease},
+		{"4.0.0", "3.10.2-fork.2", ""},
+		{"4.1.0-rc.1", "4.0.0", ""},
+		{"4.1.0-rc.1", "4.1.0", PatchRelease},
+		// GitHub never calls a pre-release the latest release; if one gets here it is not offered
+		{"4.0.0", "4.1.0-rc.1", ""},
+	} {
+		t.Run(tt.installed+" to "+tt.latest, func(t *testing.T) {
+			fixture := newUpdaterTestFixture(t)
+			fixture.release.TagName = "v" + tt.latest
+			fixture.release.Released = !strings.Contains(tt.latest, "-rc.")
+			u := fixture.newUpdater(tt.installed, events.NewMockWSEventManager(util.NewLogger()))
+
+			update, err := u.GetLatestUpdate()
+			require.NoError(t, err)
+			if tt.offered == "" {
+				require.Nil(t, update)
+				return
+			}
+			require.NotNil(t, update)
+			assert.Equal(t, tt.offered, update.Type)
+			assert.Equal(t, tt.installed, update.CurrentVersion)
+			assert.Equal(t, tt.latest, update.Release.Version)
+		})
+	}
 }
 
 func TestUpdater_FetchLatestReleaseFromGitHubRejectsInsecureURL(t *testing.T) {

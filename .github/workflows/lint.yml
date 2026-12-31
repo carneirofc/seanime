@@ -158,6 +158,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: zizmor .
 
+      - name: Version is the same everywhere
+        run: |
+          packaging/release/version_test.sh
+          packaging/release/version.sh check
+
       - name: shellcheck
         run: |
           git ls-files -z 'scripts/*.sh' 'packaging/*.sh' packaging/appimage/AppRun |
