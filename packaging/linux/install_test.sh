@@ -144,6 +144,7 @@ says "$unit.old"
 passes --systemd
 [[ $(grep -c '^ReadWritePaths=/srv/media$' "$unit.d/media.conf") == 1 ]] ||
 	{ printf 'FAIL (%s): media path repeated\n' "$name"; failed=1; }
+has "$unit.old" 'Nice=5'
 
 name='uninstalling keeps the data'
 passes --uninstall

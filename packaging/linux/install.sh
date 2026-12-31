@@ -273,19 +273,21 @@ unit_settings() { grep -Ev '^(Description=|#|[[:space:]]*$)' "$1" || true; }
 # installer once said to add there, move to a drop-in, and the old file stays as a copy.
 install_unit() {
 	old_unit="${UNIT_DEST}.old"
-	replaced=0
+	before=''
 	if [ -f "$UNIT_DEST" ]; then
-		cp -f "$UNIT_DEST" "$old_unit"
-		replaced=1
+		before=$(unit_settings "$UNIT_DEST")
+		cp -f "$UNIT_DEST" "${old_unit}.new"
 	fi
 	render "$UNIT_TEMPLATE" "$UNIT_DEST" 0644
 	info "Installed unit: ${UNIT_DEST}"
-	[ "$replaced" -eq 1 ] || return 0
+	[ -n "$before" ] || { rm -f "${old_unit}.new"; return 0; }
 
-	if [ "$(unit_settings "$old_unit")" = "$(unit_settings "$UNIT_DEST")" ]; then
-		rm -f "$old_unit"
+	# Nothing was lost. An .old from an earlier update stays: it may hold unread edits.
+	if [ "$before" = "$(unit_settings "$UNIT_DEST")" ]; then
+		rm -f "${old_unit}.new"
 		return 0
 	fi
+	mv -f "${old_unit}.new" "$old_unit"
 	media_conf="${UNIT_DEST}.d/media.conf"
 	grep -E '^(ReadWritePaths|ReadOnlyPaths)=' "$old_unit" | while IFS= read -r line; do
 		if grep -Fxq -e "$line" "$UNIT_DEST"; then continue; fi
