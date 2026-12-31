@@ -475,19 +475,13 @@ func (m *Manager) HandlePeerConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conn, err := upgrader.Upgrade(w, r, nil)
-	if err != nil {
-		m.logger.Error().Err(err).Msg("nakama: Failed to upgrade WebSocket connection")
-		return
-	}
-	conn.SetReadLimit(maxPeerMessageBytes)
-
 	username := r.Header.Get("X-Seanime-Nakama-Username")
 	// Generate a random username if username is not set (this shouldn't be the case because the peer will generate its own username)
 	if username == "" {
 		username = "Peer_" + util.RandomStringWithAlphabet(8, "bcdefhijklmnopqrstuvwxyz0123456789")
 	}
 
+	// An HTTP error can only be sent before the upgrade.
 	peerID := r.Header.Get("X-Seanime-Nakama-Peer-Id")
 	if peerID == "" {
 		m.logger.Error().Msg("nakama: Peer connection missing PeerID header")
@@ -500,6 +494,13 @@ func (m *Manager) HandlePeerConnection(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Server version mismatch", http.StatusBadRequest)
 		return
 	}
+
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		m.logger.Error().Err(err).Msg("nakama: Failed to upgrade WebSocket connection")
+		return
+	}
+	conn.SetReadLimit(maxPeerMessageBytes)
 
 	// Check for existing connection with the same PeerID (reconnection scenario)
 	var existingConnID string

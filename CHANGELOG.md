@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🐛 nakama: A peer that runs another version is told so. The host answered after it had accepted the connection, so the peer saw an open connection that never did anything.
 - 🦺 security: **Breaking:** the server refuses to start when its configuration publishes it unsafely: an external URL or a non-loopback `host` without OIDC login, or OIDC login with a plaintext URL, no `allowedsubjects`, missing or far too wide `trustedproxies`, `securemode = "lax"` or `capabilities = ["all"]`. On a private network without OIDC, set `trustednetwork = true` under `[server]` to keep a non-loopback bind.
 - 🦺 security: **Breaking:** only `allowedsubjects` admits accounts with OIDC login. `allowedusernames` is ignored with a warning, because usernames and email addresses can change hands at the identity provider. A refused login logs the `sub` to add. Everyone has to sign in again once after this update.
 - 🦺 security: An OIDC session ends when its account leaves the allowlist, when the issuer changes and on a new sign-in in the same browser. Signing out also closes the session's event streams and continues to the identity provider's logout page. Sessions last 7 days, 30 at most (was 30 and 90). ID tokens issued to another client are refused, and login rate limits count a whole IPv6 /64 as one client.
