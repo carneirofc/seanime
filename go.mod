@@ -8,61 +8,61 @@ require (
 	github.com/5rahim/habari v0.1.12
 	github.com/5rahim/hls-m3u8 v0.1.0
 	github.com/Masterminds/semver/v3 v3.5.0
-	github.com/Microsoft/go-winio v0.6.2
-	github.com/PuerkitoBio/goquery v1.13.0
+	github.com/Microsoft/go-winio v0.6.4
+	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/adrg/strutil v0.3.1
 	github.com/anacrolix/generics v0.2.0
 	github.com/anacrolix/log v0.17.1-0.20251118025802-918f1157b7bb
 	github.com/anacrolix/torrent v1.61.0
-	github.com/bmatcuk/doublestar/v4 v4.10.2
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/chromedp/cdproto v0.0.0-20260714215040-dc233986426f
 	github.com/chromedp/chromedp v0.16.0
 	github.com/cli/browser v1.3.0
-	github.com/coreos/go-oidc/v3 v3.21.0
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc
 	github.com/dop251/goja v0.0.0-20261004200024-481fdb442bb4
 	github.com/dop251/goja_nodejs v0.0.0-20260918173711-b481721df8a2
 	github.com/dustin/go-humanize v1.1.0
 	github.com/evanw/esbuild v0.28.2
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/gen2brain/beeep v0.11.2
+	github.com/gen2brain/beeep v0.12.0
 	github.com/glebarez/sqlite v1.11.0
 	github.com/go-toast/toast v0.0.0-20190211030409-01e6764cf0a4
-	github.com/goccy/go-json v0.11.2
+	github.com/goccy/go-json v0.12.0
 	github.com/gonutz/w32/v2 v2.12.1
 	github.com/google/go-querystring v1.2.0
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
 	github.com/gqlgo/gqlgenc v0.43.0
-	github.com/hekmon/transmissionrpc/v3 v3.0.0
-	github.com/huin/goupnp v1.3.0
+	github.com/hekmon/transmissionrpc/v3 v3.1.0
+	github.com/huin/goupnp v1.3.1
 	github.com/imroc/req/v3 v3.61.0
 	github.com/kr/pretty v0.3.1
-	github.com/labstack/echo/v4 v4.16.4
+	github.com/labstack/echo/v4 v4.16.6
 	github.com/mileusna/useragent v1.3.5
-	github.com/mmcdole/gofeed v1.5.0
-	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/ncruces/go-dns v1.3.3
-	github.com/nwaples/rardecode/v2 v2.4.1
+	github.com/mmcdole/gofeed v1.7.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
+	github.com/ncruces/go-dns v1.3.4
+	github.com/nwaples/rardecode/v2 v2.4.6
 	github.com/pkg/errors v0.9.1
 	github.com/rs/zerolog v1.35.1
 	github.com/samber/lo v1.53.0
 	github.com/samber/mo v1.17.0
 	github.com/sourcegraph/conc v0.3.1-0.20240121214520-5f936abd7ae8
-	github.com/spf13/cast v1.10.0
+	github.com/spf13/cast v1.11.0
 	github.com/spf13/viper v1.21.0
 	github.com/stretchr/testify v1.12.1
 	github.com/ziflex/lecho/v3 v3.11.1
 	go.uber.org/atomic v1.12.0
-	golang.org/x/crypto v0.60.0
-	golang.org/x/image v0.46.0
-	golang.org/x/net v0.64.0
-	golang.org/x/oauth2 v0.37.0
+	golang.org/x/crypto v0.62.0
+	golang.org/x/image v0.49.0
+	golang.org/x/net v0.65.0
+	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.48.0
-	golang.org/x/text v0.44.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
+	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
 	gopkg.in/vansante/go-ffprobe.v2 v2.3.1
 	gorm.io/gorm v1.31.2
@@ -107,11 +107,12 @@ require (
 	github.com/coder/websocket v1.8.15 // indirect
 	github.com/dlclark/regexp2/v2 v2.8.3 // indirect
 	github.com/dop251/base64dec v0.0.0-20231022112746-c6c9f9a96217 // indirect
+	github.com/ebitengine/purego v0.10.2 // indirect
 	github.com/edsrzf/mmap-go v1.2.0 // indirect
 	github.com/esiqveland/notify v0.14.0 // indirect
 	github.com/felixge/fgprof v0.9.5 // indirect
 	github.com/glebarez/go-sqlite v1.23.0 // indirect
-	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.8 // indirect
 	github.com/go-json-experiment/json v0.0.0-20260623181947-01eb4420fa68 // indirect
 	github.com/go-llsqlite/adapter v0.2.0 // indirect
 	github.com/go-llsqlite/crawshaw v0.7.0 // indirect
@@ -131,7 +132,6 @@ require (
 	github.com/hekmon/cunits/v2 v2.1.1 // indirect
 	github.com/huandu/xstrings v1.6.2 // indirect
 	github.com/icholy/digest v1.2.0 // indirect
-	github.com/jackmordaunt/icns/v3 v3.0.1 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/klauspost/compress v1.20.4 // indirect
@@ -150,7 +150,6 @@ require (
 	github.com/multiformats/go-multihash v0.2.3 // indirect
 	github.com/multiformats/go-varint v0.1.0 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
-	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/nu7hatch/gouuid v0.0.0-20131221200532-179d4d0c4d8d // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/pion/datachannel v1.6.3 // indirect
@@ -204,8 +203,8 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/mobile v0.0.0-20260602190626-68735029466e // indirect
-	golang.org/x/mod v0.42.0 // indirect
-	golang.org/x/tools v0.52.0 // indirect
+	golang.org/x/mod v0.43.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 	modernc.org/libc v1.77.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
