@@ -7,8 +7,9 @@
 # entry with hicolor icons (so it shows up in the KDE/GNOME application menu), and
 # optionally a desktop icon, a PATH entry and a systemd service.
 #
-# The binary is expected to already exist. Run `pnpm run build` first (or pass
-# --build-first) to produce it at dist/seanime.
+# The binary is expected to already exist. In a checkout that is dist/seanime: run
+# `pnpm run build` first (or pass --build-first). Next to an unpacked release it is the
+# server from the release archive.
 #
 # Three shapes, one script:
 #
@@ -65,14 +66,15 @@ Install Seanime on Linux.
 Usage: packaging/linux/install.sh [flags]
 
 Flags:
-  --binary PATH          server binary to install (default: dist/seanime, then
-                         dist/seanime-linux-*, then ./seanime)
+  --binary PATH          server binary to install (default: dist/seanime in a checkout,
+                         ./seanime next to an unpacked release)
   --prefix DIR           install prefix (default: ~/.local, or /usr/local with
                          --system). Binary goes to <prefix>/bin, desktop entry and
                          icons to <prefix>/share
   --datadir DIR          data directory the launcher passes to --datadir
-                         (default: ~/.config/Seanime, or /var/lib/seanime with
-                         --system). Must be an absolute path
+                         (default: the one of the existing installation, else
+                         ~/.config/Seanime, or /var/lib/seanime with --system).
+                         Must be an absolute path
   --host ADDR            bind address recorded in the launcher env file (default 127.0.0.1)
   --port N               port recorded in the launcher env file (default 43211)
   --build-first          run `pnpm run build` before installing
@@ -164,18 +166,27 @@ esac
 
 XDG_CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}
 
+# The data directory an earlier install wrote into its settings file. An update that does not
+# repeat --datadir must not move the server to an empty one.
+installed_datadir() {
+	[ -r "$ENV_FILE" ] || return 0
+	sed -n 's/^SEANIME_DATA_DIR=//p' "$ENV_FILE" | tail -n 1 | sed "s/^['\"]//; s/['\"]\$//"
+}
+
 if [ "$DO_SYSTEM" -eq 1 ]; then
 	PREFIX=${OPT_PREFIX:-/usr/local}
-	DATA_DIR=${OPT_DATADIR:-/var/lib/seanime}
 	ENV_FILE=/etc/seanime/seanime.env
+	DATA_DIR=${OPT_DATADIR:-$(installed_datadir)}
+	DATA_DIR=${DATA_DIR:-/var/lib/seanime}
 	UNIT_DIR=/etc/systemd/system
 	UNIT_TEMPLATE="${TEMPLATE_DIR}/seanime.system.service.in"
 	LAUNCH_MODE=system
 else
 	PREFIX=${OPT_PREFIX:-$HOME/.local}
-	# The server's own default when --datadir is omitted (os.UserConfigDir()/Seanime).
-	DATA_DIR=${OPT_DATADIR:-$XDG_CONFIG_DIR/Seanime}
 	ENV_FILE="${XDG_CONFIG_DIR}/seanime/launcher.env"
+	DATA_DIR=${OPT_DATADIR:-$(installed_datadir)}
+	# The server's own default when --datadir is omitted (os.UserConfigDir()/Seanime).
+	DATA_DIR=${DATA_DIR:-$XDG_CONFIG_DIR/Seanime}
 	UNIT_DIR="${XDG_CONFIG_DIR}/systemd/user"
 	UNIT_TEMPLATE="${TEMPLATE_DIR}/seanime.user.service.in"
 	LAUNCH_MODE=user
@@ -249,6 +260,54 @@ render() {
 	chmod "$mode" "$dest"
 }
 
+# The version a server binary reports in its header, or nothing if it does not run here.
+binary_version() {
+	"$1" -h 2>/dev/null </dev/null |
+		grep -Eo '[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?' | head -n 1
+}
+
+# The lines of a unit that matter: the version in its description changes every time.
+unit_settings() { grep -Ev '^(Description=|#|[[:space:]]*$)' "$1" || true; }
+
+# Install the unit and keep what was changed in the one it replaces: media roots, which this
+# installer once said to add there, move to a drop-in, and the old file stays as a copy.
+install_unit() {
+	old_unit="${UNIT_DEST}.old"
+	before=''
+	if [ -f "$UNIT_DEST" ]; then
+		before=$(unit_settings "$UNIT_DEST")
+		cp -f "$UNIT_DEST" "${old_unit}.new"
+	fi
+	render "$UNIT_TEMPLATE" "$UNIT_DEST" 0644
+	info "Installed unit: ${UNIT_DEST}"
+	[ -n "$before" ] || { rm -f "${old_unit}.new"; return 0; }
+
+	# Nothing was lost. An .old from an earlier update stays: it may hold unread edits.
+	if [ "$before" = "$(unit_settings "$UNIT_DEST")" ]; then
+		rm -f "${old_unit}.new"
+		return 0
+	fi
+	mv -f "${old_unit}.new" "$old_unit"
+	media_conf="${UNIT_DEST}.d/media.conf"
+	grep -E '^(ReadWritePaths|ReadOnlyPaths)=' "$old_unit" | while IFS= read -r line; do
+		if grep -Fxq -e "$line" "$UNIT_DEST"; then continue; fi
+		if [ ! -e "$media_conf" ]; then
+			mkdir -p "${UNIT_DEST}.d"
+			printf '%s\n' '# Media roots moved here from the unit by the installer.' '[Service]' >"$media_conf"
+			chmod 0644 "$media_conf"
+		fi
+		grep -Fxq -e "$line" "$media_conf" || printf '%s\n' "$line" >>"$media_conf"
+		info "Moved to ${media_conf}: ${line}"
+	done
+	warn "The unit changed; the previous one is ${old_unit}. If you had edited it, move your"
+	warn "changes to a drop-in, which updates leave alone:"
+	if [ "$DO_SYSTEM" -eq 1 ]; then
+		warn "  sudo systemctl edit ${UNIT_NAME}"
+	else
+		warn "  systemctl --user edit ${UNIT_NAME}"
+	fi
+}
+
 refresh_caches() {
 	if have update-desktop-database; then
 		update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
@@ -294,7 +353,7 @@ do_uninstall() {
 			systemctl --user disable --now "$UNIT_NAME" >/dev/null 2>&1 || true
 		fi
 	fi
-	rm -f "$UNIT_DEST"
+	rm -f "$UNIT_DEST" "${UNIT_DEST}.old"
 	if have systemctl; then
 		if [ "$DO_SYSTEM" -eq 1 ]; then
 			systemctl daemon-reload >/dev/null 2>&1 || true
@@ -322,6 +381,7 @@ do_uninstall() {
 	info "Kept on purpose:"
 	info "  Data directory : ${DATA_DIR}"
 	info "  Settings       : ${ENV_FILE}"
+	if [ -d "${UNIT_DEST}.d" ]; then info "  Unit drop-ins  : ${UNIT_DEST}.d"; fi
 	if [ "$DO_SYSTEM" -eq 1 ] && id -u "$SERVICE_USER" >/dev/null 2>&1; then
 		info "  Service user   : ${SERVICE_USER} (it owns files; remove it yourself if you want it gone)"
 	fi
@@ -351,25 +411,32 @@ if [ "$DO_CLIENT_ONLY" -eq 0 ]; then
 		esac
 		[ -f "$SOURCE_BINARY" ] || die "Binary not found at --binary: ${SOURCE_BINARY}"
 	else
-		for candidate in \
-			"${ROOT_DIR}/dist/seanime" \
-			"${ROOT_DIR}/dist/seanime-linux-amd64" \
-			"${ROOT_DIR}/dist/seanime-linux-arm64" \
-			"${ROOT_DIR}/seanime"; do
-			if [ -f "$candidate" ]; then
-				SOURCE_BINARY=$candidate
-				break
-			fi
-		done
-		[ -n "$SOURCE_BINARY" ] ||
-			die "No Seanime binary found under ${ROOT_DIR}/dist. Build it with 'pnpm run build' or pass --build-first."
+		# In a checkout only dist/ holds build output: a binary in its root is a leftover of
+		# unknown age. Only the release archive puts the server next to packaging/.
+		if [ -e "${ROOT_DIR}/go.mod" ]; then
+			SOURCE_BINARY="${ROOT_DIR}/dist/seanime"
+			hint="Build it with 'pnpm run build' or pass --build-first."
+		else
+			SOURCE_BINARY="${ROOT_DIR}/seanime"
+			hint="Unpack the seanime-<version>_Linux_<arch>.tar.gz of the release there."
+		fi
+		[ -f "$SOURCE_BINARY" ] || die "No Seanime binary found at ${SOURCE_BINARY}. ${hint}"
 	fi
 
 	# Cheap guard against pointing at a script, an archive or the wrong file entirely.
 	magic=$(od -An -tx1 -N4 "$SOURCE_BINARY" 2>/dev/null | tr -d ' \n')
 	[ "$magic" = "7f454c46" ] || die "Not an ELF executable: ${SOURCE_BINARY}"
 
-	info "Source binary: ${SOURCE_BINARY}"
+	found_version=$(binary_version "$SOURCE_BINARY" || true)
+	info "Source binary: ${SOURCE_BINARY} (${found_version:-unknown version}, built $(date -r "$SOURCE_BINARY" '+%Y-%m-%d %H:%M'))"
+	if [ -z "$found_version" ]; then
+		warn "${SOURCE_BINARY} does not report a version; is it built for this machine?"
+	elif [ "$found_version" != "$VERSION" ]; then
+		[ -n "$OPT_BINARY" ] ||
+			die "${SOURCE_BINARY} is version ${found_version}, but these files are for ${VERSION}. ${hint}"
+		warn "These files are for ${VERSION}, but the binary is ${found_version}."
+		VERSION=$found_version
+	fi
 fi
 
 [ -d "$TEMPLATE_DIR" ] || die "Installer templates not found at ${TEMPLATE_DIR}; run this script from a Seanime checkout."
@@ -425,6 +492,9 @@ info "Installed launcher: ${LAUNCHER_DEST}"
 # for the first run, before config.toml exists.
 if [ -e "$ENV_FILE" ]; then
 	info "Kept existing settings: ${ENV_FILE}"
+	if [ "$DO_CLIENT_ONLY" -eq 0 ] && [ -n "$(installed_datadir)" ] && [ "$(installed_datadir)" != "$DATA_DIR" ]; then
+		warn "SEANIME_DATA_DIR in ${ENV_FILE} was left as-is; edit it by hand to use ${DATA_DIR}."
+	fi
 	if [ -n "$REMOTE_URL" ] && ! grep -Fxq -e "SEANIME_REMOTE_URL='${REMOTE_URL}'" \
 		-e "SEANIME_REMOTE_URL=${REMOTE_URL}" "$ENV_FILE" 2>/dev/null; then
 		warn "SEANIME_REMOTE_URL in ${ENV_FILE} was left as-is; edit it by hand to use ${REMOTE_URL}."
@@ -601,8 +671,7 @@ if [ "$DO_SYSTEMD" -eq 1 ]; then
 		warn "systemctl not found; skipping the systemd unit."
 	else
 		mkdir -p "$UNIT_DIR"
-		render "$UNIT_TEMPLATE" "$UNIT_DEST" 0644
-		info "Installed unit: ${UNIT_DEST}"
+		install_unit
 		if [ "$DO_SYSTEM" -eq 1 ]; then
 			# restart, not enable --now: that leaves a running service on the old binary.
 			systemctl daemon-reload
@@ -641,7 +710,7 @@ if [ -n "$REMOTE_URL" ]; then info "  Remote    : ${REMOTE_URL}"; fi
 if [ "$DO_SYSTEM" -eq 1 ]; then
 	info "Manage it with: systemctl status ${UNIT_NAME}"
 	info "Before exposing it beyond this host, read ${DOC_DIR}/DEPLOYMENT.md."
-	info "Grant a media root to the unit with a ReadWritePaths= line in ${UNIT_DEST}."
+	info "Grant a media root to the unit: systemctl edit ${UNIT_NAME}, then [Service] and ReadWritePaths=/your/media."
 elif [ "$DO_CLIENT_ONLY" -eq 1 ]; then
 	info "Launch \"Seanime (remote)\" from the application menu."
 else

@@ -34,6 +34,9 @@ entrypoints, and how backend changes flow to the frontend.
   download is checked against the SHA-256 `digest` GitHub publishes for the asset.
 - `constants.Version` and `BuildTime` are `var`s because release builds set them with
   `-ldflags -X`. Do not turn them back into constants: `-X` then does nothing, silently.
+- `constants.UpstreamVersion` is what extension constraints, `$app.getVersion` and Nakama compare.
+  Migrations and tours in `internal/core/migrations.go` compare the fork's own versions, so one
+  picked from upstream is keyed on the fork version that ships it.
 - `constants.AnnouncementURL` is empty (no fork feed yet), which disables announcements.
 
 ## Extensions

@@ -9,9 +9,8 @@
     user PATH.
 
     The binary is expected to already exist. Run `pnpm run build` first (or pass
-    -BuildFirst) to produce it. By default it looks for the artifact produced by
-    `pnpm run build:api` at dist\seanime-windows-amd64.exe, then falls back to the
-    systray binary at the repository root.
+    -BuildFirst) to produce it at dist\seanime-windows-amd64.exe. A binary anywhere else has
+    to be named with -BinaryPath, so that an old one is never installed by accident.
 
 .EXAMPLE
     pnpm run build:install
@@ -47,12 +46,7 @@ $ErrorActionPreference = "Stop"
 $rootDir = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..\..")).Path
 $installedExeName = "seanime.exe"
 
-# Candidate locations for the built binary, in order of preference.
-$binaryCandidates = @(
-    (Join-Path $rootDir "dist\seanime-windows-amd64.exe"),
-    (Join-Path $rootDir "seanime-server-systray-windows.exe"),
-    (Join-Path $rootDir "seanime.exe")
-)
+$defaultBinary = Join-Path $rootDir "dist\seanime-windows-amd64.exe"
 
 function Write-Log {
     param(
@@ -79,13 +73,11 @@ function Resolve-BinaryPath {
         return (Resolve-Path $candidate).Path
     }
 
-    foreach ($candidate in $binaryCandidates) {
-        if (Test-Path $candidate) {
-            return (Resolve-Path $candidate).Path
-        }
+    if (Test-Path $defaultBinary) {
+        return (Resolve-Path $defaultBinary).Path
     }
 
-    throw "No Seanime binary found. Looked in:`n  $($binaryCandidates -join "`n  ")`nBuild it first with 'pnpm run build' or pass -BuildFirst."
+    throw "No Seanime binary found at $defaultBinary. Build it first with 'pnpm run build' or pass -BuildFirst."
 }
 
 function New-Shortcut {
@@ -133,7 +125,7 @@ if ($BuildFirst) {
 }
 
 $sourceBinary = Resolve-BinaryPath
-Write-Log "Source binary: $sourceBinary"
+Write-Log "Source binary: $sourceBinary (built $((Get-Item $sourceBinary).LastWriteTime.ToString('yyyy-MM-dd HH:mm')))"
 
 # Create install + data directories.
 foreach ($dir in @($InstallDir, $DataDir)) {

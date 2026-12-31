@@ -6,8 +6,8 @@ the release procedure in [`RELEASING.md`](RELEASING.md).
 
 ## Channels
 
-Pushing a `vX.Y.Z-fork.N` tag runs `.github/workflows/release-draft-new.yml`, which builds
-every channel but the last from that commit.
+Pushing a `vX.Y.Z` tag on `main` runs `.github/workflows/release-draft-new.yml`, which builds
+every channel but the last two from that commit.
 
 | Channel | Platforms | Published by |
 | --- | --- | --- |
@@ -18,7 +18,8 @@ every channel but the last from that commit.
 | `seanime-<v>_Linux_install.tar.gz` | installer and templates for the Linux archives | same |
 | `ghcr.io/carneirofc/seanime:<v>` | Linux amd64/arm64 | the tag alone: public before the draft is |
 | `ghcr.io/carneirofc/seanime:latest` | | publishing the draft (`release-published.yml`) |
-| `seanime-git`, `seanime-cloak-backend-git` | Arch | nobody: built locally with `scripts/package.sh` |
+| `seanime-git` | Arch | nobody: built locally with `scripts/package.sh` |
+| `seanime-cloak-backend-git` | Arch | nobody: built locally with `scripts/package-cloak-backend.sh` |
 
 Every release also has `SHA256SUMS` and an SPDX SBOM of the Go and npm dependencies. The
 Compose stacks in `deploy/docker/` build the image from the checkout by default.
@@ -26,35 +27,54 @@ Compose stacks in `deploy/docker/` build the image from the checkout by default.
 - The archives, setup, AppImages and `seanime-bin` share one binary per platform, the
   system-tray variant. Without a desktop session it runs headless, so there is no separate
   server build. The container image compiles the tray out.
-- `seanime-git` needs the private `seanime-extensions` repository for the stealth gateway, so
-  it is the maintainer's channel. `seanime-bin` is the one for everybody else.
+- `seanime-git` builds from public sources. `seanime-cloak-backend-git`, the optional stealth
+  gateway, needs the private `seanime-extensions` repository, so only the maintainer can build it.
 
 ## Versioning
 
-`vX.Y.Z-fork.N`: `X.Y.Z` is the upstream release the fork is synced to, and `N` counts fork
-releases on top of it, starting at 1 again for each new `X.Y.Z`. For example
-`v3.10.5-fork.1`, `v3.10.5-fork.2`, then `v3.11.0-fork.1`.
+Plain [SemVer](https://semver.org/), `X.Y.Z`, counted by this fork alone since 4.0.0. It says
+nothing about upstream's numbers. The upstream release the fork is synced to is recorded next
+to it, as `UpstreamVersion`, and the server prints both when it starts.
 
-- It is valid SemVer, and `util.CompareVersion` ranks it the way the updater needs:
-  `3.10.2-fork.2 < 3.10.5-fork.1`, and `fork.9 < fork.10` because `N` is compared as a number.
-  Plain `3.10.5` is a special case: SemVer puts it above `3.10.5-fork.1`, but a fork build
-  does not treat its own upstream base as an update. Tests: `TestUpdater_CompareVersion`.
-- The base says which upstream release was synced, whether merged or cherry-picked. What was
-  left out belongs in the changelog.
-- **No release candidates.** `-fork.3-rc.1` and `-fork.3.rc.1` both rank *above* `-fork.3`, so
-  their users would never be offered the final release. Test with a dry run instead. The
-  workflow refuses any other form of tag.
-- Never reuse a number. If a published release is broken, publish the next `N`.
-- Pacman does not allow `-` in versions, so packages use `3.10.5.fork.1`.
+Raise the first number that applies, judged by what someone who runs Seanime notices:
 
-The tag is the source of truth: release builds link it into `constants.Version`. The value in
-`internal/constants/constants.go` names builds from source, and the release commit sets it to
-the same version.
+| Raise | When |
+| --- | --- |
+| **major** | They have to act, or cannot go back: a data migration the previous version cannot read, a removed or renamed option in `config.toml`, a stricter default that stops a working setup, a change that breaks working extensions or plugins, or a package, file or service that is renamed or dropped |
+| **minor** | Something is new and nothing breaks: features, settings, additions for extensions, an upstream sync |
+| **patch** | Only fixes, security fixes and dependency updates included |
+
+- **Release candidates** are `X.Y.Z-rc.N`. They rank below `X.Y.Z`, so whoever tries one is
+  offered the final release. They are GitHub pre-releases, which the updater never offers and
+  which do not move the image's `latest` tag. Pacman packages write them as `4.1.0rc1`,
+  because pacman ranks `4.1.0.rc.1` above `4.1.0`. No other suffix is accepted.
+- Never reuse a number. If a published release is broken, publish the next patch.
+- Versions up to 3.10.2 were `X.Y.Z-fork.N`, where `X.Y.Z` was upstream's. All of them rank
+  below 4.0.0.
+
+`internal/constants/constants.go` defines both versions, and nothing else does.
+`packaging/release/version.sh` changes them and keeps `CHANGELOG.md` in step. CI fails when the
+two disagree, and the release workflow also compares the tag.
+
+### The upstream version
+
+Raise `UpstreamVersion` (`version.sh upstream X.Y.Z`) once everything up to that release is
+merged or cherry-picked; what was left out belongs in the changelog. These use it instead of
+the fork's version:
+
+| Where | Why |
+| --- | --- |
+| `semverConstraint` of extensions, `$app.getVersion` for plugins | They are written against upstream's releases. `<4` means upstream's 4, not ours |
+| Nakama hosts and peers, the rooms service | They insist on equal versions, the messages are upstream's, and so is the service. A change to these messages in the fork alone needs a protocol version of its own |
+
+The updater, the migrations in `internal/core/migrations.go`, the packages, and the headers
+sent to the metadata and debrid services use the fork's version. A migration or tour picked from
+upstream therefore needs the fork version that ships it, not upstream's number.
 
 ## Updates
 
-The server asks GitHub for the latest published release of this repository. Drafts are never
-offered. *Update now* and `--update` download the platform's archive, compare it with the
+The server asks GitHub for the latest published release of this repository. Drafts and
+pre-releases are never offered. *Update now* and `--update` download the platform's archive, compare it with the
 SHA-256 GitHub publishes for it, and replace the executable.
 
 That is only right where nothing else owns the file. Elsewhere the updater stops before it

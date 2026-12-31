@@ -56,10 +56,12 @@ type (
 		// This is used to quickly determine if an extension is built-in or not and to reload them
 		builtinExtensions *result.Map[string, *builtinExtension]
 
+		// Guarded by updateDataMu. The slice is replaced, never changed in place.
 		updateData   []UpdateData
 		updateDataMu sync.Mutex
 
-		// Called when the external extensions are loaded for the first time
+		// Called when the external extensions are loaded. Only the first call has an effect.
+		// Never reassigned, so it can be read without a lock.
 		firstExternalExtensionLoadedFunc context.CancelFunc
 
 		loadOnlyType atomic.Value
@@ -167,23 +169,17 @@ func NewRepository(opts *NewRepositoryOptions) *Repository {
 
 	// Fetch extension updates at launch and every 12 hours
 	go func(firstExtensionLoadedCtx context.Context) {
-		defer util.HandlePanicInModuleThen("extension_repo/fetchExtensionUpdates", func() {
-			ret.firstExternalExtensionLoadedFunc = nil
-		})
+		defer util.HandlePanicInModuleThen("extension_repo/fetchExtensionUpdates", func() {})
+
+		// Block until the first external extensions are loaded
+		<-firstExtensionLoadedCtx.Done()
+
 		for {
-			if ret.firstExternalExtensionLoadedFunc != nil {
-				// Block until the first external extensions are loaded
-				select {
-				case <-firstExtensionLoadedCtx.Done():
-				}
-			}
-
-			ret.firstExternalExtensionLoadedFunc = nil
-
-			ret.updateData = ret.checkForUpdates()
-			if len(ret.updateData) > 0 {
+			updates := ret.checkForUpdates()
+			ret.setUpdateData(updates)
+			if len(updates) > 0 {
 				// Signal the frontend that there are updates available
-				ret.wsEventManager.SendEvent(events.ExtensionUpdatesFound, ret.updateData)
+				ret.wsEventManager.SendEvent(events.ExtensionUpdatesFound, updates)
 			}
 			time.Sleep(12 * time.Hour)
 		}
@@ -240,19 +236,27 @@ func (r *Repository) GetAllExtensions(withUpdates bool) (ret *AllExtensions) {
 	}
 
 	// Send the update data to the frontend if there are any updates
-	if len(r.updateData) > 0 {
-		ret.HasUpdate = r.updateData
+	if updates := r.GetUpdateData(); len(updates) > 0 {
+		ret.HasUpdate = updates
 	}
 
 	if withUpdates {
 		ret.HasUpdate = r.checkForUpdates()
-		r.updateData = ret.HasUpdate
+		r.setUpdateData(ret.HasUpdate)
 	}
 	return
 }
 
 func (r *Repository) GetUpdateData() (ret []UpdateData) {
+	r.updateDataMu.Lock()
+	defer r.updateDataMu.Unlock()
 	return r.updateData
+}
+
+func (r *Repository) setUpdateData(updates []UpdateData) {
+	r.updateDataMu.Lock()
+	defer r.updateDataMu.Unlock()
+	r.updateData = updates
 }
 
 func (r *Repository) ListExtensionData() (ret []*extension.Extension) {

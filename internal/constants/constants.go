@@ -8,13 +8,17 @@ import (
 // Build identity. Release builds overwrite both at link time with the pushed tag and the
 // commit time (-ldflags -X, see packaging/release/build.sh); a plain go build keeps these.
 // They are variables because -X cannot set a constant. The packaging scripts read the
-// Version line from this file, so keep it first and in this shape.
+// Version line from this file, so keep it first and in this shape. Change it with
+// packaging/release/version.sh, which keeps CHANGELOG.md in step.
 var (
-	Version   = "3.10.2-fork.2"
+	Version   = "4.0.0"
 	BuildTime = "unknown"
 )
 
 const (
+	// UpstreamVersion is the upstream release this fork is synced to. Extensions, plugins and
+	// Nakama peers are written against upstream, so they get this one instead of Version.
+	UpstreamVersion      = "3.10.5"
 	VersionName          = "Saisei"
 	GcTime               = time.Minute * 30
 	ConfigFileName       = "config.toml"

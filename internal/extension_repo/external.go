@@ -826,12 +826,13 @@ func (r *Repository) loadExternalExtension(filePath string) {
 
 	if ext.SemverConstraint != "" {
 		c, err := semver.NewConstraint(ext.SemverConstraint)
-		v, _ := semver.NewVersion(constants.Version)
+		// Extensions are written against upstream, so its version numbers are the ones meant.
+		v, _ := semver.NewVersion(constants.UpstreamVersion)
 		if err == nil {
-			if !c.Check(v) && v.Prerelease() == "" {
+			if !c.Check(v) {
 				r.invalidExtensions.Set(invalidExtensionID, &extension.InvalidExtension{
 					ID:        invalidExtensionID,
-					Reason:    fmt.Sprintf("Incompatible with this version of Seanime (%s): %s", constants.Version, ext.SemverConstraint),
+					Reason:    fmt.Sprintf("Incompatible with this version of Seanime (based on %s): %s", constants.UpstreamVersion, ext.SemverConstraint),
 					Path:      filePath,
 					Code:      extension.InvalidExtensionSemverConstraintError,
 					Extension: *ext,

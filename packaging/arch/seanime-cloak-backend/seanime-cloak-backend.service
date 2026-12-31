@@ -7,7 +7,7 @@
 # 127.0.0.1:47541, which is what Seanime's [stealth] url defaults to.
 
 [Unit]
-Description=Seanime stealth gateway (Camoufox + curl_cffi)
+Description=Seanime stealth gateway (Camoucat + curl_cffi)
 Documentation=file:///usr/share/doc/seanime-cloak-backend/README.md
 After=network-online.target
 Wants=network-online.target
@@ -16,11 +16,13 @@ Before=seanime.service
 [Service]
 Type=simple
 EnvironmentFile=-%h/.config/seanime/cloak-backend.env
-# Downloads the Camoufox browser into ~/.cache/camoufox on first start only.
-ExecStartPre=/opt/seanime-cloak-backend/bin/python -c "from camoufox.pkgman import camoufox_path; camoufox_path()"
+# Downloads the Camoucat browser when the build this version needs is missing: on the first
+# start, and after an update that needs a newer one. It goes to ~/.cache/camoucat, or to
+# ~/.cache/camoufox where that exists from before the browser was renamed.
+ExecStartPre=/opt/seanime-cloak-backend/bin/python -c "from camoucat.pkgman import camoucat_path; camoucat_path()"
 ExecStart=/usr/bin/cloak-backend
-# The first start downloads the browser (several hundred MB).
-TimeoutStartSec=15min
+# The download is 1.3 GB and starts over when it is cut off.
+TimeoutStartSec=60min
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal

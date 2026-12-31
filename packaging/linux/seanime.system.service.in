@@ -69,8 +69,10 @@ UMask=0077
 
 # The data directory holds the database, logs, cache, extensions and assets.
 ReadWritePaths=@DATADIR@
-# Add one line per media root the server must write to (downloads, library), e.g.:
-# ReadWritePaths=/srv/media
+# Media roots the server must write to (downloads, library) go in a drop-in, because an
+# update replaces this file. `sudo systemctl edit seanime`, then one line per root:
+#   [Service]
+#   ReadWritePaths=/srv/media
 
 [Install]
 WantedBy=multi-user.target

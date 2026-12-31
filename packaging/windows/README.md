@@ -42,7 +42,7 @@ pnpm run build:installer
 Or invoke the compiler directly (lets you pass the real version):
 
 ```bash
-iscc /DAppVersion=3.8.7 packaging\windows\seanime.iss
+iscc /DAppVersion=4.0.0 packaging\windows\seanime.iss
 ```
 
 The result is written to `dist\seanime-setup-<version>.exe`.
@@ -63,6 +63,6 @@ The result is written to `dist\seanime-setup-<version>.exe`.
 ## Silent install / uninstall
 
 ```bash
-seanime-setup-3.8.7.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+seanime-setup-4.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 "%LOCALAPPDATA%\Programs\Seanime\unins000.exe" /VERYSILENT
 ```
