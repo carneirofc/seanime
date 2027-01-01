@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🐛 tray: Quitting from the tray menu writes the last lines to the log file. A server without a D-Bus session no longer crashes when it stops after a failed self-update.
 - 🐛 extensions: A regular expression in an extension or plugin that runs longer than 5 seconds is stopped with an error (`RangeError`) instead of hanging the extension.
 - 🦺 deps: The Go modules and web packages are updated, except a few that are held back on purpose.
 - 📦 arch: The stealth gateway package runs the Camoucat browser, the new name of Camoufox. The first start after this update downloads the new build, 1.3 GB, and Seanime waits for it when both are started together. To avoid the wait, run `/opt/seanime-cloak-backend/bin/python -m camoucat fetch` before you restart the services. The old browser stays in `~/.cache/camoufox`; `camoucat remove --select`, run the same way, deletes a single build.

@@ -8,6 +8,8 @@ import (
 	"fyne.io/systray"
 	"github.com/cli/browser"
 	"github.com/rs/zerolog/log"
+	"os"
+	"runtime"
 	"seanime/internal/constants"
 	"seanime/internal/core"
 	"seanime/internal/handlers"
@@ -18,10 +20,25 @@ import (
 // runSystray runs the system tray. It blocks until systray.Quit() is called.
 // The app loop is started from within onReady so it runs alongside the tray.
 func runSystray(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdater *updater.SelfUpdater) {
-	onExit := func() {}
+	runTray(app, func() { startAppLoop(webFS, app, flags, selfupdater) })
+}
 
+// runTray shows the tray while appLoop runs.
+func runTray(app *core.App, appLoop func()) {
 	// Blocks until systray.Quit() is called
-	systray.Run(onReady(webFS, app, flags, selfupdater), onExit)
+	systray.Run(onReady(app, appLoop), func() { onExit(app) })
+}
+
+// onExit writes the end of the log to the file, which is otherwise only written every few seconds.
+func onExit(app *core.App) {
+	log.Trace().Msg("systray: Quit system tray")
+	if app.OnFlushLogs != nil {
+		app.OnFlushLogs()
+	}
+	if runtime.GOOS == "linux" {
+		// The library would now close its D-Bus connection, and panics if there is none.
+		os.Exit(0)
+	}
 }
 
 func addQuitItem() {
@@ -32,11 +49,10 @@ func addQuitItem() {
 		<-mQuit.ClickedCh
 		log.Trace().Msg("systray: Quitting system tray")
 		systray.Quit()
-		log.Trace().Msg("systray: Quit system tray")
 	}()
 }
 
-func onReady(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdater *updater.SelfUpdater) func() {
+func onReady(app *core.App, appLoop func()) func() {
 	return func() {
 		buildTime := constants.BuildTime
 		if buildTime == "" {
@@ -64,7 +80,7 @@ func onReady(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdate
 			// Close the systray when the app exits
 			defer systray.Quit()
 
-			startAppLoop(webFS, app, flags, selfupdater)
+			appLoop()
 		}()
 
 		go func() {
