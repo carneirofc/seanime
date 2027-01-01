@@ -48,19 +48,23 @@ func TestTrayProcess(t *testing.T) {
 	})
 }
 
-// trayCommand prepares a process that shows the tray on the given bus.
-func trayCommand(t *testing.T, bus string) (cmd *exec.Cmd, logPath string) {
+// trayCommand prepares a process that shows the tray on the given bus. Its opener writes the
+// URL to openedPath and then hangs, like one that runs the browser in the foreground.
+func trayCommand(t *testing.T, bus string) (cmd *exec.Cmd, logPath, openedPath string) {
 	t.Helper()
 	dir := t.TempDir()
 	logPath = filepath.Join(dir, "seanime.log")
+	openedPath = filepath.Join(dir, "opened")
+	opener := "#!/bin/sh\necho \"$1\" >>'" + openedPath + "'\nexec /bin/sleep 5\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "xdg-open"), []byte(opener), 0700))
 
 	cmd = exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestTrayProcess$")
 	cmd.Env = append(os.Environ(), trayLogEnv+"="+logPath, "DBUS_SESSION_BUS_ADDRESS="+bus, "PATH="+dir)
-	return cmd, logPath
+	return cmd, logPath, openedPath
 }
 
 func TestTrayEndsCleanlyWithoutSessionBus(t *testing.T) {
-	cmd, logPath := trayCommand(t, "unix:path=/nonexistent/bus")
+	cmd, logPath, _ := trayCommand(t, "unix:path=/nonexistent/bus")
 	cmd.Env = append(cmd.Env, trayLoopEnv+"=return")
 
 	out, err := cmd.CombinedOutput()
@@ -89,7 +93,7 @@ func TestTrayOnSessionBus(t *testing.T) {
 	require.NoError(t, err)
 	bus = strings.TrimSpace(bus)
 
-	cmd, logPath := trayCommand(t, bus)
+	cmd, logPath, openedPath := trayCommand(t, bus)
 	require.NoError(t, cmd.Start())
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
 
@@ -112,16 +116,28 @@ func TestTrayOnSessionBus(t *testing.T) {
 	id, err := property("Id")
 	require.NoError(t, err, id)
 	require.Contains(t, id, `string "Seanime"`)
+	isMenu, err := property("ItemIsMenu")
+	require.NoError(t, err, isMenu)
+	require.Contains(t, isMenu, "boolean false")
+
+	// The opener is still running when Activate has to answer.
+	out, err := send("/StatusNotifierItem", "org.kde.StatusNotifierItem.Activate", "int32:0", "int32:0")
+	require.NoError(t, err, out)
+	require.Eventually(t, func() bool {
+		opened, _ := os.ReadFile(openedPath)
+		return string(opened) == "http://127.0.0.1:43997\n"
+	}, 5*time.Second, 20*time.Millisecond, "a click did not open the web interface")
 
 	menu, err := send("/StatusNotifierItem/menu", "com.canonical.dbusmenu.GetLayout",
 		"int32:0", "int32:-1", "array:string:")
 	require.NoError(t, err, menu)
+	require.Contains(t, menu, `"Open Seanime"`)
 
 	// Every item starts with its number, and its label follows.
 	beforeQuit, _, found := strings.Cut(menu, `"Quit Seanime"`)
 	require.True(t, found, menu)
 	quitID := strings.Fields(beforeQuit[strings.LastIndex(beforeQuit, "struct {"):])[3]
-	out, err := send("/StatusNotifierItem/menu", "com.canonical.dbusmenu.Event",
+	out, err = send("/StatusNotifierItem/menu", "com.canonical.dbusmenu.Event",
 		"int32:"+quitID, "string:clicked", "variant:string:", "uint32:0")
 	require.NoError(t, err, out)
 	require.NoError(t, cmd.Wait())

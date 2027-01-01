@@ -60,7 +60,7 @@ if [ "$rc" -eq 0 ]; then
 fi
 
 # Open the UI once the server answers. Without curl or wget there is nothing to wait
-# on, and the tray's "Open web interface" item is the way in.
+# on, and the tray's "Open Seanime" item is the way in.
 if [ "$rc" -ne 2 ]; then
 	(
 		i=0

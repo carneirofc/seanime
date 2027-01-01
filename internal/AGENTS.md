@@ -18,7 +18,11 @@ entrypoints, and how backend changes flow to the frontend.
 - `main.go` embeds `internal/icon/logo.png` and calls `internal/server.StartServer`; `WebFS`
   comes from `webfs_embed.go` (`//go:embed all:web`) or, with the `noembedweb` tag,
   `webfs_noembed.go` (empty, API-only).
-- OS-specific server entrypoints in `internal/server/server_{unix,windows}.go`.
+- OS-specific server entrypoints in `internal/server/server_{linux,windows,darwin}.go`; the
+  `nosystray` variants have no tray.
+- The tray (`server_systray.go`) is shared by Linux and Windows. Its title is the
+  StatusNotifierItem `Id` under which Plasma stores the icon's visibility, so it carries no
+  version. `server_linux_test.go` tests it on a private bus and needs `dbus-daemon` and `dbus-send`.
 - Flags parsed in `internal/core/app.go`; config and logging in `internal/core/config.go` and `internal/util/`.
 
 ### Updater source

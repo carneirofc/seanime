@@ -29,6 +29,10 @@ func runTray(app *core.App, appLoop func()) {
 	// before. The title is also the Id under which Plasma remembers whether to show the icon:
 	// it must not change between releases. Windows has no title.
 	systray.SetTitle("Seanime")
+	if runtime.GOOS == "linux" {
+		// On Windows a left click opens the menu.
+		systray.SetOnTapped(func() { openWebInterface(app) })
+	}
 
 	// Blocks until systray.Quit() is called
 	systray.Run(onReady(app, appLoop), func() { onExit(app) })
@@ -44,6 +48,16 @@ func onExit(app *core.App) {
 		// The library would now close its D-Bus connection, and panics if there is none.
 		os.Exit(0)
 	}
+}
+
+// openWebInterface does not wait for the browser: the desktop waits for the answer to a click,
+// and some openers only return when the browser is closed.
+func openWebInterface(app *core.App) {
+	go func() {
+		if err := browser.OpenURL(app.Config.GetServerURI("127.0.0.1")); err != nil {
+			log.Warn().Err(err).Msg("systray: Could not open the web interface")
+		}
+	}()
 }
 
 func addQuitItem() {
@@ -73,7 +87,7 @@ func onReady(app *core.App, appLoop func()) func() {
 		mVersionInfo.Disable()
 		mBuildInfo := systray.AddMenuItem("Build: "+buildTime, "Build time")
 		mBuildInfo.Disable()
-		mWeb := systray.AddMenuItem(app.Config.GetServerURI("127.0.0.1"), "Open web interface")
+		mWeb := systray.AddMenuItem("Open Seanime", "Open web interface")
 		mOpenLibrary := systray.AddMenuItem("Open Anime Library", "Open anime library")
 		mOpenDataDir := systray.AddMenuItem("Open Data Directory", "Open data directory")
 		mOpenLogsDir := systray.AddMenuItem("Open Log Directory", "Open log directory")
@@ -91,7 +105,7 @@ func onReady(app *core.App, appLoop func()) func() {
 			for {
 				select {
 				case <-mWeb.ClickedCh:
-					_ = browser.OpenURL(app.Config.GetServerURI("127.0.0.1"))
+					openWebInterface(app)
 				case <-mOpenLibrary.ClickedCh:
 					handlers.OpenDirInExplorer(app.LibraryDir)
 				case <-mOpenDataDir.ClickedCh:
