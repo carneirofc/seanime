@@ -109,8 +109,8 @@ the server's own default means the install location and your library are indepen
 
 ## The launcher
 
-The menu entry runs `seanime-launch`, not `seanime`: the server is headless, so a bare
-`Exec=seanime` would look like nothing happened. With no arguments it:
+The menu entry runs `seanime-launch`, not `seanime`: the server opens no window, only a tray
+icon, so a bare `Exec=seanime` would look like nothing happened. With no arguments it:
 
 1. opens the existing tab if a server already answers;
 2. otherwise starts one (`systemctl --user start` under `--systemd`, else `setsid`, so it
@@ -119,8 +119,9 @@ The menu entry runs `seanime-launch`, not `seanime`: the server is headless, so 
 4. opens the URL with `xdg-open`.
 
 Other modes: `--terminal`, `--remote`, `--stop`, `--status`, `--url`, `--help`.
-Closing the browser does not stop the server; use the menu's "Stop the server" action,
-`seanime-launch --stop`, or `systemctl --user stop seanime`.
+Closing the browser does not stop the server; use "Quit Seanime" in the tray icon's menu, the
+menu entry's "Stop the server" action, `seanime-launch --stop`, or
+`systemctl --user stop seanime`. A left click on the tray icon opens the web interface.
 
 ### Settings — `launcher.env`
 
