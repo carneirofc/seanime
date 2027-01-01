@@ -109,6 +109,10 @@ func TestTrayOnSessionBus(t *testing.T) {
 		return err == nil
 	}, 10*time.Second, 50*time.Millisecond, "the tray did not register")
 
+	id, err := property("Id")
+	require.NoError(t, err, id)
+	require.Contains(t, id, `string "Seanime"`)
+
 	menu, err := send("/StatusNotifierItem/menu", "com.canonical.dbusmenu.GetLayout",
 		"int32:0", "int32:-1", "array:string:")
 	require.NoError(t, err, menu)

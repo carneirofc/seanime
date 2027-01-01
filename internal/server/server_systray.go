@@ -25,6 +25,11 @@ func runSystray(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupd
 
 // runTray shows the tray while appLoop runs.
 func runTray(app *core.App, appLoop func()) {
+	// Linux registers the icon while onReady is still running, so what it registers is set
+	// before. The title is also the Id under which Plasma remembers whether to show the icon:
+	// it must not change between releases. Windows has no title.
+	systray.SetTitle("Seanime")
+
 	// Blocks until systray.Quit() is called
 	systray.Run(onReady(app, appLoop), func() { onExit(app) })
 }
@@ -60,7 +65,6 @@ func onReady(app *core.App, appLoop func()) func() {
 		}
 
 		systray.SetTemplateIcon(icon.Data, icon.Data)
-		systray.SetTitle(fmt.Sprintf("Seanime v%s", constants.Version))
 		systray.SetTooltip(fmt.Sprintf("Seanime v%s | Build %s", constants.Version, buildTime))
 		log.Trace().Msg("systray: App is ready")
 
