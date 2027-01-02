@@ -185,7 +185,7 @@ export const SimpleDropzone = React.forwardRef<HTMLInputElement, SimpleDropzoneP
     }, [files])
 
     React.useEffect(() => () => {
-        files.forEach((file: any) => URL.revokeObjectURL(file.preview))
+        files.forEach((file: any) => { URL.revokeObjectURL(file.preview) })
     }, [files])
 
     const {
@@ -344,6 +344,7 @@ export const SimpleDropzone = React.forwardRef<HTMLInputElement, SimpleDropzoneP
                                 <p className={cn(SimpleDropzoneAnatomy.listItemSize(), listItemSizeClass)}>{humanFileSize(file.size)}</p>
                             </div>
                             <IconButton
+                                aria-label={`Remove ${file.name}`}
                                 size="xs"
                                 intent="gray-basic"
                                 icon={

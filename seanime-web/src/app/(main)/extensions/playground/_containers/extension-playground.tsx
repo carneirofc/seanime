@@ -387,6 +387,7 @@ export function ExtensionPlayground(props: ExtensionPlaygroundProps) {
                                                 <pre className="h-full whitespace-pre-wrap break-all">
                                                     {response?.logs?.split("\n")?.filter(l => l.trim() !== "").map((l, i) => (
                                                         <p
+                                                            // biome-ignore lint/suspicious/noArrayIndexKey: log lines can repeat and have no ID
                                                             key={i}
                                                             className={cn(
                                                                 "w-full hover:bg-gray-800 hover:text-white text-sm py-1 px-2 tracking-wide leading-6",
@@ -795,6 +796,7 @@ export function ExtensionPlayground(props: ExtensionPlaygroundProps) {
                                                 <div className="flex items-center gap-2 justify-between mb-2">
                                                     <p className="font-semibold">Output</p>
                                                     <IconButton
+                                                        aria-label="Copy output"
                                                         intent="gray-subtle" size="sm" onClick={() => {
                                                         if (response?.value) {
                                                             copyToClipboard(response?.value || "")
@@ -810,6 +812,7 @@ export function ExtensionPlayground(props: ExtensionPlaygroundProps) {
                                                     <pre className="text-sm text-white h-full break-all max-w-full">
                                                         {response?.value?.split("\n").map((l, i) => (
                                                             <p
+                                                                // biome-ignore lint/suspicious/noArrayIndexKey: output lines can repeat and have no ID
                                                                 key={i}
                                                                 className={cn(
                                                                     "w-full px-2 py-[.15rem] text-[.8rem] tracking-wider break-all",

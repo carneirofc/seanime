@@ -83,6 +83,7 @@ export function OfflineChapterList(props: OfflineChapterListProps) {
                 return (
                     <div className="flex justify-end gap-2 items-center w-full">
                         <IconButton
+                            aria-label="Read chapter"
                             intent="gray-subtle"
                             size="md"
                             onClick={() => {

@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🐛 search: The title and all filters are kept in the address, so they survive a reload and Back, and a link such as `/search?title=frieren` works.
+- 🐛 settings: The open tab is kept in the address and survives a reload.
+- 🐛 ui: A link to an anime or manga that does not exist or cannot be loaded says so, with Retry when loading failed, instead of showing a raw error or going to the home page. This includes `/medialinks` without an ID.
+- 🐛 ui: A page that crashes shows a readable message and a way home, with the technical details collapsed. Invalid parameters in the address no longer crash a page.
+- 🐛 offline: Reloading a page in offline mode stays on it.
+- 🐛 ui: The "page not found" screen no longer says "Connecting..." forever.
+- 🐛 docs: `/docs` is no longer blank on the first visit after the server starts. It shows when it is loading or failed, and lists only endpoints.
+- ✨ web: Icon buttons, collapsed sidebar links, media cards, player controls and pagination have a name for screen readers, and icon buttons show it on hover.
+- 🐛 web: Dropdowns are announced by their label instead of an internal field name or "Select", and form fields under a plain label have a name.
+- 🐛 web: Keyboard focus is visible in the sidebar, menus, tabs, dropdowns, media cards and player controls, and tabs such as those on Discover can be reached with the keyboard.
+- 💄 web: Tabs, dropdowns and accordions show the pointer cursor.
+- 💄 web: On phones the settings tabs are one scrolling row, the Auto Downloader tabs fit on one row, the Custom sources and Torrent list headers no longer run off or squeeze, and help texts no longer break inside words.
+- 🐛 extensions: An extension icon that fails to load is replaced by the first letter of its name, and by a neutral icon in the plugin tray.
+- 🐛 plugins: The icon of a tray plugin is no longer recreated each time its tray updates, which also retried an icon that had failed to load.
+- 🐛 settings: The Local Anime Library settings show the disk usage of the library folders again instead of an "Unknown error" popup. It needs the `filesystem` capability.
+- 🐛 extensions: The settings say which default torrent, auto downloader or manga provider is missing, and whether it is uninstalled, disabled or broken, instead of showing an empty field. Torrent searches use the first main provider meanwhile, no longer a random one, and the log names both.
+- 🐛 manga: Opening the library while an extension is disabled no longer replaces the saved source of its series. Online streaming keeps its chosen provider too.
+- 🐛 players: With a data directory moved from Windows, mpv and VLC use the defaults of the system instead of `\\.\pipe\…` and `C:\…`.
+- 🐛 web: An error without a message names the request and its status instead of "Unknown error".
+- 🐛 extensions: An extension with settings is no longer reported as having an update when its code is the same as the source's. The check compared the code after the settings had been filled in.
+- 🦺 security: The code of an extension, as shown in the code editor and returned by the API, no longer contains the values of its settings, which can be passwords. Saving in the editor wrote them into the extension's file. If you edited the code of an extension that has settings, reload it from its source to get the placeholders back.
+- 👷 ci: The test that compares the route annotations with the registered routes no longer uses the deprecated `parser.ParseDir`.
+- 👷 ci: The Biome errors in the web files changed since the last merge to `main` are fixed, or ignored on the line with the reason.
 - 🐛 tray: Quitting from the tray menu writes the last lines to the log file. A server without a D-Bus session no longer crashes when it stops after a failed self-update.
 - 🐛 tray: KDE Plasma remembers across updates whether the tray icon is shown or hidden. Its identifier contained the version. The choice has to be made once more after this update.
 - ✨ tray: On Linux a left click on the tray icon opens the web interface, and a right click still opens the menu. The menu entry is called "Open Seanime" instead of showing the address.

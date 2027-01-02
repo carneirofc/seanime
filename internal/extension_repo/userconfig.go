@@ -18,7 +18,8 @@ var (
 	ErrIncompatibleUserConfig = fmt.Errorf("extension: user config is incompatible")
 )
 
-// loadUserConfig loads the user config for the given extension by getting it from the cache and modifying the payload.
+// loadUserConfig loads the user config for the given extension by getting it from the cache.
+// The payload keeps its placeholders, see payloadWithUserConfig.
 // This should be called before loading the extension.
 // If the user config is absent OR the current user config is outdated, it will return an error.
 // When an error is returned, the extension will not be loaded and the user will be prompted to update the extension on the frontend.
@@ -56,27 +57,39 @@ func (r *Repository) loadUserConfig(ext *extension.Extension) (err error) {
 	ext.SavedUserConfig.Version = ext.UserConfig.Version
 
 	if found {
-		// Replace the placeholders in the payload with the saved values
+		// Use the default values for the fields that weren't saved
 		for _, field := range ext.UserConfig.Fields {
 			savedValue, found := savedConfig.Values[field.Name]
 			if !found {
-				ext.Payload = strings.ReplaceAll(ext.Payload, fmt.Sprintf("{{%s}}", field.Name), field.Default)
 				ext.SavedUserConfig.Values[field.Name] = field.Default // Update saved config
 			} else {
-				ext.Payload = strings.ReplaceAll(ext.Payload, fmt.Sprintf("{{%s}}", field.Name), savedValue)
 				ext.SavedUserConfig.Values[field.Name] = savedValue // Update saved config
 			}
 		}
 		return nil
 	} else {
-		// If the user config is missing but isn't required, replace the placeholders with the default values
+		// If the user config is missing but isn't required, use the default values
 		for _, field := range ext.UserConfig.Fields {
-			ext.Payload = strings.ReplaceAll(ext.Payload, fmt.Sprintf("{{%s}}", field.Name), field.Default)
 			ext.SavedUserConfig.Values[field.Name] = field.Default // Update saved config
 		}
 	}
 
 	return nil
+}
+
+// payloadWithUserConfig returns the payload with its placeholders replaced by the loaded user config.
+// The result can contain passwords. Only run it: ext.Payload is what is compared with the source and shown to clients.
+func payloadWithUserConfig(ext *extension.Extension) string {
+	payload := ext.Payload
+	if ext.UserConfig == nil || ext.SavedUserConfig == nil {
+		return payload
+	}
+	for _, field := range ext.UserConfig.Fields {
+		if value, found := ext.SavedUserConfig.Values[field.Name]; found {
+			payload = strings.ReplaceAll(payload, fmt.Sprintf("{{%s}}", field.Name), value)
+		}
+	}
+	return payload
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

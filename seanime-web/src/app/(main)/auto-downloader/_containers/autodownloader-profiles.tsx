@@ -141,6 +141,7 @@ function ProfileItem({ profile, onEdit }: { profile: Anime_AutoDownloaderProfile
                         Edit
                     </Button>
                     <IconButton
+                        aria-label="Delete profile"
                         intent="alert-basic"
                         size="sm"
                         icon={<BiTrash />}

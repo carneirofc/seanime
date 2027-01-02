@@ -258,6 +258,7 @@ export function PluginDebugWindow({
                     <Tooltip
                         trigger={<div>
                             <IconButton
+                                aria-label="Copy"
                                 intent="gray-basic"
                                 size="sm"
                                 icon={<LuClipboard className="size-4" />}
@@ -269,6 +270,7 @@ export function PluginDebugWindow({
                     <Tooltip
                         trigger={<div>
                             <IconButton
+                                aria-label="Clear"
                                 intent="gray-basic"
                                 size="sm"
                                 icon={<LuTrash2 className="size-4" />}
@@ -280,6 +282,7 @@ export function PluginDebugWindow({
                     <Tooltip
                         trigger={<div>
                             <IconButton
+                                aria-label="Close"
                                 intent="gray-basic"
                                 size="sm"
                                 icon={<LuX className="size-4" />}

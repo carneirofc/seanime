@@ -2,6 +2,7 @@ import { cva, VariantProps } from "class-variance-authority"
 import * as React from "react"
 import { Button, ButtonProps } from "."
 import { cn, defineStyleAnatomy } from "../core/styling"
+import { TooltipTriggerContext } from "../tooltip"
 
 /* -------------------------------------------------------------------------------------------------
  * Anatomy
@@ -32,6 +33,11 @@ export const IconButtonAnatomy = defineStyleAnatomy({
 export type IconButtonProps = Omit<ButtonProps, "leftIcon" | "rightIcon" | "iconSpacing" | "iconClass" | "children"> &
     VariantProps<typeof IconButtonAnatomy.root> & {
     icon?: React.ReactNode
+    /**
+     * What the button does. An icon says nothing to a screen reader.
+     * Also shown on hover, unless the button is inside a Tooltip or has its own `title`.
+     */
+    "aria-label": string
 }
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>((props, ref) => {
@@ -44,6 +50,8 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>((
         ...rest
     } = props
 
+    const hasTooltip = React.useContext(TooltipTriggerContext)
+
     return (
         <Button
             className={cn(
@@ -52,6 +60,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>((
             )}
             loading={loading}
             iconSpacing="0"
+            title={hasTooltip ? undefined : props["aria-label"]}
             {...rest}
             ref={ref}
         >

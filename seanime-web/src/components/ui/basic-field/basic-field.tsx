@@ -15,7 +15,7 @@ export const BasicFieldAnatomy = defineStyleAnatomy({
     fieldAsterisk: cva("UI-BasicField__fieldAsterisk ml-1 text-red-500 text-sm"),
     fieldDetails: cva("UI-BasicField__fieldDetails"),
     field: cva("UI-BasicField__field relative w-full space-y-1"),
-    fieldHelpText: cva("UI-BasicField__fieldHelpText text-sm text-(--muted) break-all"),
+    fieldHelpText: cva("UI-BasicField__fieldHelpText text-sm text-(--muted) wrap-anywhere"),
     fieldErrorText: cva("UI-BasicField__fieldErrorText text-sm text-red-500"),
 })
 
@@ -116,6 +116,15 @@ export function extractBasicFieldProps<Props extends BasicFieldOptions>(props: P
             id: string
         }
     ]
+}
+
+/**
+ * `aria-label` for a control whose label may be hidden or missing. A label that is an element is
+ * left to its `for` attribute.
+ */
+export function getFieldAriaLabel(label: React.ReactNode, fallback?: string) {
+    if (typeof label === "string" && !!label) return label
+    return label ? undefined : fallback
 }
 
 /* -------------------------------------------------------------------------------------------------

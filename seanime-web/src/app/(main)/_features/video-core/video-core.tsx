@@ -1905,11 +1905,12 @@ function FloatingButtons(props: { part: "video" | "loading", onTerminateStream: 
     const fullscreenManager = useAtomValue(vc_fullscreenManager)
 
     if (fullscreen && part === "video") return null
-    const Content = () => (
+    const content = (
         <>
             {fullscreen ? (
                 <>
                     <IconButton
+                        aria-label="Exit fullscreen"
                         data-vc-element="floating-button-exit-fullscreen"
                         data-vc-for={part}
                         icon={<FiMinimize2 className="text-2xl" />}
@@ -1924,6 +1925,7 @@ function FloatingButtons(props: { part: "video" | "loading", onTerminateStream: 
                 <>
                     {!isMiniPlayer && <>
                         <IconButton
+                            aria-label="Minimize player"
                             data-vc-element="floating-button-miniplayer"
                             data-vc-for={part}
                             icon={<FiMinimize2 className="text-2xl" />}
@@ -1939,6 +1941,7 @@ function FloatingButtons(props: { part: "video" | "loading", onTerminateStream: 
 
                     {isMiniPlayer && <>
                         <IconButton
+                            aria-label="Expand player"
                             data-vc-element="floating-button-expand"
                             data-vc-for={part}
                             type="button"
@@ -1954,6 +1957,7 @@ function FloatingButtons(props: { part: "video" | "loading", onTerminateStream: 
                             }}
                         />
                         <IconButton
+                            aria-label="Close player"
                             data-vc-element="floating-button-terminate"
                             data-vc-for={part}
                             type="button"
@@ -1984,10 +1988,10 @@ function FloatingButtons(props: { part: "video" | "loading", onTerminateStream: 
                     isMiniPlayer && "top-0",
                 )}
             >
-                <Content />
+                {content}
             </div>
         )
     }
 
-    return <Content />
+    return content
 }

@@ -164,6 +164,7 @@ export const CommandInput = React.forwardRef<HTMLInputElement, CommandInputProps
                     size: "sm",
                     isDisabled: rest.disabled,
                 }), className)}
+                aria-label={rest.placeholder}
                 {...rest}
             />
         </div>

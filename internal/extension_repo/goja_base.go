@@ -40,10 +40,10 @@ func initializeProviderBase(
 	// if err != nil {
 	// 	return nil, err
 	// }
-	source := ext.Payload
+	source := payloadWithUserConfig(ext)
 	if language == extension.LanguageTypescript {
 		var err error
-		source, err = JSVMTypescriptToJS(ext.Payload)
+		source, err = JSVMTypescriptToJS(source)
 		if err != nil {
 			logger.Error().Err(err).Str("id", ext.ID).Msg("extensions: Failed to convert typescript")
 			return nil, err

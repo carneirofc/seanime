@@ -54,6 +54,7 @@ export function AdvancedSearchOptions() {
             <div data-advanced-search-options-header className="flex flex-col md:flex-row xl:flex-col gap-4 lg:gap-3">
                 <TitleInput />
                 <Select
+                    aria-label="Type"
                     className="w-full"
                     options={ADVANCED_SEARCH_TYPE}
                     value={params.type}
@@ -64,6 +65,7 @@ export function AdvancedSearchOptions() {
                 />
                 <Select
                     // label="Sorting"
+                    aria-label="Sorting"
                     leftAddon={
                         <FaSortAmountDown className={cn((params.sorting !== null && params.sorting?.[0] !== "SCORE_DESC") && "text-indigo-300 font-bold text-xl")} />}
                     className="w-full"
@@ -200,6 +202,7 @@ export function AdvancedSearchOptions() {
                     fieldLabelClass="hidden"
                 />}
                 <IconButton
+                    aria-label="Clear filters"
                     icon={<BiTrash />} intent={highlightTrash ? "alert" : "gray-subtle"} className="flex-none" onClick={() => {
                     setParams(prev => ({
                         ...prev,
@@ -226,9 +229,9 @@ export function AdvancedSearchOptions() {
 }
 
 function TitleInput() {
-    const [inputValue, setInputValue] = useState("")
-    const debouncedTitle = useDebounce(inputValue, 500)
     const [params, setParams] = useAtom(__advancedSearch_paramsAtom)
+    const [inputValue, setInputValue] = useState(params.title || "")
+    const debouncedTitle = useDebounce(inputValue, 500)
 
     const ref = React.useRef<HTMLInputElement | null>(null)
 

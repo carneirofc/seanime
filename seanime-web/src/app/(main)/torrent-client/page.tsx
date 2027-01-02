@@ -291,7 +291,7 @@ function Dashboard() {
 
     const perform = React.useCallback((payload: TorrentClientAction_Variables) => action.mutate(payload), [action])
     const performSelected = React.useCallback((actionName: string, value?: boolean) => {
-        selectedTorrents.forEach(torrent => perform({ hash: torrent.hash, action: actionName, dir: torrent.contentPath, value }))
+        selectedTorrents.forEach(torrent => { perform({ hash: torrent.hash, action: actionName, dir: torrent.contentPath, value }) })
     }, [perform, selectedTorrents])
 
     const removeDialog = useConfirmationDialog({
@@ -366,6 +366,7 @@ function Dashboard() {
                                 <div className="flex items-center gap-1">
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Resume"
                                             icon={<BiPlay />}
                                             intent="gray-subtle"
                                             disabled={!selected.size || !selectedTorrents.some(t => t.status === "paused" || t.status === "stopped") || action.isPending}
@@ -376,6 +377,7 @@ function Dashboard() {
                                     </Tooltip>
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Pause"
                                             icon={<BiPause />}
                                             intent="gray-subtle"
                                             disabled={!selected.size || selectedTorrents.every(t => t.status === "paused" || t.status === "stopped") || action.isPending}
@@ -391,6 +393,7 @@ function Dashboard() {
                                 <div className="flex items-center gap-1">
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Move up"
                                             icon={<FiChevronUp />}
                                             intent="gray-subtle"
                                             disabled={!single || torrents.length <= 1 || single.queueIndex === 0 || action.isPending}
@@ -401,6 +404,7 @@ function Dashboard() {
                                     </Tooltip>
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Move down"
                                             icon={<FiChevronDown />}
                                             intent="gray-subtle"
                                             disabled={!single || torrents.length <= 1 || single.queueIndex === torrents.length - 1 || action.isPending}
@@ -416,6 +420,7 @@ function Dashboard() {
                                 <div className="flex items-center gap-1">
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Force start"
                                             icon={<LuZap />}
                                             intent={selectedTorrents.some(t => t.forceStart) ? "primary-subtle" : "gray-subtle"}
                                             disabled={!selected.size || selectedTorrents.every(t => t.progress === 1) || action.isPending}
@@ -427,6 +432,7 @@ function Dashboard() {
                                     </Tooltip>
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Change save path"
                                             icon={<BiFolder />}
                                             intent="gray-subtle"
                                             disabled={!single || single.size === "0 B" || action.isPending}
@@ -441,6 +447,7 @@ function Dashboard() {
                                     </Tooltip>
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Recheck"
                                             icon={<BiRefresh />}
                                             intent="gray-subtle"
                                             disabled={!selected.size || selectedTorrents.every(t => t.size === "0 B") || action.isPending}
@@ -451,6 +458,7 @@ function Dashboard() {
                                     </Tooltip>
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Reannounce"
                                             icon={<LuRadioTower />}
                                             intent="gray-subtle"
                                             disabled={!selected.size || action.isPending}
@@ -464,7 +472,7 @@ function Dashboard() {
                                         onOpenChange={setLimitsOpen}
                                         trigger={
                                             <div>
-                                                <Tooltip trigger={<IconButton icon={<LuGauge />} intent="gray-subtle" />}>
+                                                <Tooltip trigger={<IconButton aria-label="Speed limits" icon={<LuGauge />} intent="gray-subtle" />}>
                                                     Speed limits
                                                 </Tooltip>
                                             </div>
@@ -494,6 +502,7 @@ function Dashboard() {
                                 <div className="flex items-center gap-1">
                                     <Tooltip
                                         trigger={<IconButton
+                                            aria-label="Remove"
                                             icon={<BiTrash />}
                                             intent="alert-subtle"
                                             disabled={!selected.size || action.isPending}
@@ -712,6 +721,7 @@ function Dashboard() {
                                 />
                                 {getVisiblePages(currentPage, totalPages).map((page, index) => (
                                     page === "ellipsis" ? (
+                                        // biome-ignore lint/suspicious/noArrayIndexKey: an ellipsis has no identity other than its position
                                         <PaginationEllipsis key={`ellipsis-${index}`} />
                                     ) : (
                                         <PaginationItem
@@ -990,6 +1000,7 @@ function Inspector(props: {
                     className="flex items-center justify-between gap-3 py-2 text-sm"
                 ><span className="break-all">{item}</span><Tooltip
                     trigger={<IconButton
+                        aria-label="Remove tracker"
                         icon={<BiTrash />}
                         size="xs"
                         intent="alert-subtle"
@@ -1006,6 +1017,7 @@ function Inspector(props: {
             <TabsContent value="peers" className="p-0">
                 <Table><TableHeader><TableRow><TableHead>Address</TableHead><TableHead>Client</TableHead></TableRow></TableHeader><TableBody>{details?.peers?.map(
                     (peer, index) =>
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the address of a peer can be empty
                         <TableRow key={`${peer.address}-${index}`}><TableCell>{peer.address || "Unknown"}</TableCell><TableCell>{peer.client || "Unknown"}</TableCell></TableRow>)}</TableBody></Table>
                 {!details?.peers?.length && <div className="p-8 text-center text-(--muted)">No connected peers.</div>}
             </TabsContent>

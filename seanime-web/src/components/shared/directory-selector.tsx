@@ -162,6 +162,7 @@ export const DirectorySelector = React.memo(React.forwardRef<HTMLInputElement, D
             >
                 <div className="flex gap-2 items-center">
                     <IconButton
+                        aria-label="Parent directory"
                         onClick={() => data?.basePath && setInput(data?.basePath)}
                         intent="gray-basic"
                         rounded

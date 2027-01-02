@@ -28,8 +28,8 @@ export default function Page() {
 
 
     React.useEffect(() => {
-        if (searchType) {
-            setPageType(searchType as any)
+        if (searchType === "anime" || searchType === "schedule" || searchType === "manga") {
+            setPageType(searchType)
         }
     }, [searchParams])
 

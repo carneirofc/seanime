@@ -98,6 +98,7 @@ export function GitTokensModal(props: GitTokensModalProps) {
                                     <p className="text-(--muted) text-sm">{t.maskedToken}</p>
                                 </div>
                                 <IconButton
+                                    aria-label={`Remove token for ${t.repository}`}
                                     icon={<BiTrash />}
                                     intent="alert-subtle"
                                     size="sm"

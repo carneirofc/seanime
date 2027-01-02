@@ -215,6 +215,7 @@ export function useDataGrid<T extends Record<string, any>>(props: DataGridInstan
             return (
                 <div className="px-1">
                     <Checkbox
+                        aria-label="Select all rows"
                         value={table.getIsSomeRowsSelected() ? "indeterminate" : table.getIsAllRowsSelected()}
                         onValueChange={() => table.toggleAllRowsSelected()}
                         fieldClass="w-fit"
@@ -227,6 +228,7 @@ export function useDataGrid<T extends Record<string, any>>(props: DataGridInstan
                 <div className="">
                     <Checkbox
                         key={row.id}
+                        aria-label="Select row"
                         value={row.getIsSomeSelected() ? "indeterminate" : row.getIsSelected()}
                         disabled={!row.getCanSelect()}
                         onValueChange={row.getToggleSelectedHandler()}

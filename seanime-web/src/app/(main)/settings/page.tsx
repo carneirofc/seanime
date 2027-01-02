@@ -11,6 +11,8 @@ import { CustomLibraryBanner } from "@/app/(main)/_features/anime-library/_conta
 import { __issueReport_overlayOpenAtom } from "@/app/(main)/_features/issue-report/issue-report"
 import { updateModalOpenAtom as webUpdateModalOpenAtom } from "@/app/(main)/_features/update/update-modal"
 import { useServerDisabledFeatures, useServerStatus, useSetServerStatus } from "@/app/(main)/_hooks/use-server-status"
+import { MissingProviderAlert } from "@/app/(main)/extensions/_components/missing-provider-alert"
+import { useMissingProvider, withMissingProviderOption } from "@/app/(main)/extensions/_lib/missing-provider"
 import { ExternalPlayerLinkSettings, MediaplayerSettings } from "@/app/(main)/settings/_components/mediaplayer-settings"
 import { PlaybackSettings } from "@/app/(main)/settings/_components/playback-settings"
 import { __settings_tabAtom } from "@/app/(main)/settings/_components/settings-page.atoms"
@@ -35,7 +37,8 @@ import { Field, Form } from "@/components/ui/form"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useRouter, useSearchParams } from "@/lib/navigation"
+import { useRouter } from "@/lib/navigation"
+import { useSearchParamSync } from "@/lib/search-param-sync"
 import { DEFAULT_TORRENT_CLIENT, DEFAULT_TORRENT_PROVIDER, settingsSchema, TORRENT_PROVIDER } from "@/lib/server/settings"
 import { THEME_DEFAULT_VALUES } from "@/lib/theme/theme-hooks"
 import { useQueryClient } from "@tanstack/react-query"
@@ -86,14 +89,13 @@ export default function Page() {
     const router = useRouter()
     const queryClient = useQueryClient()
 
-    const searchParams = useSearchParams()
-
     const { mutateAsync: saveSettings, data, isPending } = useSaveSettings()
 
     const [tab, setTab] = useAtom(__settings_tabAtom)
     const formRef = React.useRef<UseFormReturn<any>>(null)
 
     const { data: torrentProviderExtensions } = useAnimeListTorrentProviderExtensions()
+    const missingTorrentProvider = useMissingProvider(status?.settings?.library?.torrentProvider, torrentProviderExtensions)
 
     const { data: torrentstreamSettings } = useGetTorrentstreamSettings()
 
@@ -134,22 +136,40 @@ export default function Page() {
         }
     }, [tab])
 
+    useSearchParamSync({
+        pathname: "/settings",
+        state: tab,
+        setState: setTab,
+        fromSearch: search => search.tab ? String(search.tab) : null,
+        toSearch: tab => ({ tab }),
+    })
+
+    // Below the `lg` breakpoint the tabs are a row that scrolls sideways. Keep the open one in view.
+    const tabRowRef = React.useRef<HTMLDivElement>(null)
+    const isLoaded = !!status?.settings
     React.useEffect(() => {
-        const initialTab = searchParams.get("tab")
-        if (initialTab) {
-            setTab(initialTab)
-            setTimeout(() => {
-                // Remove search param
-                if (searchParams.has("tab")) {
-                    const newParams = new URLSearchParams(searchParams)
-                    newParams.delete("tab")
-                    router.replace(`?${newParams.toString()}`, { scroll: false })
-                }
-            }, 500)
-        }
-    }, [searchParams])
+        const row = tabRowRef.current
+        const active = row?.querySelector<HTMLElement>("[role=tab][data-state=active]")
+        if (row && active) row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2
+    }, [tab, isLoaded])
 
     if (!status?.settings) return <LoadingSpinner />
+
+    const donateLink = (
+        <SeaLink
+            href="https://github.com/sponsors/5rahim"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            <Button
+                intent="gray-link"
+                size="md"
+                leftIcon={<BiDonateHeart className="text-lg" />}
+            >
+                Donate
+            </Button>
+        </SeaLink>
+    )
 
     return (
         <>
@@ -168,19 +188,25 @@ export default function Page() {
                         "h-9 lg:justify-start px-3 transition-all duration-200 hover:bg-(--subtle)/50 hover:transform",
                     )}
                     listClass={cn(
-                        "w-full flex flex-wrap lg:flex-nowrap h-fit",
-                        "lg:block p-2 lg:p-0",
+                        "w-full block h-fit p-2 lg:p-0",
                     )}
                     data-settings-page-tabs
                 >
-                    <TabsList className="flex-wrap max-w-full lg:space-y-2 lg:sticky lg:top-10">
+                    <TabsList className="max-w-full lg:space-y-2 lg:sticky lg:top-10">
                         <SettingsNavCard>
-                            <div className="flex flex-col gap-4 md:flex-row justify-between items-center">
-
+                            <div className="flex items-center gap-2 px-2 pb-1 lg:hidden">
+                                <h4>Settings</h4>
+                                <p className="text-(--muted) text-sm flex-1 truncate">
+                                    {status?.version} {status?.versionName}, {capitalize(status?.os)}
+                                </p>
+                                {donateLink}
                             </div>
-                            <div className="overflow-x-none overflow-y-hidden rounded-md space-y-1 lg:space-y-3 flex justify-center flex-wrap lg:block">
+                            <div
+                                ref={tabRowRef}
+                                className="relative overflow-x-auto overflow-y-hidden rounded-md lg:space-y-3 flex lg:block"
+                            >
 
-                                <Card className="lg:p-2 contents lg:block border-0 bg-transparent lg:border lg:bg-gray-950/80">
+                                <Card className="lg:p-2 hidden lg:block border-0 bg-transparent lg:border lg:bg-gray-950/80">
                                     <div className="space-y-2 p-4 w-full">
                                         <h4 className="text-center text-xl font-bold">Settings</h4>
                                         <div className="space-y-1">
@@ -306,20 +332,8 @@ export default function Page() {
                             </div>
                         </SettingsNavCard>
 
-                        <div className="flex justify-center mt-0! pb-4">
-                            <SeaLink
-                                href="https://github.com/sponsors/5rahim"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                <Button
-                                    intent="gray-link"
-                                    size="md"
-                                    leftIcon={<BiDonateHeart className="text-lg" />}
-                                >
-                                    Donate
-                                </Button>
-                            </SeaLink>
+                        <div className="hidden lg:flex justify-center mt-0! pb-4">
+                            {donateLink}
                         </div>
                     </TabsList>
 
@@ -736,14 +750,18 @@ export default function Page() {
                                                 label="Default Provider"
                                                 help="Used by the search engine. Select 'None' if you don't need torrent support."
                                                 leftIcon={<RiFolderDownloadFill className="text-orange-500" />}
-                                                options={[
+                                                options={withMissingProviderOption([
                                                     ...(torrentProviderExtensions?.filter(ext => ext?.settings?.type === "main")?.map(ext => ({
                                                         label: ext.name,
                                                         value: ext.id,
                                                     })) ?? []).sort((a, b) => a?.label?.localeCompare(b?.label) ?? 0),
                                                     { label: "None", value: TORRENT_PROVIDER.NONE },
-                                                ]}
+                                                ], missingTorrentProvider)}
                                             />
+                                            <MissingProviderAlert missing={missingTorrentProvider}>
+                                                Choose another provider, or install or enable this one again. Until then, searches use another
+                                                installed provider, if there is one, and episode availability is not checked.
+                                            </MissingProviderAlert>
                                             <Field.Switch
                                                 data-settings-show-torrent-availability
                                                 side="right"
@@ -752,7 +770,7 @@ export default function Page() {
                                                 help="Adds a badge to recent episodes missing from your library, and to Continue Watching when using torrent or Debrid streaming."
                                                 disabled={torrentProviderMissing}
                                             />
-                                            {torrentProviderMissing && <Alert
+                                            {torrentProviderMissing && !missingTorrentProvider && <Alert
                                                 intent="warning"
                                                 description="Choose a torrent provider to check episode availability."
                                             />}

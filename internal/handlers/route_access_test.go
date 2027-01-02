@@ -89,6 +89,7 @@ var routesNeedingCapabilities = []string{
 	"POST /api/v1/extensions/user-config",
 	"POST /api/v1/file-selector",
 	"POST /api/v1/install-update",
+	"GET /api/v1/library/disk-usage",
 	"POST /api/v1/library/scan",
 	"POST /api/v1/open-in-explorer",
 	"GET /api/v1/report/issue/download",

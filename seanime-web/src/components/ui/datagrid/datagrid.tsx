@@ -167,6 +167,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
         enableGlobalFilter,
         validationSchema,
         onRowValidationError,
+        // biome-ignore lint/correctness/useHookAtTopLevel: a grid gets tableApi on every render (DataGridWithApi) or never
     } = (tableApi ?? useDataGrid<T>({ ...rest })) as DataGridApi<T>
 
     const isInLoadingState = isLoading || (!enableOptimisticUpdates && isDataMutating)
@@ -276,6 +277,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
                     {unselectedFilterableColumns.length !== filterableColumns.length && (
                         <Tooltip
                             trigger={<IconButton
+                                aria-label={translations["remove-filters"][lng]}
                                 icon={
                                     <svg
                                         xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
@@ -495,8 +497,8 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
                 )}
 
                 {/*Skeleton*/}
-                {(isInLoadingState && displayedRows.length === 0) && [...Array(5).keys()].map((i, idx) => (
-                    <Skeleton key={idx} className="rounded-none h-12" />
+                {(isInLoadingState && displayedRows.length === 0) && [...Array(5).keys()].map(i => (
+                    <Skeleton key={i} className="rounded-none h-12" />
                 ))}
 
                 {/*No rows*/}
@@ -577,6 +579,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
 
                 <div className={cn(DataGridAnatomy.footerPaginationInputContainer(), footerPaginationInputContainerClass)}>
                     {(data.length > 0) && <NumberInput
+                        aria-label={translations["page"][lng]}
                         hideControls
                         value={table.getState().pagination.pageIndex + 1}
                         min={1}
@@ -592,6 +595,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
                         size="sm"
                     />}
                     <Select
+                        aria-label={translations["rows-per-page"][lng]}
                         value={String(table.getState().pagination.pageSize)}
                         onValueChange={v => {
                             table.setPageSize(Number(v))

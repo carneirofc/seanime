@@ -315,8 +315,7 @@ export function NakamaManager() {
         onMessage: ({ type, payload }: { type: VideoCore_ServerEvent, payload: unknown }) => {
             switch (type) {
                 case "start-onlinestream-watch-party":
-                    const data = payload as VideoCore_OnlinestreamParams
-                    startOnlineStreamWatchParty(data)
+                    startOnlineStreamWatchParty(payload as VideoCore_OnlinestreamParams)
             }
         },
     })
@@ -358,7 +357,7 @@ export function NakamaManager() {
 
             <div className="absolute top-4 right-14">
                 <SeaLink href="/settings?tab=nakama" onClick={() => setIsModalOpen(false)}>
-                    <IconButton intent="gray-basic" size="sm" icon={<BiCog />} />
+                    <IconButton aria-label="Nakama settings" intent="gray-basic" size="sm" icon={<BiCog />} />
                 </SeaLink>
             </div>
 
@@ -427,6 +426,7 @@ export function NakamaManager() {
                                                         addonClass="font-bold tracking-wide text-sm pr-2"
                                                         rightAddon={<>
                                                             <IconButton
+                                                                aria-label="Copy room link"
                                                                 size="sm"
                                                                 intent="gray-basic"
                                                                 onClick={() => {
@@ -497,6 +497,7 @@ export function NakamaManager() {
                                     {!nakamaStatus?.connectedPeers?.length &&
                                         <p className="text-center text-sm text-(--muted)">No connected peers</p>}
                                     {nakamaStatus?.connectedPeers?.map((peer, index) => (
+                                        // biome-ignore lint/suspicious/noArrayIndexKey: two peers can have the same username
                                         <div key={index} className="flex items-center justify-between py-1">
                                             <span className="font-medium">{peer}</span>
                                         </div>
@@ -737,6 +738,7 @@ function WatchPartySessionView({ session, isHost, onLeave, isLeaving, isRoom }: 
                     {isHost && !session.isRelayMode && !isRoom && (
                         <Tooltip
                             trigger={<IconButton
+                                aria-label="Enable relay mode"
                                 size="sm"
                                 intent={!enablingRelayMode ? "primary-subtle" : "primary"}
                                 icon={<FaBroadcastTower />}

@@ -34,7 +34,7 @@ export function MetaSection(props: { entry: Manga_Entry | undefined, details: AL
     const ts = useThemeSettings()
 
     if (!entry?.media) return null
-    const Details = () => (
+    const detailsContent = (
         <>
             <div
                 className={cn(
@@ -82,7 +82,7 @@ export function MetaSection(props: { entry: Manga_Entry | undefined, details: AL
                             <Tooltip
                                 trigger={<div>
                                     <SeaLink href={`/custom-sources?provider=${getCustomSourceExtensionId(entry.media)}`}>
-                                        <IconButton size="sm" intent="gray-link" className="px-0" icon={<BiExtension className="text-lg" />} />
+                                        <IconButton aria-label="Custom source" size="sm" intent="gray-link" className="px-0" icon={<BiExtension className="text-lg" />} />
                                     </SeaLink>
                                 </div>}
                             >
@@ -91,13 +91,13 @@ export function MetaSection(props: { entry: Manga_Entry | undefined, details: AL
                         )}
 
                         {!isCustomSource(entry.mediaId) && <SeaLink href={`https://anilist.co/manga/${entry.mediaId}`} target="_blank">
-                            <IconButton size="sm" intent="gray-link" className="px-0" icon={<SiAnilist className="text-lg" />} />
+                            <IconButton aria-label="Open on AniList" size="sm" intent="gray-link" className="px-0" icon={<SiAnilist className="text-lg" />} />
                         </SeaLink>}
 
                         {isCustomSource(entry.mediaId) && !!getCustomSourceMediaSiteUrl(entry.media) && <Tooltip
                             trigger={<div>
                                 <SeaLink href={getCustomSourceMediaSiteUrl(entry.media)!} target="_blank">
-                                    <IconButton size="sm" intent="gray-link" className="px-0" icon={<LuExternalLink className="text-lg" />} />
+                                    <IconButton aria-label="Open in website" size="sm" intent="gray-link" className="px-0" icon={<LuExternalLink className="text-lg" />} />
                                 </SeaLink>
                             </div>}
                         >
@@ -105,12 +105,12 @@ export function MetaSection(props: { entry: Manga_Entry | undefined, details: AL
                         </Tooltip>}
                     </div>}
                 >
-                    {ts.mediaPageBannerInfoBoxSize === ThemeMediaPageInfoBoxSize.Fluid && <Details />}
+                    {ts.mediaPageBannerInfoBoxSize === ThemeMediaPageInfoBoxSize.Fluid && detailsContent}
                 </MediaPageHeaderEntryDetails>
 
                 <PluginWebviewSlot slot="after-media-entry-details" />
 
-                {ts.mediaPageBannerInfoBoxSize !== ThemeMediaPageInfoBoxSize.Fluid && <Details />}
+                {ts.mediaPageBannerInfoBoxSize !== ThemeMediaPageInfoBoxSize.Fluid && detailsContent}
 
 
                 <div className="w-full flex flex-wrap gap-2 items-center" data-manga-meta-section-buttons-row>
@@ -120,6 +120,7 @@ export function MetaSection(props: { entry: Manga_Entry | undefined, details: AL
                     <DropdownMenu
                         data-manga-entry-dropdown-menu
                         trigger={<IconButton
+                            aria-label="More options"
                             data-manga-entry-dropdown-menu-trigger
                             icon={<BiDotsVerticalRounded />}
                             intent="gray-subtle"

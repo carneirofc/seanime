@@ -30,6 +30,9 @@ so contributors find the right entry point fast.
   into `src/routeTree.gen.ts` by `@tanstack/router-plugin` during dev/build — never edit it.
 - `src/app/client-providers.tsx` composes global providers; `src/app/websocket-provider.tsx`
   owns the server websocket connection.
+- Page state that should survive a reload goes in the address with `useSearchParamSync`
+  (`src/lib/search-param-sync.ts`).
+- A media page whose entry is missing or fails to load shows `MediaEntryError` instead of redirecting.
 - Whatever `_features/layout/main-layout.tsx` and `server-data-wrapper.tsx` import statically,
   directly or not, is downloaded by every page. Load the player, editors and overlays that need a
   click with `React.lazy`, and keep atoms that others read out of heavy component files.
@@ -77,6 +80,8 @@ payload will be silently missing from `types.ts` until it is added there).
 - `src/components/ui/` — design primitives built on Radix UI and Tailwind.
 - `src/components/shared/` — cross-feature widgets.
 - There is no `src/ui/` directory.
+- `IconButton` requires an `aria-label`. It is also the hover text, unless the button is inside a
+  `Tooltip`; use the same words there.
 
 ### Forms
 
@@ -103,6 +108,9 @@ Rules for the runtime schemas:
   shape — a value written by an older Seanime version otherwise flows straight into state.
 - Validation failures **degrade, never throw**: fall back to the default, drop the frame,
   log once in dev. A schema rejection must not blank a working screen.
+- Search params in `src/routes/` end in `.catch(undefined)`, because a rejected one replaces the page with an
+  error. The router parses values as JSON (`86` is a number), so coerce strings. Media IDs use
+  `mediaIdParamSchema` and `getMediaIdParam` (`src/lib/validation/media-id.ts`).
 - API responses are **not** runtime-validated. `requests.ts` casts the response to the
   generated type. Generated types are a compile-time contract only.
 

@@ -47,6 +47,7 @@ export function HomeSettingsButton(props: HomeSettingsButtonProps) {
         <>
             <Tooltip
                 trigger={<IconButton
+                    aria-label="Home Settings"
                     data-library-toolbar-switch-view-button
                     intent="white-subtle"
                     icon={<LuSettings2 className="text-2xl" />}

@@ -66,7 +66,7 @@ export function EpisodePillsGrid({
                                 "relative flex items-center justify-center",
                                 "w-full h-10 rounded-md font-medium text-sm",
                                 "transition-colors duration-150 ease-out",
-                                "focus:outline-none",
+                                "focus:outline-none focus-visible:ring-2 focus-visible:ring-(--ring)",
                                 !isSelected && [
                                     "bg-(--subtle)",
                                     "hover:bg-transparent",

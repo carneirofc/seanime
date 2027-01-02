@@ -4,6 +4,7 @@ import { usePlaybackStartManualTracking } from "@/api/hooks/playback_manager.hoo
 import { useExternalPlayerLink } from "@/app/(main)/_atoms/playback.atoms"
 import { CustomLibraryBanner } from "@/app/(main)/_features/anime-library/_containers/custom-library-banner"
 import { EpisodeGridItem } from "@/app/(main)/_features/anime/_components/episode-grid-item"
+import { MediaEntryError } from "@/app/(main)/_features/media/_components/media-entry-error"
 import { MediaEpisodeInfoModal } from "@/app/(main)/_features/media/_components/media-episode-info-modal"
 import { __mpt_currentExternalPlayerLinkAtom } from "@/app/(main)/_features/progress-tracking/manual-progress-tracking"
 import { EpisodeListGrid } from "@/app/(main)/entry/_components/episode-list-grid"
@@ -16,7 +17,8 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { ExternalPlayerLink } from "@/lib/external-player-link/external-player-link"
 import { openTab } from "@/lib/helpers/browser"
 import { logger } from "@/lib/helpers/debug"
-import { useRouter, useSearchParams } from "@/lib/navigation"
+import { usePathname, useSearchParams } from "@/lib/navigation"
+import { getMediaIdParam } from "@/lib/validation/media-id"
 import { useAtomValue, useSetAtom } from "jotai"
 import React from "react"
 import { AiOutlineArrowLeft } from "react-icons/ai"
@@ -31,10 +33,10 @@ type LocalSubtitleFile = {
 export default function Page() {
 
     const clientId = useAtomValue(clientIdAtom)
-    const router = useRouter()
+    const pathname = usePathname()
     const searchParams = useSearchParams()
-    const mediaId = searchParams.get("id")
-    const { data: animeEntry, isLoading: animeEntryLoading } = useGetAnimeEntry(mediaId)
+    const mediaId = getMediaIdParam(searchParams)
+    const { data: animeEntry, isLoading: animeEntryLoading, error: animeEntryError, refetch: refetchAnimeEntry } = useGetAnimeEntry(mediaId)
     const { filePath, setFilePath } = useMediastreamCurrentFile()
     const { getHMACTokenQueryParam } = useServerHMACAuth()
 
@@ -146,6 +148,11 @@ export default function Page() {
     }, [mainEpisodes, specialEpisodes, ncEpisodes])
 
     if (animeEntryLoading) return <LoadingSpinner />
+    if (!animeEntry) {
+        // The location changes before the page unmounts
+        if (!pathname.startsWith("/medialinks")) return null
+        return <MediaEntryError type="anime" mediaId={mediaId} error={animeEntryError} onRetry={refetchAnimeEntry} />
+    }
 
     return (
         <>
@@ -156,7 +163,7 @@ export default function Page() {
                 <div className="flex flex-col lg:flex-row gap-2 w-full justify-between">
                     <div className="flex gap-4 items-center relative w-full">
                         <SeaLink href={`/entry?id=${animeEntry?.mediaId}`}>
-                            <IconButton icon={<AiOutlineArrowLeft />} rounded intent="white-outline" size="md" />
+                            <IconButton aria-label="Back to entry" icon={<AiOutlineArrowLeft />} rounded intent="white-outline" size="md" />
                         </SeaLink>
                         <h3 className="max-w-full lg:max-w-[50%] text-ellipsis truncate">{animeEntry?.media?.title?.userPreferred}</h3>
                     </div>

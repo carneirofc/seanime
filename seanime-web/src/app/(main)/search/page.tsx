@@ -1,58 +1,37 @@
-import { AL_MediaFormat, AL_MediaSeason, AL_MediaSort, AL_MediaStatus } from "@/api/generated/types"
 import { useListCustomSourceExtensions } from "@/api/hooks/extensions.hooks.ts"
 import { CustomLibraryBanner } from "@/app/(main)/_features/anime-library/_containers/custom-library-banner"
 import { AdvancedSearchList } from "@/app/(main)/search/_components/advanced-search-list"
 import { AdvancedSearchOptions } from "@/app/(main)/search/_components/advanced-search-options"
 import { AdvancedSearchPageTitle } from "@/app/(main)/search/_components/advanced-search-page-title"
 import { __advancedSearch_paramsAtom } from "@/app/(main)/search/_lib/advanced-search.atoms"
+import { parseAdvancedSearchParams, toAdvancedSearchParams } from "@/app/(main)/search/_lib/advanced-search-params"
 import { PageWrapper } from "@/components/shared/page-wrapper"
 import { SeaLink } from "@/components/shared/sea-link"
 import { AppLayoutGrid } from "@/components/ui/app-layout"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "@/lib/navigation"
-import { useSearchParams } from "@/lib/navigation"
-import { useSetAtom } from "jotai/react"
+import { useSearchParamSync } from "@/lib/search-param-sync"
+import { useAtom } from "jotai/react"
 import React from "react"
 import { LuCompass } from "react-icons/lu"
 import { MdDataSaverOn } from "react-icons/md"
-import { useMount } from "react-use"
 
 export default function Page() {
     const router = useRouter()
-    const urlParams = useSearchParams()
-    const sortingUrlParam = urlParams.get("sorting")
-    const genreUrlParam = urlParams.get("genre")
-    const statusUrlParam = urlParams.get("status")
-    const formatUrlParam = urlParams.get("format")
-    const seasonUrlParam = urlParams.get("season")
-    const yearUrlParam = urlParams.get("year")
-    const typeUrlParam = urlParams.get("type")
-    const tagsUrlParam = urlParams.get("tags")
-
-    const setParams = useSetAtom(__advancedSearch_paramsAtom)
+    const [params, setParams] = useAtom(__advancedSearch_paramsAtom)
 
     const { data: customSources } = useListCustomSourceExtensions()
 
-
-    useMount(() => {
-        if (sortingUrlParam || genreUrlParam || statusUrlParam || formatUrlParam || seasonUrlParam || yearUrlParam || typeUrlParam || tagsUrlParam) {
-            setParams({
-                active: true,
-                title: null,
-                sorting: sortingUrlParam ? [sortingUrlParam as AL_MediaSort] : null,
-                status: statusUrlParam ? [statusUrlParam as AL_MediaStatus] : null,
-                genre: genreUrlParam ? [genreUrlParam] : null,
-                tags: tagsUrlParam ? [tagsUrlParam] : null,
-                format: (formatUrlParam as AL_MediaFormat) === "MANGA" ? null : (formatUrlParam as AL_MediaFormat),
-                season: (seasonUrlParam as AL_MediaSeason) || null,
-                year: yearUrlParam || null,
-                minScore: null,
-                isAdult: false,
-                countryOfOrigin: null,
-                type: (formatUrlParam as AL_MediaFormat) === "MANGA" ? "manga" : (typeUrlParam as "anime" | "manga") || "anime",
-            })
-        }
+    const isReady = useSearchParamSync({
+        pathname: "/search",
+        state: params,
+        setState: setParams,
+        fromSearch: parseAdvancedSearchParams,
+        toSearch: toAdvancedSearchParams,
     })
+
+    // Searching before that would request the previous list first
+    if (!isReady) return null
 
     return (
         <>

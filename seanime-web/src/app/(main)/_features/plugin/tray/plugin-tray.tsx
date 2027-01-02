@@ -1,6 +1,6 @@
 import { PluginProvider, registry, RenderPluginComponents } from "@/app/(main)/_features/plugin/components/registry"
+import { PluginTrayIconImage } from "@/app/(main)/_features/plugin/tray/plugin-tray-icon-image"
 import { useIsMainTabRef } from "@/app/websocket-provider"
-import { SeaImage } from "@/components/shared/sea-image"
 import { Badge } from "@/components/ui/badge"
 import { IconButton } from "@/components/ui/button"
 import { cn } from "@/components/ui/core/styling"
@@ -14,7 +14,6 @@ import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { useAtom, useAtomValue } from "jotai"
 import React from "react"
 import { BiX } from "react-icons/bi"
-import { LuCircleDashed } from "react-icons/lu"
 import {
     Plugin_Server_TrayIconEventPayload,
     usePluginListenTrayBadgeUpdatedEvent,
@@ -154,24 +153,15 @@ export function PluginTray(props: TrayPluginProps) {
 
     const tooltipText = props.trayIcon.extensionName
 
-    const TrayIcon = () => {
-        return (
+    // An element, not a component: a component defined here would remount the icon on every render
+    const trayIconElement = (
             <div
                 data-plugin-tray-icon
                 className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-800 cursor-pointer transition-all relative select-none"
                 onClick={handleClick}
             >
                 <div className="w-8 h-8 rounded-full flex items-center justify-center overflow-hidden relative" data-plugin-tray-icon-inner-container>
-                    {props.trayIcon.iconUrl ? <SeaImage
-                        src={props.trayIcon.iconUrl}
-                        alt="logo"
-                        fill
-                        className="p-1 w-full h-full object-contain"
-                        data-plugin-tray-icon-image
-                        isExternal
-                    /> : <div className="w-8 h-8 rounded-full flex items-center justify-center" data-plugin-tray-icon-image-fallback>
-                        <LuCircleDashed className="text-2xl" />
-                    </div>}
+                    <PluginTrayIconImage iconUrl={props.trayIcon.iconUrl} />
                 </div>
                 {!!badgeNumber && <Badge
                     intent={`${badgeIntent}-solid` as any}
@@ -182,8 +172,7 @@ export function PluginTray(props: TrayPluginProps) {
                     {badgeNumber}
                 </Badge>}
             </div>
-        )
-    }
+    )
 
     const designatedWidthPx = getPixelsFromLength(props.trayIcon.width || "30rem")
     const popoverWidth = (props.width && props.width < 1024)
@@ -195,15 +184,16 @@ export function PluginTray(props: TrayPluginProps) {
             {!!tooltipText ? <Tooltip
                 side="right"
                 trigger={<div data-plugin-tray-icon-tooltip-trigger>
-                    <TrayIcon />
+                    {trayIconElement}
                 </div>}
                 data-plugin-tray-icon-tooltip
             >
                 {tooltipText}
-            </Tooltip> : <TrayIcon />}
+            </Tooltip> : trayIconElement}
         </div>
     }
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: withContent cannot change while mounted, reloading a plugin removes its icon first
     React.useEffect(() => {
         if (open) {
             setOpenedTrayPlugin(props.trayIcon.extensionId)
@@ -213,12 +203,14 @@ export function PluginTray(props: TrayPluginProps) {
         }
     }, [props.trayIcon.isDrawer, open])
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: withContent cannot change while mounted, reloading a plugin removes its icon first
     React.useLayoutEffect(() => {
         if (openedTrayPlugin !== props.trayIcon.extensionId) {
             setOpen(false)
         }
     }, [openedTrayPlugin])
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: withContent cannot change while mounted, reloading a plugin removes its icon first
     const { isMobile } = useIsMobile()
 
 
@@ -241,12 +233,12 @@ export function PluginTray(props: TrayPluginProps) {
                     {!!tooltipText ? <Tooltip
                         side={props.place === "sidebar" ? "right" : "bottom"}
                         trigger={<div data-plugin-tray-icon-tooltip-trigger>
-                            <TrayIcon />
+                            {trayIconElement}
                         </div>}
                         data-plugin-tray-icon-tooltip
                     >
                         {tooltipText}
-                    </Tooltip> : <TrayIcon />}
+                    </Tooltip> : trayIconElement}
                 </div>
                 <Vaul
                     open={open && openedTrayPlugin === props.trayIcon.extensionId}
@@ -271,6 +263,7 @@ export function PluginTray(props: TrayPluginProps) {
                                     {props.trayIcon.extensionName}
                                 </p>
                                 <IconButton
+                                    aria-label="Close"
                                     icon={<BiX />}
                                     data-plugin-tray-vaul-close-button
                                     intent="gray-subtle"
@@ -307,12 +300,12 @@ export function PluginTray(props: TrayPluginProps) {
                         {!!tooltipText ? <Tooltip
                             side={props.place === "sidebar" ? "right" : "bottom"}
                             trigger={<div data-plugin-tray-icon-tooltip-trigger>
-                                <TrayIcon />
+                                {trayIconElement}
                             </div>}
                             data-plugin-tray-icon-tooltip
                         >
                             {tooltipText}
-                        </Tooltip> : <TrayIcon />}
+                        </Tooltip> : trayIconElement}
                     </div>
                 </PopoverPrimitive.Trigger>
                 <PopoverPrimitive.Portal>

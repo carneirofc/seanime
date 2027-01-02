@@ -219,28 +219,35 @@ export function GlobalPlaylistManager() {
     function sameTorrent(autoPlayTorrent: { entry: Anime_Entry, torrent: HibikeTorrent_AnimeTorrent } | null, episode: Anime_PlaylistEpisode) {
         if (!autoPlayTorrent) return false
 
-        return autoPlayTorrent.entry.mediaId == episode.episode?.baseAnime?.id
+        return autoPlayTorrent.entry.mediaId === episode.episode?.baseAnime?.id
     }
 
     useWebsocketMessageListener({
         type: WSEvents.PLAYLIST,
         onMessage: (data: { type: ServerEvents, payload: unknown }) => {
             switch (data.type) {
-                case "current-playlist":
+                case "current-playlist": {
                     let payload = data.payload as { playlist: Anime_Playlist | null, playlistEpisode: Anime_PlaylistEpisode | null }
                     setCurrentPlaylist(payload.playlist ?? null)
                     setCurrentPlaylistEpisode(payload.playlistEpisode ?? null)
                     break
+                }
 
                 case "playing-episode":
                     setTorrentSearchStreamEpisode(null)
                     setTorrentSearch(undefined)
                     break
 
-                case "play-episode":
+                case "play-episode": {
                     log.info("Received play episode event", data.payload)
                     const payload2 = data.payload as { playlistEpisode: Anime_PlaylistEpisode }
                     const episode = payload2.playlistEpisode
+                    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: the server reads the media of the episode before it sends this event
+                    const mediaId = episode.episode?.baseAnime?.id!
+                    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: the server reads the media of the episode before it sends this event
+                    const episodeNumber = episode.episode?.episodeNumber!
+                    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: the server reads the media of the episode before it sends this event
+                    const aniDBEpisode = episode.episode?.aniDBEpisode!
                     setCurrentPlaylistEpisode(episode)
 
                     toast.info(`Playing episode ${episode.episode?.aniDBEpisode} of ${episode.episode?.baseAnime?.title?.userPreferred}`)
@@ -252,7 +259,7 @@ export function GlobalPlaylistManager() {
                             if (payload2.playlistEpisode.episode?.localFile?.path) {
                                 playMediaFile({
                                     path: payload2.playlistEpisode.episode?.localFile?.path,
-                                    mediaId: payload2.playlistEpisode.episode?.baseAnime?.id!,
+                                    mediaId,
                                     episode: payload2.playlistEpisode.episode,
                                 })
                             }
@@ -261,21 +268,21 @@ export function GlobalPlaylistManager() {
                             if (torrentStream_currentSessionAutoSelect) {
                                 log.info("Auto select is enabled, auto-selecting torrent for streaming")
                                 handleTorrentstreamAutoSelect({
-                                    mediaId: episode.episode?.baseAnime?.id!,
-                                    episodeNumber: episode.episode?.episodeNumber!,
-                                    aniDBEpisode: episode.episode?.aniDBEpisode!,
+                                    mediaId,
+                                    episodeNumber,
+                                    aniDBEpisode,
                                 })
                                 return
                             } else {
                                 if (autoPlayTorrent?.torrent?.isBatch && torrentStream_autoSelectFile && sameTorrent(autoPlayTorrent, episode)) {
                                     log.info("Previous selection matches, auto-selecting file for torrent stream")
                                     const batchParams = getBatchSelectionParams(autoPlayTorrent.batchFiles,
-                                        episode.episode?.episodeNumber!,
-                                        episode.episode?.aniDBEpisode!)
+                                        episodeNumber,
+                                        aniDBEpisode)
                                     handleTorrentstreamSelection({
-                                        mediaId: episode.episode?.baseAnime?.id!,
-                                        episodeNumber: episode.episode?.episodeNumber!,
-                                        aniDBEpisode: episode.episode?.aniDBEpisode!,
+                                        mediaId,
+                                        episodeNumber,
+                                        aniDBEpisode,
                                         torrent: autoPlayTorrent.torrent,
                                         chosenFileIndex: batchParams.fileIndex,
                                         batchEpisodeFiles: batchParams.batchEpisodeFiles,
@@ -292,23 +299,22 @@ export function GlobalPlaylistManager() {
                                     return
                                 }
                             }
-                            break
                         case "debrid":
                             if (debridStream_currentSessionAutoSelect) {
                                 log.info("Auto select is enabled, auto-selecting torrent for debrid stream")
                                 handleDebridstreamAutoSelect({
-                                    mediaId: episode.episode?.baseAnime?.id!,
-                                    episodeNumber: episode.episode?.episodeNumber!,
-                                    aniDBEpisode: episode.episode?.aniDBEpisode!,
+                                    mediaId,
+                                    episodeNumber,
+                                    aniDBEpisode,
                                 })
                                 return
                             } else {
                                 if (autoPlayTorrent?.torrent?.isBatch && debridStream_autoSelectFile && sameTorrent(autoPlayTorrent, episode)) {
                                     log.info("Previous selection matches, auto-selecting file for debrid stream")
                                     handleDebridstreamSelection({
-                                        mediaId: episode.episode?.baseAnime?.id!,
-                                        episodeNumber: episode.episode?.episodeNumber!,
-                                        aniDBEpisode: episode.episode?.aniDBEpisode!,
+                                        mediaId,
+                                        episodeNumber,
+                                        aniDBEpisode,
                                         torrent: autoPlayTorrent.torrent,
                                         chosenFileId: "",
                                         batchEpisodeFiles: undefined,
@@ -322,16 +328,12 @@ export function GlobalPlaylistManager() {
                                     return
                                 }
                             }
-                            break
                         case "online":
-                            const params = {
-                                mediaId: episode.episode?.baseAnime?.id!,
-                                episodeNumber: episode.episode?.episodeNumber!,
-                            }
-                            router.push("/entry?id=" + params.mediaId + "&tab=onlinestream&episode=" + params.episodeNumber)
+                            router.push("/entry?id=" + mediaId + "&tab=onlinestream&episode=" + episodeNumber)
                             break
                     }
                     break
+                }
             }
         },
     })
@@ -381,6 +383,7 @@ export function GlobalPlaylistManager() {
                 </div>
                 <div className="flex gap-2">
                     <IconButton
+                        aria-label="Previous episode"
                         icon={<MdSkipPrevious />}
                         intent="white-subtle"
                         className="rounded-full"
@@ -391,6 +394,7 @@ export function GlobalPlaylistManager() {
                     <Tooltip
                         className="z-99999" trigger={<span>
                         <IconButton
+                            aria-label="Reopen episode"
                             icon={<LuRefreshCw />}
                             intent="gray-basic"
                             className="rounded-full"
@@ -404,6 +408,7 @@ export function GlobalPlaylistManager() {
                     <Tooltip
                         className="z-99999" trigger={<span>
                         <IconButton
+                            aria-label="Stop playlist"
                             icon={<BiX />}
                             intent="alert-basic"
                             className="rounded-full"
@@ -415,6 +420,7 @@ export function GlobalPlaylistManager() {
                     </Tooltip>
                     <div className="flex flex-1"></div>
                     <IconButton
+                        aria-label="Next episode"
                         icon={<MdSkipNext />}
                         intent="white-subtle"
                         className="rounded-full"

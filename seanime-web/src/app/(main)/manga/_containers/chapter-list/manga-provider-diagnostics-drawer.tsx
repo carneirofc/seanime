@@ -64,6 +64,7 @@ export function MangaProviderDiagnosticsDrawer({ provider, mediaId }: MangaProvi
         <>
             <Tooltip trigger={
                 <IconButton
+                    aria-label="Provider diagnostics"
                     icon={<LuTerminal />}
                     intent={hasErrors ? "alert-subtle" : "gray-outline"}
                     size="sm"
@@ -127,6 +128,7 @@ export function MangaProviderDiagnosticsDrawer({ provider, mediaId }: MangaProvi
                                     Showing {sortedLogs.length} recent request(s). Newest first.
                                 </p>
                                 {sortedLogs.map((log, i) => (
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: two requests can be identical and have no ID
                                     <RequestLogRow key={i} log={log} />
                                 ))}
                             </div>
@@ -154,8 +156,8 @@ export function MangaProviderDiagnosticsDrawer({ provider, mediaId }: MangaProvi
                                 <p className="text-(--muted) text-xs mb-3">
                                     Found {cacheInfo.length} cache bucket(s) for media ID {mediaId}.
                                 </p>
-                                {cacheInfo.map((info, i) => (
-                                    <CacheBucketRow key={i} info={info} />
+                                {cacheInfo.map(info => (
+                                    <CacheBucketRow key={info.filePath} info={info} />
                                 ))}
                             </div>
                         )}
@@ -286,10 +288,10 @@ function CacheBucketRow({ info }: { info: Manga_ProviderCacheInfo }) {
                         <div className="mt-2">
                             <p className="text-(--muted) mb-1 font-medium">Cached Keys:</p>
                             <div className="space-y-1 ml-2">
-                                {info.keys.map((key, j) => {
+                                {info.keys.map(key => {
                                     const status = getExpirationStatus(key)
                                     return (
-                                        <div key={j} className="rounded border border-(--border) px-2 py-1.5 bg-(--background)">
+                                        <div key={key.key} className="rounded border border-(--border) px-2 py-1.5 bg-(--background)">
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <span className="font-mono text-(--foreground) break-all select-all">{key.key}</span>
                                                 <span className={cn("font-mono shrink-0", status.color)}>{status.label}</span>

@@ -51,6 +51,9 @@ entrypoints, and how backend changes flow to the frontend.
   an `extension-failing` event is sent, and it is disabled if
   `StoredExtensionSettingsData.AutoDisableFailing` is on. Health is in memory and resets on reload.
 - Plugins are not covered: they have no single call path.
+- `Extension.Payload` keeps its `{{placeholder}}`s; it is compared with the source and sent to
+  clients. Only the code that compiles it calls `payloadWithUserConfig`, whose result can hold
+  passwords.
 - Provider methods must return the error from `callClassMethod`; discarding it makes a failing
   source look like one that returned no results.
 

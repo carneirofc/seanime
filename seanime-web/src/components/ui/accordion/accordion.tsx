@@ -17,7 +17,7 @@ export const AccordionAnatomy = defineStyleAnatomy({
     ]),
     trigger: cva([
         "UI-Accordion__trigger",
-        "flex flex-1 items-center justify-between px-4 py-2 font-medium transition-all hover:bg-(--subtle) [&[data-state=open]>svg]:rotate-180",
+        "flex flex-1 items-center justify-between px-4 py-2 font-medium transition-all hover:bg-(--subtle) outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring) [&[data-state=open]>svg]:rotate-180",
     ]),
     triggerIcon: cva([
         "UI-Accordion__triggerIcon",

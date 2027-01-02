@@ -148,7 +148,7 @@ function Content() {
         <>
             <div className="flex items-center w-full">
                 <div>
-                    <h2>{getServiceName(serverStatus?.debridSettings?.provider!)}</h2>
+                    <h2>{getServiceName(serverStatus?.debridSettings?.provider ?? "")}</h2>
                     <p className="text-(--muted)">
                         See your debrid service torrents
                     </p>
@@ -163,8 +163,8 @@ function Content() {
                             toast.info("Refreshed")
                         }}
                     >Refresh</Button>
-                    {!!getDashboardLink(serverStatus?.debridSettings?.provider!) && (
-                        <SeaLink href={getDashboardLink(serverStatus?.debridSettings?.provider!)} target="_blank">
+                    {!!getDashboardLink(serverStatus?.debridSettings?.provider ?? "") && (
+                        <SeaLink href={getDashboardLink(serverStatus?.debridSettings?.provider ?? "")} target="_blank">
                             <Button
                                 intent="primary-subtle"
                                 rightIcon={<BiLinkExternal className="text-xl" />}
@@ -330,6 +330,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, isPending, downlo
             </div>
             <div className="flex-none flex gap-2 items-center">
                 {canOpenDownloadModal && <IconButton
+                    aria-label="Download"
                     icon={<FiDownload />}
                     size="sm"
                     intent="gray-subtle"
@@ -357,6 +358,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, isPending, downlo
                     <Tooltip
                         trigger={<p>
                             <IconButton
+                                aria-label="Cancel download"
                                 icon={<BiX className="text-xl" />}
                                 intent="gray-subtle"
                                 rounded
@@ -370,6 +372,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, isPending, downlo
                     </Tooltip>
                 </div>}
                 <IconButton
+                    aria-label="Delete torrent"
                     icon={<BiTrash />}
                     size="sm"
                     intent="alert-subtle"

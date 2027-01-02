@@ -304,6 +304,8 @@ func InitRoutes(app *core.App, e *echo.Echo) {
 
 	v1Library.GET("/scan-summaries", h.HandleGetScanSummaries)
 
+	v1Library.GET("/disk-usage", h.HandleGetLibraryDiskUsage)
+
 	v1Library.GET("/missing-episodes", h.HandleGetMissingEpisodes)
 	v1Library.GET("/upcoming-episodes", h.HandleGetUpcomingEpisodes)
 

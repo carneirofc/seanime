@@ -69,7 +69,7 @@ function IsomorphicPopover(props: PopoverProps & ModalProps & { media?: AL_BaseA
         >
             <SeaImage
                 data-anilist-media-entry-modal-banner-image
-                src={getImageUrl(media?.bannerImage!)}
+                src={getImageUrl(media.bannerImage)}
                 alt="banner"
                 fill
                 quality={80}
@@ -142,6 +142,7 @@ export const AnilistMediaEntryModal = (props: AnilistMediaEntryModalProps) => {
             {!hideButton && <>
                 {(!listData) && <Tooltip
                     trigger={<IconButton
+                        aria-label="Add to list"
                         data-anilist-media-entry-modal-add-button
                         intent="gray-subtle"
                         icon={<BiPlus />}
@@ -172,6 +173,7 @@ export const AnilistMediaEntryModal = (props: AnilistMediaEntryModalProps) => {
                 trigger={<span>
                     {!hideButton && <>
                         {!!listData && <IconButton
+                            aria-label="Edit list entry"
                             data-anilist-media-entry-modal-edit-button
                             intent="white-subtle"
                             icon={<TbEdit />}
@@ -273,7 +275,7 @@ function Content(props: AnilistMediaEntryModalProps & {
                             name="progress"
                             min={0}
                             max={type === "anime" ? (!!(media as AL_BaseAnime)?.nextAiringEpisode?.episode
-                                ? (media as AL_BaseAnime)?.nextAiringEpisode?.episode! - 1
+                                ? (media as AL_BaseAnime).nextAiringEpisode!.episode - 1
                                 : ((media as AL_BaseAnime)?.episodes
                                     ? (media as AL_BaseAnime).episodes
                                     : undefined)) : (media as AL_BaseManga)?.chapters}
@@ -343,6 +345,7 @@ function Content(props: AnilistMediaEntryModalProps & {
                             <DisclosureItem value="item-1" className="flex items-center gap-1">
                                 <DisclosureTrigger>
                                     <IconButton
+                                        aria-label="Delete entry"
                                         intent="alert-subtle"
                                         icon={<BiTrash />}
                                         rounded
@@ -356,7 +359,7 @@ function Content(props: AnilistMediaEntryModalProps & {
                                         size="md"
                                         loading={isDeleting}
                                         onClick={() => deleteEntry({
-                                            mediaId: media?.id!,
+                                            mediaId: media?.id,
                                             type: type,
                                         })}
                                     >Confirm</Button>

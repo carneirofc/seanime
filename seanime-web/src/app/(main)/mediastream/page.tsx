@@ -31,6 +31,7 @@ import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { logger, useLatestFunction } from "@/lib/helpers/debug"
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation"
+import { getMediaIdParam } from "@/lib/validation/media-id"
 import { WSEvents } from "@/lib/server/ws-events"
 import { useAtom, useAtomValue } from "jotai"
 import { atomWithStorage } from "jotai/utils"
@@ -68,7 +69,7 @@ function MediastreamPage() {
     const router = useRouter()
     const pathname = usePathname()
     const searchParams = useSearchParams()
-    const mediaId = searchParams.get("id")
+    const mediaId = getMediaIdParam(searchParams)
     const { data: animeEntry, isLoading: animeEntryLoading } = useGetAnimeEntry(mediaId)
     const { filePath, setFilePath } = useMediastreamCurrentFile()
 
@@ -332,6 +333,7 @@ function MediastreamPage() {
                         mediastreamSettings={mediastreamSettings}
                     />
                     <IconButton
+                        aria-label={episodeViewMode === "list" ? "Switch to grid view" : "Switch to list view"}
                         size="sm"
                         intent={episodeViewMode === "list" ? "gray-basic" : "white-subtle"}
                         icon={<BsFillGrid3X3GapFill />}

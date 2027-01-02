@@ -3,6 +3,7 @@ package torrent
 import (
 	"seanime/internal/api/metadata_provider"
 	"seanime/internal/extension"
+	hibiketorrent "seanime/internal/extension/hibike/torrent"
 	"seanime/internal/util"
 	"seanime/internal/util/result"
 	"slices"
@@ -107,21 +108,13 @@ func (r *Repository) SetSettings(s *RepositorySettings) {
 }
 
 func (r *Repository) GetDefaultAnimeProviderExtension() (extension.AnimeTorrentProviderExtension, bool) {
+	return r.GetAnimeProviderExtensionOrFirst(r.getSettings().DefaultAnimeProvider)
+}
+
+func (r *Repository) getSettings() RepositorySettings {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-
-	id := r.settings.DefaultAnimeProvider
-	// if no selected default provider, get the first one
-	if id == "" {
-		ids := r.GetAllAnimeProviderExtensionIds()
-		if len(ids) > 0 {
-			id = ids[0]
-		}
-		if id == "" {
-			return nil, false
-		}
-	}
-	return r.GetAnimeProviderExtensionOrFirst(id)
+	return r.settings
 }
 
 func (r *Repository) GetSelectedAnimeProviderExtension() (extension.AnimeTorrentProviderExtension, bool) {
@@ -136,46 +129,54 @@ func (r *Repository) GetSelectedAnimeProviderExtension() (extension.AnimeTorrent
 
 // DEPRECATED: Use GetDefaultAnimeProviderExtension instead
 func (r *Repository) GetAutoSelectProviderExtension() (extension.AnimeTorrentProviderExtension, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	provider := r.settings.AutoSelectProvider
-	if provider == "" {
-		id := r.settings.DefaultAnimeProvider
-		if id == "" {
-			ids := r.GetAllAnimeProviderExtensionIds()
-			if len(ids) > 0 {
-				id = ids[0]
-			}
-			if id == "" {
-				return nil, false
-			}
-		}
-		provider = id
+	settings := r.getSettings()
+	if settings.AutoSelectProvider == "" {
+		return r.GetDefaultAnimeProviderExtension()
 	}
-	return r.GetAnimeProviderExtensionOrFirst(provider)
+	return r.GetAnimeProviderExtensionOrFirst(settings.AutoSelectProvider)
 }
 
 func (r *Repository) GetAnimeProviderExtension(id string) (extension.AnimeTorrentProviderExtension, bool) {
 	return extension.GetExtension[extension.AnimeTorrentProviderExtension](r.extensionBankRef.Get(), id)
 }
 
-// GetAnimeProviderExtensionOrFirst returns the extension with the given ID, or the first one if the extension is not found
+// GetAnimeProviderExtensionOrFirst returns the extension with the given ID. If it is not loaded, it returns the
+// default one, or the first main provider. The stored choice is kept, since the extension may come back.
 func (r *Repository) GetAnimeProviderExtensionOrFirst(id string) (extension.AnimeTorrentProviderExtension, bool) {
-	ext, found := extension.GetExtension[extension.AnimeTorrentProviderExtension](r.extensionBankRef.Get(), id)
-	if !found {
-		ids := r.GetAllAnimeProviderExtensionIds()
-		// check if we find the default extension
-		if r.settings.DefaultAnimeProvider != "" && slices.Contains(ids, r.settings.DefaultAnimeProvider) {
-			id = r.settings.DefaultAnimeProvider
-		} else if len(ids) > 0 {
-			id = ids[0]
-		} else {
-			return nil, false
-		}
-		ext, _ = extension.GetExtension[extension.AnimeTorrentProviderExtension](r.extensionBankRef.Get(), id)
+	if ext, found := r.GetAnimeProviderExtension(id); found {
+		return ext, true
 	}
-	return ext, true
+	ext, found := r.GetAnimeProviderExtension(r.getSettings().DefaultAnimeProvider)
+	if !found {
+		ext, found = r.getFirstAnimeProviderExtension()
+	}
+	if id != "" {
+		event := r.logger.Warn().Str("provider", id)
+		if found {
+			event = event.Str("replacement", ext.GetID())
+		}
+		event.Msg("torrent repo: The selected provider is not installed or not loaded, choose another one in the settings")
+	}
+	return ext, found
+}
+
+// getFirstAnimeProviderExtension returns the first main provider by ID, so that the same one replaces a missing
+// provider every time. Special providers cannot be the default and are the last resort.
+func (r *Repository) getFirstAnimeProviderExtension() (extension.AnimeTorrentProviderExtension, bool) {
+	var first extension.AnimeTorrentProviderExtension
+	for _, id := range r.GetAllAnimeProviderExtensionIds() {
+		ext, found := r.GetAnimeProviderExtension(id)
+		if !found {
+			continue
+		}
+		if ext.GetProvider().GetSettings().Type == hibiketorrent.AnimeProviderTypeMain {
+			return ext, true
+		}
+		if first == nil {
+			first = ext
+		}
+	}
+	return first, first != nil
 }
 
 // GetAnimeProviderExtensionOrDefault returns the extension with the given ID, or the default one
@@ -187,12 +188,14 @@ func (r *Repository) GetAnimeProviderExtensionOrDefault(id string) (extension.An
 	return ext, true
 }
 
+// GetAllAnimeProviderExtensionIds returns the sorted IDs of the loaded providers
 func (r *Repository) GetAllAnimeProviderExtensionIds() []string {
 	ids := make([]string, 0)
 	extension.RangeExtensions[extension.AnimeTorrentProviderExtension](r.extensionBankRef.Get(), func(id string, ext extension.AnimeTorrentProviderExtension) bool {
 		ids = append(ids, id)
 		return true
 	})
+	slices.Sort(ids)
 	return ids
 }
 

@@ -463,7 +463,8 @@ export function MediaEntryCardBody(props: MediaEntryCardBodyProps) {
                 bypassEntryPreloadBudget={bypassEntryPreloadBudget}
                 warmEntryOnViewport={warmEntryOnViewport}
                 onClick={onClick}
-                className="w-full relative focus-visible:ring-2 ring-(--brand)"
+                className="block w-full relative rounded-(--radius) outline-none focus-visible:ring-2 focus-visible:ring-(--ring)"
+                aria-label={title}
                 data-media-entry-card-body-link
             >
                 <div

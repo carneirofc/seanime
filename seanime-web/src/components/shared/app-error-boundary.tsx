@@ -1,4 +1,6 @@
+import { ErrorDetails } from "@/components/shared/error-details"
 import { LuffyError } from "@/components/shared/luffy-error"
+import { Button } from "@/components/ui/button"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter as useTanStackRouter } from "@tanstack/react-router"
 import React from "react"
@@ -41,12 +43,20 @@ export function AppErrorBoundary({ error, reset, resetErrorBoundary }: AppErrorB
 
     return (
         <LuffyError
-            title="Client side error"
-            reset={handleReset}
+            title="Something went wrong"
+            className="px-4 pb-10"
         >
-            <p className="text-(--muted)">
-                {(error as Error)?.message || "An unexpected error occurred."}
-            </p>
+            <div className="space-y-4">
+                <p className="text-(--muted)">
+                    This page ran into an error and cannot be shown.
+                </p>
+                <div className="flex gap-2 justify-center">
+                    <Button intent="warning-subtle" onClick={handleReset}>Retry</Button>
+                    {/* Loads the app again, because its state may be what is broken */}
+                    <Button intent="gray-outline" onClick={() => window.location.assign("/")}>Go home</Button>
+                </div>
+                <ErrorDetails error={error} />
+            </div>
         </LuffyError>
     )
 }

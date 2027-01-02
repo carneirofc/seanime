@@ -48,7 +48,7 @@ export function TorrentStreamEpisodeSection(props: TorrentStreamEpisodeSectionPr
      */
     const episodesToWatch = useMemo(() => {
         if (!episodeCollection?.episodes) return []
-        let ret = [...episodeCollection?.episodes]
+        let ret = [...episodeCollection.episodes]
         ret = ((!!entry.listData?.progress && !!entry.media?.episodes && entry.listData?.progress === entry.media?.episodes)
                 ? ret?.reverse()
                 : ret?.slice(entry.listData?.progress || 0)
@@ -159,6 +159,7 @@ export function TorrentStreamEpisodeSection(props: TorrentStreamEpisodeSectionPr
                                 {!!onPlayExternallyEpisodeClick ? <DropdownMenu
                                     trigger={
                                         <IconButton
+                                            aria-label="More options"
                                             icon={<BiDotsHorizontal />}
                                             intent="gray-basic"
                                             size="xs"

@@ -2,7 +2,7 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { SelectItem, SelectItemIndicator, SelectItemText } from "@radix-ui/react-select"
 import { cva } from "class-variance-authority"
 import * as React from "react"
-import { BasicField, BasicFieldOptions, extractBasicFieldProps } from "../basic-field"
+import { BasicField, BasicFieldOptions, extractBasicFieldProps, getFieldAriaLabel } from "../basic-field"
 import { cn, ComponentAnatomy, defineStyleAnatomy } from "../core/styling"
 import { mergeRefs } from "../core/utils"
 import { extractInputPartProps, hiddenInputStyles, InputAddon, InputAnatomy, InputContainer, InputIcon, InputStyling } from "../input"
@@ -15,7 +15,7 @@ export const SelectAnatomy = defineStyleAnatomy({
     root: cva([
         "UI-Select__root",
         "inline-flex items-center justify-between relative whitespace-nowrap truncate",
-        "focus-visible:outline-none focus-visible:ring-1 ring-offset-1 ring-offset-(--background) focus-visible:ring-white/40",
+        "focus-visible:outline-none focus-visible:ring-2 ring-offset-1 ring-offset-(--background) focus-visible:ring-(--ring)",
     ]),
     chevronIcon: cva([
         "UI-Combobox__chevronIcon",
@@ -191,7 +191,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>((props, r
                             SelectAnatomy.root(),
                             className,
                         )}
-                        aria-label={basicFieldProps.name || "Select"}
+                        aria-label={getFieldAriaLabel(basicFieldProps.label, placeholder || basicFieldProps.name || "Select")}
                         {...rest}
                     >
                         <SelectPrimitive.Value placeholder={placeholder} />

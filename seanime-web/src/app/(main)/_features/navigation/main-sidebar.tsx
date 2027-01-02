@@ -622,7 +622,9 @@ function SidebarUser({ isCollapsed, expandedSidebar, onLogout }: { isCollapsed: 
             {!!user && <div className="flex w-full gap-2 flex-col">
                 <Popover
                     trigger={
-                        <div
+                        <button
+                            type="button"
+                            aria-label="Account"
                             className={cn(
                                 "w-full flex p-2 pt-1 items-center space-x-3 cursor-pointer rounded-lg hover:bg-white/5 transition-colors",
                                 { "hidden": ctx.isBelowBreakpoint },
@@ -630,7 +632,7 @@ function SidebarUser({ isCollapsed, expandedSidebar, onLogout }: { isCollapsed: 
                         >
                             <Avatar size="sm" src={avatarSrc || undefined} />
                             {expandedSidebar && <p className="truncate text-sm text-(--muted)">{user?.viewer?.name}</p>}
-                        </div>
+                        </button>
                     }
                     open={popoverOpen}
                     onOpenChange={setPopoverOpen}

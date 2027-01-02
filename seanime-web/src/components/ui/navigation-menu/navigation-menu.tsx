@@ -22,7 +22,7 @@ export const NavigationMenuAnatomy = defineStyleAnatomy({
         "text-(--muted) hover:text-(--foreground)",
         "data-[current=true]:text-white", // Selected
         "font-semibold leading-none",
-        "focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-(--ring)",
+        "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)",
     ], {
         variants: {
             size: {

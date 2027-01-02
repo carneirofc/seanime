@@ -49,6 +49,7 @@ export function MediaSyncTrackButton(props: MediaSyncTrackButtonProps) {
         <>
             <Tooltip
                 trigger={<IconButton
+                    aria-label={isTracked ? "Remove offline data" : "Save locally"}
                     icon={isTracked ? <MdOutlineOfflinePin /> : <MdOutlineDownloadForOffline />}
                     onClick={() => isTracked ? confirmUntrack.open() : handleToggle()}
                     loading={isLoading || isAdding || isRemoving}

@@ -129,6 +129,7 @@ export function DownloadedChapterList(props: DownloadedChapterListProps) {
                         {row.original.downloaded && <p className="text-(--muted) px-1"><MdOutlineOfflinePin className="text-2xl" /></p>}
 
                         {row.original.downloaded && <IconButton
+                            aria-label="Download as archive"
                             intent="gray-subtle"
                             size="md"
                             disabled={isDownloadingArchive}
@@ -144,6 +145,7 @@ export function DownloadedChapterList(props: DownloadedChapterListProps) {
                         />}
 
                         {row.original.downloaded && <IconButton
+                            aria-label="Read chapter"
                             intent="gray-subtle"
                             size="md"
                             onClick={() => {

@@ -1,7 +1,7 @@
 import { AL_MediaFormat, AL_MediaSeason, AL_MediaSort, AL_MediaStatus } from "@/api/generated/types"
 import { atomWithImmer } from "jotai-immer"
 
-type Params = {
+export type AdvancedSearchParams = {
     active: boolean
     title: string | null
     sorting: AL_MediaSort[] | null
@@ -17,7 +17,7 @@ type Params = {
     type: "anime" | "manga"
 }
 
-export const __advancedSearch_paramsAtom = atomWithImmer<Params>({
+export const __advancedSearch_paramsAtom = atomWithImmer<AdvancedSearchParams>({
     active: true,
     title: null,
     sorting: null,

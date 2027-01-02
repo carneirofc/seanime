@@ -55,6 +55,7 @@ export function AnimeEntryDropdownMenu({ entry, details }: { entry: Anime_Entry,
             <DropdownMenu
                 data-anime-entry-dropdown-menu
                 trigger={<IconButton
+                    aria-label="More options"
                     data-anime-entry-dropdown-menu-trigger
                     icon={<BiDotsVerticalRounded />}
                     intent="gray-subtle"

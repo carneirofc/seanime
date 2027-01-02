@@ -29,8 +29,8 @@ export const TabsAnatomy = defineStyleAnatomy({
     }),
     trigger: cva([
         "UI-Tabs__trigger appearance-none shadow-none",
-        "inline-flex h-full items-center justify-center whitespace-nowrap text-sm font-medium ring-offset-(--background)",
-        "transition-all focus-visible:outline-none focus-visible:ring-1 ring-offset-1 ring-offset-(--background) focus-visible:ring-white/40",
+        "inline-flex h-full items-center justify-center whitespace-nowrap text-sm font-medium",
+        "transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)",
         "disabled:pointer-events-none disabled:opacity-50",
     ], {
         variants: {
@@ -40,7 +40,7 @@ export const TabsAnatomy = defineStyleAnatomy({
                     "data-[state=active]:border-(--brand) data-[state=active]:text-(--foreground)",
                 ],
                 pill: [
-                    "text-base px-6 h-auto py-2 rounded-(--radius-md) w-fit md:w-full border-none text-(--muted)",
+                    "text-base px-3 sm:px-6 h-auto py-2 rounded-(--radius-md) w-fit md:w-full border-none text-(--muted)",
                     "data-[state=active]:bg-(--subtle) data-[state=active]:text-white dark:hover:text-white",
                 ],
                 none: [

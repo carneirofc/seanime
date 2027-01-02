@@ -48,6 +48,7 @@ export function AnimeAutoDownloaderButton(props: AnimeAutoDownloaderButtonProps)
                 open={isModalOpen}
                 onOpenChange={setIsModalOpen}
                 trigger={<IconButton
+                    aria-label="Auto Downloader"
                     icon={isTracked ? <TbWorldDownload /> : <TbWorldDownload />}
                     loading={isLoading}
                     intent={isTracked ? "primary-subtle" : "gray-subtle"}

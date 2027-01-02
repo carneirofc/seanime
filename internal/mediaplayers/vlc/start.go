@@ -22,7 +22,8 @@ func (vlc *VLC) getExecutableName() string {
 
 func (vlc *VLC) GetExecutablePath() string {
 
-	if len(vlc.Path) > 0 {
+	// A path that was stored on another operating system is ignored
+	if len(vlc.Path) > 0 && !util.IsForeignPath(vlc.Path) {
 		return vlc.Path
 	}
 

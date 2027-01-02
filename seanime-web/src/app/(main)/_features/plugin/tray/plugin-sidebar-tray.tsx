@@ -10,9 +10,9 @@ import { DebugLogEntry } from "@/app/(main)/_features/plugin/tray/plugin-debug-w
 import { maxDebugLogs } from "@/app/(main)/_features/plugin/tray/plugin-debug-window.tsx"
 import { PluginDebugWindow } from "@/app/(main)/_features/plugin/tray/plugin-debug-window.tsx"
 import { PluginTray, TrayIcon } from "@/app/(main)/_features/plugin/tray/plugin-tray"
+import { PluginTrayIconImage } from "@/app/(main)/_features/plugin/tray/plugin-tray-icon-image"
 import { useWebsocketMessageListener } from "@/app/(main)/_hooks/handle-websockets"
 import { useServerDisabledFeatures } from "@/app/(main)/_hooks/use-server-status"
-import { SeaImage } from "@/components/shared/sea-image"
 import { Badge } from "@/components/ui/badge"
 import { IconButton } from "@/components/ui/button"
 import { cn } from "@/components/ui/core/styling"
@@ -25,7 +25,7 @@ import { useAtom } from "jotai/react"
 import { atom } from "jotai/vanilla"
 import React from "react"
 import { LuSquareTerminal } from "react-icons/lu"
-import { LuBlocks, LuCircleDashed, LuCircuitBoard, LuComponent, LuRefreshCw } from "react-icons/lu"
+import { LuBlocks, LuCircuitBoard, LuComponent, LuRefreshCw } from "react-icons/lu"
 import { TbPinned, TbPinnedFilled } from "react-icons/tb"
 import {
     usePluginListenDebugClearEvent,
@@ -122,6 +122,7 @@ const ExtensionList = ({
                         <Tooltip
                             side="right"
                             trigger={<IconButton
+                                aria-label="Tray Plugins"
                                 intent="gray-basic"
                                 size="sm"
                                 icon={<LuComponent className="size-5 text-(--muted)" />}
@@ -160,19 +161,7 @@ const ExtensionList = ({
                                     }}
                                 >
                                     <div className="w-8 h-8 rounded-full flex items-center justify-center overflow-hidden relative flex-none">
-                                        {trayIcon.iconUrl ? <SeaImage
-                                            src={trayIcon.iconUrl}
-                                            alt="logo"
-                                            fill
-                                            className="p-1 w-full h-full object-contain"
-                                            data-plugin-tray-icon-image
-                                            isExternal
-                                        /> : <div
-                                            className="w-8 h-8 rounded-full flex items-center justify-center flex-none"
-                                            data-plugin-tray-icon-image-fallback
-                                        >
-                                            <LuCircleDashed className="text-2xl" />
-                                        </div>}
+                                        <PluginTrayIconImage iconUrl={trayIcon.iconUrl} />
                                     </div>
                                     <p className="text-sm font-medium line-clamp-1 tracking-wide min-w-0">{trayIcon.extensionName}</p>
                                     {!!trayIcon.badgeNumber && <Badge
@@ -196,6 +185,7 @@ const ExtensionList = ({
                                     <Tooltip
                                         trigger={<div>
                                             {isPinned(trayIcon.extensionId) ? <IconButton
+                                                aria-label="Unpin"
                                                 intent="primary-basic"
                                                 size="sm"
                                                 icon={<TbPinnedFilled className="size-5" />}
@@ -207,6 +197,7 @@ const ExtensionList = ({
                                                 }}
                                                 disabled={isSettingPluginSettingsPinnedTrays}
                                             /> : <IconButton
+                                                aria-label="Pin"
                                                 intent="gray-basic"
                                                 size="sm"
                                                 icon={<TbPinned className="size-5 text-(--muted)" />}
@@ -234,6 +225,7 @@ const ExtensionList = ({
                          <p className="text-sm font-medium">{extension.id}</p>
                          <div>
                          <IconButton
+                         aria-label={`Reload ${extension.id}`}
                          intent="warning-basic"
                          size="sm"
                          icon={<LuRefreshCw className="size-5" />}
@@ -251,6 +243,7 @@ const ExtensionList = ({
                     side={place === "top" ? "bottom" : "right"}
                     trigger={<div>
                         <IconButton
+                            aria-label="Development extensions"
                             intent="warning-basic"
                             size="sm"
                             icon={<LuCircuitBoard className="size-4" />}
@@ -277,6 +270,7 @@ const ExtensionList = ({
                                     <Tooltip
                                         trigger={<div>
                                             <IconButton
+                                                aria-label="Debug logs"
                                                 intent={debugCounts[extension.id] ? "primary-basic" : "gray-basic"}
                                                 size="sm"
                                                 icon={<LuSquareTerminal className="size-5" />}
@@ -286,6 +280,7 @@ const ExtensionList = ({
                                         </div>}
                                     >Debug logs</Tooltip>
                                     <IconButton
+                                        aria-label={`Reload ${extension.id}`}
                                         intent="warning-basic"
                                         size="sm"
                                         icon={<LuRefreshCw className="size-5" />}
@@ -519,6 +514,7 @@ export function PluginSidebarTray({ place }: { place: "sidebar" | "top" }) {
                     side="bottom"
                     trigger={<div>
                         <IconButton
+                            aria-label="Tray Plugins"
                             intent="gray-basic"
                             size="sm"
                             icon={<LuBlocks className="size-5 text-(--muted)" />}

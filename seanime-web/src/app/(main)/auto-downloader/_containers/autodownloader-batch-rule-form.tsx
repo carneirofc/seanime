@@ -383,6 +383,7 @@ export function MediaArrayField(props: MediaArrayFieldProps) {
             ))}
             <div className="flex gap-2 flex-wrap">
                 <IconButton
+                    aria-label="Add anime"
                     intent="success"
                     className="rounded-full"
                     onClick={() => append({
@@ -485,6 +486,7 @@ function MediaFieldItem(props: MediaFieldItemProps) {
                     </div>
                 </div>
                 <CloseButton
+                    aria-label="Remove"
                     size="sm"
                     intent="alert-subtle"
                     onClick={onRemove}
@@ -499,6 +501,7 @@ function MediaFieldItem(props: MediaFieldItemProps) {
 
 
 function sanitizeDirectoryName(input: string): string {
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are not allowed in directory names
     const disallowedChars = /[<>:"/\\|?*\x00-\x1F.!`]/g // Pattern for disallowed characters
     // Replace disallowed characters with an underscore
     const sanitized = input.replace(disallowedChars, " ")

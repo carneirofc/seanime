@@ -124,8 +124,9 @@ export default function Page() {
                         Custom source{provider ? `: ${customSource?.name ?? ""}` : "s"}
                     </h3>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-col md:flex-row gap-2">
                         <Select
+                            aria-label="Source"
                             leftAddon={<MdDataSaverOn className={cn("text-indigo-300 font-bold text-xl")} />}
                             placeholder="Select a source" className="w-full"
                             options={customSources?.map(s => ({
@@ -141,9 +142,10 @@ export default function Page() {
                                     return
                                 })
                             }}
-                            fieldClass="w-[400px]"
+                            fieldClass="md:w-[400px]"
                         />
                         <Select
+                            aria-label="Type"
                             className="w-full"
                             options={[
                                 ...((supportsAnime || !supportsManga) ? [{ label: "Anime", value: "anime" }] : []),
@@ -155,7 +157,7 @@ export default function Page() {
                                 draft.page = 1 // Reset page when changing type
                                 return
                             })}
-                            fieldClass="w-[240px]"
+                            fieldClass="md:w-[240px]"
                         />
                         <TextInput
                             leftIcon={<FiSearch />}
@@ -307,6 +309,7 @@ function CustomSourceResults({
                 </h4>
                 <div className="flex items-center gap-4">
                     <Select
+                        aria-label="Results per page"
                         value={String(params.perPage)}
                         onValueChange={v => setParams(draft => {
                             draft.perPage = Number(v)
@@ -332,6 +335,7 @@ function CustomSourceResults({
             <MediaCardLazyGrid itemCount={media.length}>
                 {media.map((item: any, index: number) => (
                     <MediaEntryCard
+                        // biome-ignore lint/suspicious/noArrayIndexKey: an extension may return the same media twice
                         key={`${item.id}-${index}`}
                         media={item}
                         type={params.type}
@@ -350,6 +354,7 @@ function CustomSourceResults({
                         />
                         {getVisiblePages().map((page, index) => (
                             page === "ellipsis" ? (
+                                // biome-ignore lint/suspicious/noArrayIndexKey: an ellipsis has no identity other than its position
                                 <PaginationEllipsis key={`ellipsis-${index}`} />
                             ) : (
                                 <PaginationItem

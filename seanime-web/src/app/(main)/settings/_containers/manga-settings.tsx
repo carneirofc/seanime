@@ -1,5 +1,7 @@
 import { useListMangaProviderExtensions } from "@/api/hooks/extensions.hooks"
 import { useServerStatus } from "@/app/(main)/_hooks/use-server-status"
+import { MissingProviderAlert } from "@/app/(main)/extensions/_components/missing-provider-alert"
+import { useMissingProvider, withMissingProviderOption } from "@/app/(main)/extensions/_lib/missing-provider"
 import { useStoredMangaProviders } from "@/app/(main)/manga/_lib/handle-manga-selected-provider"
 import { SettingsCard, SettingsPageHeader } from "@/app/(main)/settings/_components/settings-card"
 import { SettingsSubmitButton } from "@/app/(main)/settings/_components/settings-submit-button"
@@ -34,15 +36,17 @@ export function MangaSettings(props: MangaSettingsProps) {
     const { storedProviders, overwriteStoredProviders, overwriteStoredProvidersWith } = useStoredMangaProviders(extensions)
     const [storedProvidersHistory, setStoredProvidersHistory] = useAtom(__manga_storedProvidersHistoryAtom)
 
+    const missingProvider = useMissingProvider(serverStatus?.settings?.manga?.defaultMangaProvider, extensions)
+
     const options = React.useMemo(() => {
-        return [
+        return withMissingProviderOption([
             { label: "Auto", value: "-" },
             ...(extensions?.map(provider => ({
                 label: provider.name,
                 value: provider.id,
             })) ?? []).sort((a, b) => a.label.localeCompare(b.label)),
-        ]
-    }, [extensions])
+        ], missingProvider)
+    }, [extensions, missingProvider])
 
     const defaultProviderExt = extensions?.find(e => e.id === serverStatus?.settings?.manga?.defaultMangaProvider)
 
@@ -92,6 +96,10 @@ export function MangaSettings(props: MangaSettingsProps) {
                     help="Provider selected by default when opening a new manga series."
                     options={options}
                 />
+                <MissingProviderAlert missing={missingProvider}>
+                    Choose another provider, or install or enable this one again. Until then, a series you open for the first time has no source
+                    until you pick one.
+                </MissingProviderAlert>
                 {(!!defaultProviderExt && f.watch("defaultMangaProvider") === serverStatus?.settings?.manga?.defaultMangaProvider) && (
                     <div className="flex w-full space-x-4 flex-wrap">
                         <Button className="px-0 py-1" intent="warning-link" onClick={() => confirmDialog.open()}>

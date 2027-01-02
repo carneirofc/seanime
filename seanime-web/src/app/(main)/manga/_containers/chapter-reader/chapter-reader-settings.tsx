@@ -363,6 +363,7 @@ export function ChapterReaderSettings(props: ChapterReaderSettingsProps) {
         <>
             <DropdownMenu
                 trigger={<IconButton
+                    aria-label="Reader options"
                     data-chapter-reader-settings-dropdown-menu-trigger
                     icon={<LuSettings />}
                     intent="gray-basic"
@@ -386,6 +387,7 @@ export function ChapterReaderSettings(props: ChapterReaderSettingsProps) {
             <Drawer
                 trigger={
                     <IconButton
+                        aria-label="Reader settings"
                         icon={<BiCog />}
                         intent="gray-basic"
                         className="hidden lg:flex"

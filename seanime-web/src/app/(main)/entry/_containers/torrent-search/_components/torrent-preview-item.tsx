@@ -160,7 +160,7 @@ const TorrentPreviewItem = memo((props: TorrentPreviewItemProps) => {
         if (partNumbers?.length && partNumbers.length > 1) {
             const s1 = parseInt(partNumbers[0])
             const lastS = parseInt(partNumbers[partNumbers.length - 1])
-            if (s1 != lastS) {
+            if (s1 !== lastS) {
                 if (uniqBy(partNumbers, n => parseInt(n)).length === 2 && lastS - s1 === 1)
                     t = `Part ${s1} and ${lastS}`
                 else
@@ -173,7 +173,7 @@ const TorrentPreviewItem = memo((props: TorrentPreviewItemProps) => {
         if (seasonNumbers?.length && seasonNumbers.length > 1) {
             const s1 = parseInt(seasonNumbers[0])
             const lastS = parseInt(seasonNumbers[seasonNumbers.length - 1])
-            if (s1 != lastS) {
+            if (s1 !== lastS) {
                 if (uniqBy(seasonNumbers, n => parseInt(n)).length === 2 && lastS - s1 === 1)
                     t = `Season ${s1} and ${lastS}`
                 else
@@ -350,6 +350,7 @@ const TorrentPreviewItem = memo((props: TorrentPreviewItemProps) => {
                 {link && <Tooltip
                     side="left"
                     trigger={<IconButton
+                        aria-label="Open in browser"
                         data-torrent-preview-item-open-in-browser-button
                         icon={<BiLinkExternal className="text-(--muted)" />}
                         intent="gray-basic"

@@ -188,7 +188,7 @@ export function ExtensionList(props: ExtensionListProps) {
                         </Button>
                     </AddExtensionModal>
 
-                    <DropdownMenu trigger={<IconButton icon={<BiDotsVerticalRounded />} intent="gray-basic" />}>
+                    <DropdownMenu trigger={<IconButton aria-label="More options" icon={<BiDotsVerticalRounded />} intent="gray-basic" />}>
 
                         <DropdownMenuItem
                             onClick={() => {

@@ -106,6 +106,7 @@ export function DetailedLibraryView(props: LibraryViewProps) {
             {!isHomeItem && <div className="flex flex-col md:flex-row gap-4 justify-between" data-detailed-library-view-header-container>
                 <div className="flex gap-4 items-center relative w-fit">
                     <IconButton
+                        aria-label="Back to Home"
                         icon={<AiOutlineArrowLeft />}
                         rounded
                         intent="white-outline"
@@ -417,6 +418,7 @@ export function SearchOptions() {
                 />
                 <div className="flex gap-4 items-center w-full">
                     <IconButton
+                        aria-label="Clear filters"
                         icon={<BiTrash />} intent="alert-subtle" className="flex-none" onClick={() => {
                         setParams(DETAILED_LIBRARY_DEFAULT_PARAMS)
                     }}

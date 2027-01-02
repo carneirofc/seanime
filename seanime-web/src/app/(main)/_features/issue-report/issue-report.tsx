@@ -759,6 +759,7 @@ export function IssueReport() {
                             </div>
                             <div className="ml-auto">
                                 <IconButton
+                                    aria-label="Close"
                                     intent="gray-basic"
                                     size="xs"
                                     icon={<BiX />}
@@ -855,6 +856,7 @@ export function IssueReport() {
                             </button>
                             <Tooltip
                                 trigger={<IconButton
+                                    aria-label="Cancel recording"
                                     intent="gray-basic"
                                     size="sm"
                                     icon={<BiX />}

@@ -76,6 +76,7 @@ function WatchlistMediaCard(props: { media: WatchlistMedia, onRemove: () => void
                 <p className="text-xs text-(--muted) capitalize">{media.type}{media.year ? ` • ${media.year}` : ""}</p>
             </SeaLink>
             <IconButton
+                aria-label={`Remove ${media.title}`}
                 icon={<LuX />}
                 intent="alert"
                 size="sm"
@@ -100,7 +101,7 @@ function WatchlistSection(props: {
                     <EditableTitle value={watchlist.name} onChange={onRename} />
                     <span className="text-xs text-(--muted) shrink-0">{watchlist.media.length}</span>
                 </div>
-                <IconButton icon={<BiTrash />} intent="alert-subtle" size="sm" onClick={onDelete} />
+                <IconButton aria-label={`Delete ${watchlist.name}`} icon={<BiTrash />} intent="alert-subtle" size="sm" onClick={onDelete} />
             </div>
 
             {watchlist.media.length === 0 ? (
@@ -138,6 +139,7 @@ function GroupingSection(props: {
                     className="text-lg font-semibold"
                 />
                 <IconButton
+                    aria-label={`Delete ${grouping.name}`}
                     icon={<BiTrash />}
                     intent="alert-subtle"
                     size="sm"
