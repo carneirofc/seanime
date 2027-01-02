@@ -77,6 +77,8 @@ payload will be silently missing from `types.ts` until it is added there).
 - `src/components/ui/` — design primitives built on Radix UI and Tailwind.
 - `src/components/shared/` — cross-feature widgets.
 - There is no `src/ui/` directory.
+- `IconButton` requires an `aria-label`. It is also the hover text, unless the button is inside a
+  `Tooltip`; use the same words there.
 
 ### Forms
 
