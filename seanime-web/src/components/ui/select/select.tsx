@@ -15,7 +15,7 @@ export const SelectAnatomy = defineStyleAnatomy({
     root: cva([
         "UI-Select__root",
         "inline-flex items-center justify-between relative whitespace-nowrap truncate",
-        "focus-visible:outline-none focus-visible:ring-1 ring-offset-1 ring-offset-(--background) focus-visible:ring-white/40",
+        "focus-visible:outline-none focus-visible:ring-2 ring-offset-1 ring-offset-(--background) focus-visible:ring-(--ring)",
     ]),
     chevronIcon: cva([
         "UI-Combobox__chevronIcon",

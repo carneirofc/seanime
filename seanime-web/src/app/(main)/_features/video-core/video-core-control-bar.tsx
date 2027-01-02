@@ -409,7 +409,7 @@ export function VideoCoreControlButtonIcon(props: VideoCoreControlButtonProps) {
             style={{}}
             className={cn(
                 "vc-control-button flex items-center justify-center transition-opacity relative h-full",
-                "focus-visible:outline-none focus:outline-none focus-visible:opacity-50",
+                "focus-visible:outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)",
                 // Better touch targets on mobile
                 isMobile ? "px-1 text-2xl" : "px-2 text-3xl hover:opacity-80",
                 isMiniPlayer && !isMobile && "text-2xl",

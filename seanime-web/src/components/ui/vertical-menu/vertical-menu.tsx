@@ -20,6 +20,7 @@ export const VerticalMenuAnatomy = defineStyleAnatomy({
         "group/verticalMenu_item relative flex flex-none items-center w-full font-medium rounded-lg transition cursor-pointer",
         "hover:text-(--foreground)",
         "focus-visible:bg-(--subtle) outline-none text-(--muted)",
+        "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)",
         "data-[current=true]:bg-(--subtle) data-[current=true]:text-(--foreground)",
     ], {
         variants: {
