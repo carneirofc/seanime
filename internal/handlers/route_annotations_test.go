@@ -4,7 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -43,12 +43,16 @@ var (
 // annotatedRoutes returns the handler of every "METHOD /path" in the @route annotations.
 func annotatedRoutes(t *testing.T) map[string]string {
 	t.Helper()
-	notTest := func(info fs.FileInfo) bool { return !strings.HasSuffix(info.Name(), "_test.go") }
-	packages, err := parser.ParseDir(token.NewFileSet(), ".", notTest, parser.ParseComments)
+	files, err := filepath.Glob("*.go")
 	require.NoError(t, err)
 
 	routes := map[string]string{}
-	for _, file := range packages["handlers"].Files {
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), name, nil, parser.ParseComments)
+		require.NoError(t, err)
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {

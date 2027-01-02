@@ -24,6 +24,7 @@ All notable changes to this project will be documented in this file.
 - 🐛 web: An error without a message names the request and its status instead of "Unknown error".
 - 🐛 extensions: An extension with settings is no longer reported as having an update when its code is the same as the source's. The check compared the code after the settings had been filled in.
 - 🦺 security: The code of an extension, as shown in the code editor and returned by the API, no longer contains the values of its settings, which can be passwords. Saving in the editor wrote them into the extension's file. If you edited the code of an extension that has settings, reload it from its source to get the placeholders back.
+- 👷 ci: The test that compares the route annotations with the registered routes no longer uses the deprecated `parser.ParseDir`.
 - 🐛 tray: Quitting from the tray menu writes the last lines to the log file. A server without a D-Bus session no longer crashes when it stops after a failed self-update.
 - 🐛 tray: KDE Plasma remembers across updates whether the tray icon is shown or hidden. Its identifier contained the version. The choice has to be made once more after this update.
 - ✨ tray: On Linux a left click on the tray icon opens the web interface, and a right click still opens the menu. The menu entry is called "Open Seanime" instead of showing the address.
