@@ -226,9 +226,9 @@ export function AdvancedSearchOptions() {
 }
 
 function TitleInput() {
-    const [inputValue, setInputValue] = useState("")
-    const debouncedTitle = useDebounce(inputValue, 500)
     const [params, setParams] = useAtom(__advancedSearch_paramsAtom)
+    const [inputValue, setInputValue] = useState(params.title || "")
+    const debouncedTitle = useDebounce(inputValue, 500)
 
     const ref = React.useRef<HTMLInputElement | null>(null)
 
