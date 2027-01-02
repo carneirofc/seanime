@@ -149,7 +149,32 @@ export default function Page() {
         }
     }, [searchParams])
 
+    // Below the `lg` breakpoint the tabs are a row that scrolls sideways. Keep the open one in view.
+    const tabRowRef = React.useRef<HTMLDivElement>(null)
+    const isLoaded = !!status?.settings
+    React.useEffect(() => {
+        const row = tabRowRef.current
+        const active = row?.querySelector<HTMLElement>("[role=tab][data-state=active]")
+        if (row && active) row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2
+    }, [tab, isLoaded])
+
     if (!status?.settings) return <LoadingSpinner />
+
+    const donateLink = (
+        <SeaLink
+            href="https://github.com/sponsors/5rahim"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            <Button
+                intent="gray-link"
+                size="md"
+                leftIcon={<BiDonateHeart className="text-lg" />}
+            >
+                Donate
+            </Button>
+        </SeaLink>
+    )
 
     return (
         <>
@@ -168,19 +193,25 @@ export default function Page() {
                         "h-9 lg:justify-start px-3 transition-all duration-200 hover:bg-(--subtle)/50 hover:transform",
                     )}
                     listClass={cn(
-                        "w-full flex flex-wrap lg:flex-nowrap h-fit",
-                        "lg:block p-2 lg:p-0",
+                        "w-full block h-fit p-2 lg:p-0",
                     )}
                     data-settings-page-tabs
                 >
-                    <TabsList className="flex-wrap max-w-full lg:space-y-2 lg:sticky lg:top-10">
+                    <TabsList className="max-w-full lg:space-y-2 lg:sticky lg:top-10">
                         <SettingsNavCard>
-                            <div className="flex flex-col gap-4 md:flex-row justify-between items-center">
-
+                            <div className="flex items-center gap-2 px-2 pb-1 lg:hidden">
+                                <h4>Settings</h4>
+                                <p className="text-(--muted) text-sm flex-1 truncate">
+                                    {status?.version} {status?.versionName}, {capitalize(status?.os)}
+                                </p>
+                                {donateLink}
                             </div>
-                            <div className="overflow-x-none overflow-y-hidden rounded-md space-y-1 lg:space-y-3 flex justify-center flex-wrap lg:block">
+                            <div
+                                ref={tabRowRef}
+                                className="relative overflow-x-auto overflow-y-hidden rounded-md lg:space-y-3 flex lg:block"
+                            >
 
-                                <Card className="lg:p-2 contents lg:block border-0 bg-transparent lg:border lg:bg-gray-950/80">
+                                <Card className="lg:p-2 hidden lg:block border-0 bg-transparent lg:border lg:bg-gray-950/80">
                                     <div className="space-y-2 p-4 w-full">
                                         <h4 className="text-center text-xl font-bold">Settings</h4>
                                         <div className="space-y-1">
@@ -306,20 +337,8 @@ export default function Page() {
                             </div>
                         </SettingsNavCard>
 
-                        <div className="flex justify-center mt-0! pb-4">
-                            <SeaLink
-                                href="https://github.com/sponsors/5rahim"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                <Button
-                                    intent="gray-link"
-                                    size="md"
-                                    leftIcon={<BiDonateHeart className="text-lg" />}
-                                >
-                                    Donate
-                                </Button>
-                            </SeaLink>
+                        <div className="hidden lg:flex justify-center mt-0! pb-4">
+                            {donateLink}
                         </div>
                     </TabsList>
 

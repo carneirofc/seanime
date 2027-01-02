@@ -34,7 +34,7 @@ export default function Page() {
                 data-torrent-list-page-container
                 className="space-y-4 p-4 sm:p-8"
             >
-                <div data-torrent-list-page-header className="flex items-center w-full justify-between">
+                <div data-torrent-list-page-header className="flex flex-col sm:flex-row gap-4 sm:items-center w-full justify-between">
                     <div data-torrent-list-page-header-title>
                         <h2>Active torrents</h2>
                         <p className="text-(--muted)">

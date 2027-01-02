@@ -40,7 +40,7 @@ export const TabsAnatomy = defineStyleAnatomy({
                     "data-[state=active]:border-(--brand) data-[state=active]:text-(--foreground)",
                 ],
                 pill: [
-                    "text-base px-6 h-auto py-2 rounded-(--radius-md) w-fit md:w-full border-none text-(--muted)",
+                    "text-base px-3 sm:px-6 h-auto py-2 rounded-(--radius-md) w-fit md:w-full border-none text-(--muted)",
                     "data-[state=active]:bg-(--subtle) data-[state=active]:text-white dark:hover:text-white",
                 ],
                 none: [

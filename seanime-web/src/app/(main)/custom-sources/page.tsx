@@ -124,7 +124,7 @@ export default function Page() {
                         Custom source{provider ? `: ${customSource?.name ?? ""}` : "s"}
                     </h3>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-col md:flex-row gap-2">
                         <Select
                             aria-label="Source"
                             leftAddon={<MdDataSaverOn className={cn("text-indigo-300 font-bold text-xl")} />}
@@ -142,7 +142,7 @@ export default function Page() {
                                     return
                                 })
                             }}
-                            fieldClass="w-[400px]"
+                            fieldClass="md:w-[400px]"
                         />
                         <Select
                             aria-label="Type"
@@ -157,7 +157,7 @@ export default function Page() {
                                 draft.page = 1 // Reset page when changing type
                                 return
                             })}
-                            fieldClass="w-[240px]"
+                            fieldClass="md:w-[240px]"
                         />
                         <TextInput
                             leftIcon={<FiSearch />}
