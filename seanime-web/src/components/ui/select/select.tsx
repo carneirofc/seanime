@@ -2,7 +2,7 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { SelectItem, SelectItemIndicator, SelectItemText } from "@radix-ui/react-select"
 import { cva } from "class-variance-authority"
 import * as React from "react"
-import { BasicField, BasicFieldOptions, extractBasicFieldProps } from "../basic-field"
+import { BasicField, BasicFieldOptions, extractBasicFieldProps, getFieldAriaLabel } from "../basic-field"
 import { cn, ComponentAnatomy, defineStyleAnatomy } from "../core/styling"
 import { mergeRefs } from "../core/utils"
 import { extractInputPartProps, hiddenInputStyles, InputAddon, InputAnatomy, InputContainer, InputIcon, InputStyling } from "../input"
@@ -191,7 +191,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>((props, r
                             SelectAnatomy.root(),
                             className,
                         )}
-                        aria-label={basicFieldProps.name || "Select"}
+                        aria-label={getFieldAriaLabel(basicFieldProps.label, placeholder || basicFieldProps.name || "Select")}
                         {...rest}
                     >
                         <SelectPrimitive.Value placeholder={placeholder} />

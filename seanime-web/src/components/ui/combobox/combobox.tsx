@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority"
 import * as React from "react"
 import { BiX } from "react-icons/bi"
-import { BasicField, BasicFieldOptions, extractBasicFieldProps } from "../basic-field"
+import { BasicField, BasicFieldOptions, extractBasicFieldProps, getFieldAriaLabel } from "../basic-field"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandProps } from "../command"
 import { cn, ComponentAnatomy, defineStyleAnatomy } from "../core/styling"
 import { mergeRefs } from "../core/utils"
@@ -209,6 +209,7 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>((prop
                             id={basicFieldProps.id}
                             role="combobox"
                             aria-expanded={open}
+                            aria-label={getFieldAriaLabel(basicFieldProps.label, placeholder)}
                             className={cn(
                                 InputAnatomy.root({
                                     size,

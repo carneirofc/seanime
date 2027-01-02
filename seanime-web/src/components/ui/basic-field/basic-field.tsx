@@ -118,6 +118,15 @@ export function extractBasicFieldProps<Props extends BasicFieldOptions>(props: P
     ]
 }
 
+/**
+ * `aria-label` for a control whose label may be hidden or missing. A label that is an element is
+ * left to its `for` attribute.
+ */
+export function getFieldAriaLabel(label: React.ReactNode, fallback?: string) {
+    if (typeof label === "string" && !!label) return label
+    return label ? undefined : fallback
+}
+
 /* -------------------------------------------------------------------------------------------------
  * BasicField
  * -----------------------------------------------------------------------------------------------*/
