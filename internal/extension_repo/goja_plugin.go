@@ -162,10 +162,10 @@ func NewGojaPlugin(
 	p.bindHooks()
 
 	// 3. Convert the payload to JavaScript if necessary
-	source := ext.Payload
+	source := payloadWithUserConfig(ext)
 	if language == extension.LanguageTypescript {
 		var err error
-		source, err = JSVMTypescriptToJS(ext.Payload)
+		source, err = JSVMTypescriptToJS(source)
 		if err != nil {
 			logger.Error().Err(err).Msg("extensions: Failed to convert typescript")
 			return nil, nil, err
