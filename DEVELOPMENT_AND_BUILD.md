@@ -74,7 +74,9 @@ The order matters: `webfs_embed.go` embeds the web interface with `//go:embed al
 step 5 fails with `pattern all:web: no matching files found` if `web/` is missing or empty.
 `web/.gitkeep` is tracked so a clean checkout always compiles.
 
-Step 5 is the headless, fully static build used by CI and both Dockerfiles:
+Step 5 is a fully static build. On Linux it includes the system tray, which needs no CGO; without
+a desktop session the server logs one line and runs without it. On Windows and macOS the tray is
+left out. The container image and the e2e tests use the headless build:
 
 ```bash
 CGO_ENABLED=0 go build -tags=nosystray -trimpath -ldflags="-s -w" -o dist/seanime .

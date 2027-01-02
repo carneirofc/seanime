@@ -8,6 +8,8 @@ import (
 	"fyne.io/systray"
 	"github.com/cli/browser"
 	"github.com/rs/zerolog/log"
+	"os"
+	"runtime"
 	"seanime/internal/constants"
 	"seanime/internal/core"
 	"seanime/internal/handlers"
@@ -18,10 +20,44 @@ import (
 // runSystray runs the system tray. It blocks until systray.Quit() is called.
 // The app loop is started from within onReady so it runs alongside the tray.
 func runSystray(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdater *updater.SelfUpdater) {
-	onExit := func() {}
+	runTray(app, func() { startAppLoop(webFS, app, flags, selfupdater) })
+}
+
+// runTray shows the tray while appLoop runs.
+func runTray(app *core.App, appLoop func()) {
+	// Linux registers the icon while onReady is still running, so what it registers is set
+	// before. The title is also the Id under which Plasma remembers whether to show the icon:
+	// it must not change between releases. Windows has no title.
+	systray.SetTitle("Seanime")
+	if runtime.GOOS == "linux" {
+		// On Windows a left click opens the menu.
+		systray.SetOnTapped(func() { openWebInterface(app) })
+	}
 
 	// Blocks until systray.Quit() is called
-	systray.Run(onReady(webFS, app, flags, selfupdater), onExit)
+	systray.Run(onReady(app, appLoop), func() { onExit(app) })
+}
+
+// onExit writes the end of the log to the file, which is otherwise only written every few seconds.
+func onExit(app *core.App) {
+	log.Trace().Msg("systray: Quit system tray")
+	if app.OnFlushLogs != nil {
+		app.OnFlushLogs()
+	}
+	if runtime.GOOS == "linux" {
+		// The library would now close its D-Bus connection, and panics if there is none.
+		os.Exit(0)
+	}
+}
+
+// openWebInterface does not wait for the browser: the desktop waits for the answer to a click,
+// and some openers only return when the browser is closed.
+func openWebInterface(app *core.App) {
+	go func() {
+		if err := browser.OpenURL(app.Config.GetServerURI("127.0.0.1")); err != nil {
+			log.Warn().Err(err).Msg("systray: Could not open the web interface")
+		}
+	}()
 }
 
 func addQuitItem() {
@@ -32,11 +68,10 @@ func addQuitItem() {
 		<-mQuit.ClickedCh
 		log.Trace().Msg("systray: Quitting system tray")
 		systray.Quit()
-		log.Trace().Msg("systray: Quit system tray")
 	}()
 }
 
-func onReady(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdater *updater.SelfUpdater) func() {
+func onReady(app *core.App, appLoop func()) func() {
 	return func() {
 		buildTime := constants.BuildTime
 		if buildTime == "" {
@@ -44,7 +79,6 @@ func onReady(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdate
 		}
 
 		systray.SetTemplateIcon(icon.Data, icon.Data)
-		systray.SetTitle(fmt.Sprintf("Seanime v%s", constants.Version))
 		systray.SetTooltip(fmt.Sprintf("Seanime v%s | Build %s", constants.Version, buildTime))
 		log.Trace().Msg("systray: App is ready")
 
@@ -53,7 +87,7 @@ func onReady(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdate
 		mVersionInfo.Disable()
 		mBuildInfo := systray.AddMenuItem("Build: "+buildTime, "Build time")
 		mBuildInfo.Disable()
-		mWeb := systray.AddMenuItem(app.Config.GetServerURI("127.0.0.1"), "Open web interface")
+		mWeb := systray.AddMenuItem("Open Seanime", "Open web interface")
 		mOpenLibrary := systray.AddMenuItem("Open Anime Library", "Open anime library")
 		mOpenDataDir := systray.AddMenuItem("Open Data Directory", "Open data directory")
 		mOpenLogsDir := systray.AddMenuItem("Open Log Directory", "Open log directory")
@@ -64,14 +98,14 @@ func onReady(webFS *embed.FS, app *core.App, flags core.SeanimeFlags, selfupdate
 			// Close the systray when the app exits
 			defer systray.Quit()
 
-			startAppLoop(webFS, app, flags, selfupdater)
+			appLoop()
 		}()
 
 		go func() {
 			for {
 				select {
 				case <-mWeb.ClickedCh:
-					_ = browser.OpenURL(app.Config.GetServerURI("127.0.0.1"))
+					openWebInterface(app)
 				case <-mOpenLibrary.ClickedCh:
 					handlers.OpenDirInExplorer(app.LibraryDir)
 				case <-mOpenDataDir.ClickedCh:

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🐛 tray: Quitting from the tray menu writes the last lines to the log file. A server without a D-Bus session no longer crashes when it stops after a failed self-update.
+- 🐛 tray: KDE Plasma remembers across updates whether the tray icon is shown or hidden. Its identifier contained the version. The choice has to be made once more after this update.
+- ✨ tray: On Linux a left click on the tray icon opens the web interface, and a right click still opens the menu. The menu entry is called "Open Seanime" instead of showing the address.
+- ✨ tray: Seanime built with `pnpm run build` on Linux has the system tray, like the release binaries. This includes `packaging/linux/install.sh` from a checkout and the Arch package `seanime-git`. The container image stays without it.
 - 🐛 extensions: A regular expression in an extension or plugin that runs longer than 5 seconds is stopped with an error (`RangeError`) instead of hanging the extension.
 - 🦺 deps: The Go modules and web packages are updated, except a few that are held back on purpose.
 - 📦 arch: The stealth gateway package runs the Camoucat browser, the new name of Camoufox. The first start after this update downloads the new build, 1.3 GB, and Seanime waits for it when both are started together. To avoid the wait, run `/opt/seanime-cloak-backend/bin/python -m camoucat fetch` before you restart the services. The old browser stays in `~/.cache/camoufox`; `camoucat remove --select`, run the same way, deletes a single build.

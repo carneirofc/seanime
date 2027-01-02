@@ -1,9 +1,10 @@
 #!/bin/sh
 # Seanime launcher @VERSION@ — installed by packaging/linux/install.sh.
 #
-# The server is headless. `seanime` serves the web interface and prints to stdout;
-# it opens no window of its own, so a desktop entry that ran it directly would look
-# like nothing happened. This script is what the desktop entries actually run:
+# `seanime` serves the web interface, prints to stdout and shows a tray icon where the
+# desktop has a tray. It opens no window of its own, so a desktop entry that ran it
+# directly would look like nothing happened. This script is what the desktop entries
+# actually run:
 #
 #   (no argument)   start the server if nothing is answering yet, wait until
 #                   /api/v1/status responds, then open the UI

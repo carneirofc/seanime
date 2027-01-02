@@ -26,7 +26,8 @@ Compose stacks in `deploy/docker/` build the image from the checkout by default.
 
 - The archives, setup, AppImages and `seanime-bin` share one binary per platform, the
   system-tray variant. Without a desktop session it runs headless, so there is no separate
-  server build. The container image compiles the tray out.
+  server build. `pnpm run build` on Linux, and so `seanime-git`, includes the tray too. The
+  container image compiles it out.
 - `seanime-git` builds from public sources. `seanime-cloak-backend-git`, the optional stealth
   gateway, needs the private `seanime-extensions` repository, so only the maintainer can build it.
 
