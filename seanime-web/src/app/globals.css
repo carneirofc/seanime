@@ -266,6 +266,13 @@ html[data-vc-miniplayer-view-transition]::view-transition-new(vc-player) {
     }
 }
 
+/* Tailwind v4 shows the arrow cursor on buttons. Tabs, selects and accordions are buttons. */
+@layer base {
+    button:not(:disabled, [aria-disabled="true"]) {
+        cursor: pointer;
+    }
+}
+
 /*h1, h2, h3, h4, h5, h6 {*/
 /*    @apply text-gray-800 dark:text-gray-100*/
 /*}*/

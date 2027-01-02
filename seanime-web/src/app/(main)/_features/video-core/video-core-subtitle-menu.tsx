@@ -106,6 +106,7 @@ export function VideoCoreSubtitleMenu({ inline, onPreferenceChange }: {
         <VideoCoreMenu
             name="subtitle"
             trigger={<VideoCoreControlButtonIcon
+                label="Subtitles"
                 icons={[
                     ["default", LuCaptions],
                 ]}
@@ -123,6 +124,7 @@ export function VideoCoreSubtitleMenu({ inline, onPreferenceChange }: {
                 You can add subtitles by dragging and dropping files onto the player.
             </Tooltip>}
                 <IconButton
+                    aria-label="Subtitle styles"
                     intent="gray-link" size="xs"
                     onClick={() => {
                         setMenuOpen("settings")

@@ -443,6 +443,7 @@ export function ChapterReaderDrawer(props: ChapterDrawerProps) {
             {/*Exit fullscreen button*/}
             {hiddenBar && <div data-chapter-reader-drawer-exit-fullscreen-button className="fixed right-0 bottom-4 group/hiddenBarArea z-10 px-4">
                 <IconButton
+                    aria-label="Show reader bar"
                     rounded
                     icon={<TbLayoutBottombarExpandFilled />}
                     intent="white-outline"

@@ -21,7 +21,7 @@ export function SettingsNavCard({ title, children }: SettingsCardProps) {
     }
 
     return (
-        <div className="pb-4">
+        <div className="lg:pb-4">
             <div
                 ref={cardRef}
                 onMouseMove={handleMouseMove}

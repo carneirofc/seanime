@@ -42,6 +42,7 @@ export function MarketplaceExtensionCard(props: MarketplaceExtensionCardProps) {
             {!hideInstallButton && <div className="absolute top-3 right-3 z-2">
                 <div className=" flex flex-row gap-1 z-2 flex-wrap justify-end">
                     {!isInstalled ? <IconButton
+                        aria-label={`Install ${extension.name}`}
                         size="sm"
                         intent="primary-subtle"
                         icon={<LuDownload />}
@@ -52,6 +53,7 @@ export function MarketplaceExtensionCard(props: MarketplaceExtensionCardProps) {
                             },
                         })}
                     /> : <IconButton
+                        aria-label="Installed"
                         size="sm"
                         disabled
                         intent="success-subtle"

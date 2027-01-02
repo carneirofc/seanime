@@ -177,6 +177,7 @@ function Content({ entry, provider }: { entry: Anime_Entry, provider: string }) 
                                             <SeaLink href={item.url} target="_blank">
                                                 <Tooltip
                                                     trigger={<IconButton
+                                                        aria-label="Open in browser"
                                                         icon={<BiLinkExternal />}
                                                         intent="primary-basic"
                                                         size="xs"

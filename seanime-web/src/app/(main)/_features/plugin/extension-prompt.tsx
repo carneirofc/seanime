@@ -124,6 +124,7 @@ export function ExtensionPrompt() {
                             <img
                                 src={prompt.extension.icon}
                                 alt=""
+                                onError={e => { e.currentTarget.hidden = true }}
                                 className="size-7 rounded-xl bg-transparent object-cover shadow-md absolute -bottom-2 -right-2"
                             />
                         )}

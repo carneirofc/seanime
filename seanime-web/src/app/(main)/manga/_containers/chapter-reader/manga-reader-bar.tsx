@@ -78,6 +78,7 @@ export function MangaReaderBar(props: MangaReaderBarProps) {
             if (dir === "left") {
                 return (
                     <IconButton
+                        aria-label="Next chapter"
                         icon={<LuChevronLeft />}
                         rounded
                         intent="white-outline"
@@ -94,6 +95,7 @@ export function MangaReaderBar(props: MangaReaderBarProps) {
             } else {
                 return (
                     <IconButton
+                        aria-label="Previous chapter"
                         icon={<LuChevronRight />}
                         rounded
                         intent="gray-outline"
@@ -112,6 +114,7 @@ export function MangaReaderBar(props: MangaReaderBarProps) {
             if (dir === "left") {
                 return (
                     <IconButton
+                        aria-label="Previous chapter"
                         icon={<LuChevronLeft />}
                         rounded
                         intent="gray-outline"
@@ -128,6 +131,7 @@ export function MangaReaderBar(props: MangaReaderBarProps) {
             } else {
                 return (
                     <IconButton
+                        aria-label="Next chapter"
                         icon={<LuChevronRight />}
                         rounded
                         intent="white-outline"
@@ -233,6 +237,7 @@ export function MangaReaderBar(props: MangaReaderBarProps) {
             >
 
                 <IconButton
+                    aria-label="Close reader"
                     icon={<BiX />}
                     rounded
                     intent="gray-outline"
@@ -289,6 +294,7 @@ export function MangaReaderBar(props: MangaReaderBarProps) {
                             tabIndex={-1}
                             trigger={
                                 <IconButton
+                                    aria-label="Reading mode"
                                     icon={<span className="flex items-center gap-1">
                                         {MANGA_READING_MODE_ICONS[readingMode]}
                                         {MANGA_PAGE_FIT_ICONS[pageFit]}

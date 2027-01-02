@@ -38,7 +38,7 @@ export const StaticTabsAnatomy = defineStyleAnatomy({
         "text-(--muted) hover:text-(--foreground)",
         "h-10 px-4 rounded-full",
         "data-[current=true]:bg-(--subtle) data-[current=true]:font-semibold data-[current=true]:text-(--foreground)",
-        "focus-visible:bg-(--subtle)",
+        "focus-visible:bg-(--subtle) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--ring)",
     ]),
     icon: cva([
         "UI-StaticTabs__icon",
@@ -149,8 +149,9 @@ export const StaticTabs = React.forwardRef<HTMLElement, StaticTabsProps>((props,
                     )}
                 </SeaLink>
             ) : (
-                <div
+                <button
                     key={tab.name}
+                    type="button"
                     className={cn(
                         StaticTabsAnatomy.trigger(),
                         "cursor-pointer",
@@ -198,7 +199,7 @@ export const StaticTabs = React.forwardRef<HTMLElement, StaticTabsProps>((props,
                             {tab.addon}
                         </>
                     )}
-                </div>
+                </button>
             ))}
         </nav>
     )

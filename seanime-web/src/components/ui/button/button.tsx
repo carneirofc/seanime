@@ -177,7 +177,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>((props, r
                 <span
                     className={cn(
                         hideTextOnSmallScreen && cn(
-                            "hidden",
+                            "max-md:sr-only",
                             leftIcon && "pl-2",
                             rightIcon && "pr-2",
                         ),

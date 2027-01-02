@@ -41,7 +41,7 @@ type ImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {
     allowGif?: boolean
 }
 
-export type SeaImageRetryButtonProps = Omit<IconButtonProps, "icon">
+export type SeaImageRetryButtonProps = Omit<IconButtonProps, "icon" | "aria-label"> & { "aria-label"?: string }
 
 export const SeaImageRetryButton = forwardRef<HTMLButtonElement, SeaImageRetryButtonProps>(
     ({ className, size = "sm", intent = "white", ...props }, ref) => (

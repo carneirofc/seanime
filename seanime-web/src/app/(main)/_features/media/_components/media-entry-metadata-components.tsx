@@ -131,6 +131,7 @@ export function MediaEntryAudienceScore(props: MediaEntryAudienceScoreProps) {
                         side="right"
                         trigger={<DisclosureTrigger asChild>
                             <IconButton
+                                aria-label="Show audience score"
                                 data-media-entry-audience-score-disclosure-trigger
                                 intent="gray-basic"
                                 icon={<BiHide className="text-sm" />}

@@ -86,12 +86,14 @@ export function MediaPreviewModal(props: AnimePreviewModalProps) {
 
                 {info && <div className="z-12 absolute right-2 top-2 flex gap-2 items-center">
                     {(!!previousInfo && previousInfo.mediaId !== info.mediaId) && <IconButton
+                        aria-label="Back to previous entry"
                         intent="white-subtle" size="sm" className="rounded-full" icon={<GoArrowLeft />}
                         onClick={() => {
                             setInfo(previousInfo)
                         }}
                     />}
                     <IconButton
+                        aria-label="Close"
                         intent="alert" size="sm" className="rounded-full" icon={<BiX />}
                         onClick={() => {
                             setInfo(undefined)
@@ -272,7 +274,7 @@ function Content({ entry, entryLoading, detailsLoading, details, type }: {
                         />}
 
                         {!isCustomSource(media?.id) && <SeaLink href={`https://anilist.co/${type}/${entry.mediaId}`} target="_blank">
-                            <IconButton intent="gray-link" className="px-0" icon={<SiAnilist className="text-lg" />} />
+                            <IconButton aria-label="Open on AniList" intent="gray-link" className="px-0" icon={<SiAnilist className="text-lg" />} />
                         </SeaLink>}
 
                         {(

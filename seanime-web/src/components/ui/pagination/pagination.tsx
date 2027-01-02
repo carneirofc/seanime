@@ -122,9 +122,15 @@ export const PaginationTrigger = React.forwardRef<HTMLButtonElement, PaginationT
 
     const { itemClass } = React.useContext(__PaginationAnatomyContext)
 
+    const name = direction === "previous"
+        ? (isChevrons ? "First page" : "Previous page")
+        : (isChevrons ? "Last page" : "Next page")
+
     return (
         <li>
             <button
+                aria-label={name}
+                title={name}
                 className={cn(PaginationAnatomy.item(), itemClass, className)}
                 data-disabled={isDisabled}
                 tabIndex={isDisabled ? -1 : undefined}

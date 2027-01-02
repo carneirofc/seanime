@@ -39,6 +39,7 @@ export function InlineCreate(props: InlineCreateProps) {
                 }}
             />
             <IconButton
+                aria-label="Create"
                 icon={props.icon ?? <LuPlus />}
                 intent="primary-subtle"
                 size="sm"

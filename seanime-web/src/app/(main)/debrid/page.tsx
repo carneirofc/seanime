@@ -330,6 +330,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, isPending, downlo
             </div>
             <div className="flex-none flex gap-2 items-center">
                 {canOpenDownloadModal && <IconButton
+                    aria-label="Download"
                     icon={<FiDownload />}
                     size="sm"
                     intent="gray-subtle"
@@ -357,6 +358,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, isPending, downlo
                     <Tooltip
                         trigger={<p>
                             <IconButton
+                                aria-label="Cancel download"
                                 icon={<BiX className="text-xl" />}
                                 intent="gray-subtle"
                                 rounded
@@ -370,6 +372,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, isPending, downlo
                     </Tooltip>
                 </div>}
                 <IconButton
+                    aria-label="Delete torrent"
                     icon={<BiTrash />}
                     size="sm"
                     intent="alert-subtle"

@@ -115,6 +115,7 @@ export function HomeToolbar(props: HomeToolbarProps) {
                     <>
                         {(!isStreamingOnly && !isNakamaLibrary) && <Tooltip
                             trigger={<IconButton
+                                aria-label={homeView === "base" ? "Local Anime Library" : "Home"}
                                 data-home-toolbar-switch-view-button
                                 intent={homeView === "base" ? "white-subtle" : "white"}
                                 icon={homeView === "base" ? <IoLibraryOutline className="text-2xl" /> : <IoHome className="text-2xl" />}
@@ -126,6 +127,7 @@ export function HomeToolbar(props: HomeToolbarProps) {
 
                         {(!isStreamingOnly && !isNakamaLibrary && hasLibraryPath) && <Tooltip
                             trigger={<IconButton
+                                aria-label="Library Explorer"
                                 data-home-toolbar-switch-view-button
                                 intent={"white-subtle"}
                                 icon={<LuFolderTree className="text-2xl" />}
@@ -140,6 +142,7 @@ export function HomeToolbar(props: HomeToolbarProps) {
 
                         <Tooltip
                             trigger={<IconButton
+                                aria-label="Playlists"
                                 data-home-toolbar-playlists-button
                                 intent={"white-subtle"}
                                 icon={<MdOutlineVideoLibrary className="text-2xl" />}
@@ -188,6 +191,7 @@ export function HomeToolbar(props: HomeToolbarProps) {
                 {(!isStreamingOnly && !isNakamaLibrary && hasLibraryPath) &&
                     <DropdownMenu
                         trigger={<IconButton
+                            aria-label="More options"
                             data-home-toolbar-dropdown-menu-trigger
                             icon={<BiDotsVerticalRounded className="text-2xl" />} intent="gray-basic"
                         />}

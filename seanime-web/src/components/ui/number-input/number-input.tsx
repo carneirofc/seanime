@@ -266,6 +266,7 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
                     )}
                 >
                     <IconButton
+                        aria-label="Increase value"
                         intent="gray-basic"
                         size="sm"
                         className={cn(
@@ -291,6 +292,7 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
                         </svg>}
                     />
                     <IconButton
+                        aria-label="Decrease value"
                         intent="gray-basic"
                         size="sm"
                         className={cn(

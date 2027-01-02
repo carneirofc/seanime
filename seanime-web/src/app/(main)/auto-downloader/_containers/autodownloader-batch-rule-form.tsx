@@ -383,6 +383,7 @@ export function MediaArrayField(props: MediaArrayFieldProps) {
             ))}
             <div className="flex gap-2 flex-wrap">
                 <IconButton
+                    aria-label="Add anime"
                     intent="success"
                     className="rounded-full"
                     onClick={() => append({
@@ -485,6 +486,7 @@ function MediaFieldItem(props: MediaFieldItemProps) {
                     </div>
                 </div>
                 <CloseButton
+                    aria-label="Remove"
                     size="sm"
                     intent="alert-subtle"
                     onClick={onRemove}

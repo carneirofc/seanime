@@ -670,6 +670,7 @@ export function VideoCorePreferencesModal({ isWebPlayer }: { isWebPlayer: boolea
                                     Preferred Subtitle Language
                                 </label>
                                 <TextInput
+                                    aria-label="Preferred Subtitle Language"
                                     value={editedSubLanguage}
                                     onValueChange={setEditedSubLanguage}
                                     placeholder="eng,jpn,spa"
@@ -682,6 +683,7 @@ export function VideoCorePreferencesModal({ isWebPlayer }: { isWebPlayer: boolea
                                     Preferred Audio Language
                                 </label>
                                 <TextInput
+                                    aria-label="Preferred Audio Language"
                                     value={editedAudioLanguage}
                                     onValueChange={setEditedAudioLanguage}
                                     placeholder="jpn,eng,kor"
@@ -695,6 +697,7 @@ export function VideoCorePreferencesModal({ isWebPlayer }: { isWebPlayer: boolea
                                 Ignored Subtitle Names
                             </label>
                             <TextInput
+                                aria-label="Ignored Subtitle Names"
                                 value={editedSubsBlacklist}
                                 onValueChange={setEditedSubsBlacklist}
                                 placeholder="e.g. signs & songs,signs/songs"

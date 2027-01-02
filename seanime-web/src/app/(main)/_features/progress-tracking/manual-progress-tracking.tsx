@@ -36,6 +36,7 @@ export function ManualProgressTrackingButton(props: ManualProgressTrackingProps)
                 <>
                     {asSidebarButton ? (
                         <IconButton
+                            aria-label="Currently watching"
                             data-manual-progress-tracking-button
                             intent="primary-subtle"
                             className={cn("animate-pulse")}

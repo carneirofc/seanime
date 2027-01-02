@@ -66,6 +66,7 @@ export function VideoCoreWatchPartyChat() {
             sideOffset={8}
             className="bg-black/85 rounded-xl p-2 backdrop-blur-sm w-120 top-auto! h-fit! max-h-[70dvh] z-100 lg:top-10 lg:bottom-24"
             trigger={<VideoCoreControlButtonIcon
+                label="Watch party chat"
                 icons={[
                     ["default", LuMessagesSquare],
                 ]}

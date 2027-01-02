@@ -246,7 +246,7 @@ export function VideoCoreInlineLayout(props: VideoCoreInlineLayoutProps) {
             <div data-vc-element="inline-layout-header" className="flex flex-col lg:flex-row w-full justify-between">
                 {!hideBackButton && <div data-vc-element="inline-layout-go-back" className="flex w-full gap-4 items-center relative">
                     <SeaLink href={`/entry?id=${mediaId}`}>
-                        <IconButton icon={<AiOutlineArrowLeft />} rounded intent="gray-outline" size="sm" />
+                        <IconButton aria-label="Back to entry" icon={<AiOutlineArrowLeft />} rounded intent="gray-outline" size="sm" />
                     </SeaLink>
                     <h3 className="max-w-full lg:max-w-[50%] text-ellipsis truncate">{title}</h3>
                 </div>}
@@ -256,6 +256,7 @@ export function VideoCoreInlineLayout(props: VideoCoreInlineLayoutProps) {
                     <div className="flex flex-1" data-vc-element="inline-layout-actions-separator"></div>
                     {rightHeaderActions}
                     <IconButton
+                        aria-label={theaterMode ? "Exit theater mode" : "Theater mode"}
                         onClick={() => setTheaterMode(p => !p)}
                         intent="gray-basic"
                         icon={theaterMode ? <TbLayoutSidebarRightExpand /> : <TbLayoutSidebarRightCollapse />}

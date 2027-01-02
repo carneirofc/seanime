@@ -33,6 +33,7 @@ export const ToggleLockFilesButton = memo((props: ToggleLockFilesButtonProps) =>
         <Tooltip
             trigger={
                 <IconButton
+                    aria-label={isLocked ? "Unlock all files" : "Lock all files"}
                     icon={isLocked ? <VscVerified /> : <BiLockOpenAlt />}
                     intent={isLocked ? "success-subtle" : "warning-subtle"}
                     size={size}

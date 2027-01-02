@@ -66,6 +66,7 @@ export function VideoCoreAudioMenu() {
         <VideoCoreMenu
             name="audio"
             trigger={<VideoCoreControlButtonIcon
+                label="Audio"
                 icons={[
                     ["default", LuHeadphones],
                 ]}

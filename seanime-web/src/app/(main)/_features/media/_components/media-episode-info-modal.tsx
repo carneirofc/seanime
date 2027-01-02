@@ -64,6 +64,7 @@ export function MediaEpisodeInfoModal(props: MediaEpisodeInfoModalProps) {
             <IsomorphicPopover
                 data-media-episode-info-modal
                 trigger={<IconButton
+                    aria-label="Episode details"
                     icon={<MdInfo />}
                     className="opacity-30 hover:opacity-100 transform-opacity"
                     intent="gray-basic"

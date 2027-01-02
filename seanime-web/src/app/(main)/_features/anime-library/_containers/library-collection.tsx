@@ -132,6 +132,7 @@ export const LibraryCollectionListItem = React.memo(({ list, streamingMediaIds, 
                 {type === "grid" && <div className="flex flex-1"></div>}
                 {isCurrentlyWatching && <DropdownMenu
                     trigger={<IconButton
+                        aria-label="Filter list"
                         intent="white-basic"
                         size="xs"
                         className="mt-1"

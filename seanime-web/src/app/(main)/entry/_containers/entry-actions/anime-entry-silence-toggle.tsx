@@ -32,6 +32,7 @@ export function AnimeEntrySilenceToggle(props: AnimeEntrySilenceToggleProps) {
         <>
             <Tooltip
                 trigger={<IconButton
+                    aria-label={isSilenced ? "Un-silence notifications" : "Silence notifications"}
                     icon={isSilenced ? <LuBellOff /> : <LuBellRing />}
                     onClick={handleToggleSilenceStatus}
                     loading={isLoading || isPending}

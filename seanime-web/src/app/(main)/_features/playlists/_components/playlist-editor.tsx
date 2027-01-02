@@ -332,6 +332,7 @@ function SortableItem({ id, episode, setEpisodes }: {
                 {...attributes} {...listeners}
             >
                 <IconButton
+                    aria-label="Remove episode"
                     className="absolute top-2 right-2 rounded-full cursor-pointer"
                     icon={<BiTrash />}
                     intent="alert-subtle"

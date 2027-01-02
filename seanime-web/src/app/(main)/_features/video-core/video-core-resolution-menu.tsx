@@ -49,6 +49,7 @@ export function VideoCoreResolutionMenu({ state, onVideoSourceChange, onHlsQuali
         <VideoCoreMenu
             name="Video"
             trigger={<VideoCoreControlButtonIcon
+                label="Quality"
                 icons={[
                     ["default", LuFilm],
                 ]}

@@ -362,6 +362,7 @@ function AutoSelectProfileForm(props: AutoSelectProfileFormProps) {
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Min Seeders</label>
                         <NumberInput
+                            aria-label="Min Seeders"
                             value={formData.minSeeders}
                             onChange={(e) => setFormData(draft => {
                                 draft.minSeeders = parseInt(e.target.value) || 0
@@ -373,6 +374,7 @@ function AutoSelectProfileForm(props: AutoSelectProfileFormProps) {
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Min Size</label>
                         <TextInput
+                            aria-label="Min Size"
                             value={formData.minSize}
                             onChange={(e) => setFormData(draft => {
                                 draft.minSize = e.target.value
@@ -383,6 +385,7 @@ function AutoSelectProfileForm(props: AutoSelectProfileFormProps) {
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Max Size</label>
                         <TextInput
+                            aria-label="Max Size"
                             value={formData.maxSize}
                             onChange={(e) => setFormData(draft => {
                                 draft.maxSize = e.target.value
@@ -448,6 +451,7 @@ function SortableTextItem(props: {
             className="flex items-center gap-2 bg-gray-900 p-2 rounded-lg"
         >
             <IconButton
+                aria-label="Drag to reorder"
                 {...attributes}
                 {...listeners}
                 icon={<BiMenu />}
@@ -462,6 +466,7 @@ function SortableTextItem(props: {
                 placeholder={props.placeholder}
             />
             <IconButton
+                aria-label="Remove"
                 icon={<BiTrash />}
                 size="sm"
                 intent="alert-basic"
@@ -495,6 +500,7 @@ function SortableItem(props: { id: string; value: string; onRemove: (id: string)
             className="flex items-center gap-2 bg-gray-900 p-2 rounded-lg"
         >
             <IconButton
+                aria-label="Drag to reorder"
                 {...attributes}
                 {...listeners}
                 icon={<BiMenu />}
@@ -504,6 +510,7 @@ function SortableItem(props: { id: string; value: string; onRemove: (id: string)
             />
             <span className="flex-1">{value}</span>
             <IconButton
+                aria-label={`Remove ${value}`}
                 icon={<BiTrash />}
                 size="sm"
                 intent="alert-basic"
@@ -1200,6 +1207,7 @@ function PreferenceField(props: {
         <div className="space-y-2">
             <label className="text-sm font-medium">{label}</label>
             <Select
+                aria-label={label}
                 value={value}
                 onValueChange={(v) => onChange(v as Anime_AutoSelectPreference)}
                 options={options}

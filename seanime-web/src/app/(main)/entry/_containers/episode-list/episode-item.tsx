@@ -82,6 +82,7 @@ export const EpisodeItem = memo(({ episode, media, isWatched, watchedProgress, o
                 description={episode.episodeMetadata?.summary || episode.episodeMetadata?.overview}
                 action={<>
                     {!episode._isNakamaEpisode && <IconButton
+                        aria-label={episode.localFile?.locked ? "Unlock file" : "Lock file"}
                         icon={episode.localFile?.locked ? <VscVerified /> : <BiLockOpenAlt />}
                         intent={episode.localFile?.locked ? "success-basic" : "warning-basic"}
                         size="md"
@@ -99,6 +100,7 @@ export const EpisodeItem = memo(({ episode, media, isWatched, watchedProgress, o
                     <DropdownMenu
                         trigger={
                             <IconButton
+                                aria-label="More options"
                                 icon={<BiDotsHorizontal />}
                                 intent="gray-basic"
                                 size="xs"
@@ -275,6 +277,7 @@ export function EpisodeItemInfoModalButton({ episode }: { episode: Anime_Episode
     return <IsomorphicPopover
         title={episode.displayTitle}
         trigger={<IconButton
+            aria-label="Episode details"
             icon={<MdInfo />}
             className="opacity-30 hover:opacity-100 transform-opacity"
             intent="gray-basic"

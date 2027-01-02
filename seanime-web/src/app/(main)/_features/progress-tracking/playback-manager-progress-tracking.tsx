@@ -57,6 +57,7 @@ export function PlaybackManagerProgressTrackingButton({ asSidebarButton }: Props
                 <>
                     {asSidebarButton ? (
                         <IconButton
+                            aria-label="Currently watching"
                             data-progress-tracking-button
                             intent="primary-subtle"
                             className={cn("animate-pulse")}
@@ -426,6 +427,7 @@ export function PlaybackManagerProgressTracking() {
                             </div>
                             <div data-progress-tracking-playlist-next-episode-button-stop-button-container className="absolute -top-0.5 right-2">
                                 <IconButton
+                                    aria-label="Stop playlist"
                                     intent="alert-subtle"
                                     onClick={() => {
                                         if (!submittedStopPlaylist) {
