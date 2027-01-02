@@ -1190,7 +1190,7 @@ export function VideoCoreKeybindingController(props: {
                 handleTogglePictureInPicture()
             } else if (e.code === keybindings.takeScreenshot.key) {
                 e.preventDefault()
-                takeScreenshot()
+                if (!e.repeat) takeScreenshot()
             } else if (e.code === keybindings.openInSight.key) {
                 e.preventDefault()
                 toggleInSight()

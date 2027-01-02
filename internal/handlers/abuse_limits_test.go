@@ -18,4 +18,5 @@ func TestGetBodyLimit(t *testing.T) {
 		"the sibling local-manga routes stay on the default limit")
 	require.Equal(t, int64(2<<20), getBodyLimit("/api/v1/settings"))
 	require.Equal(t, int64(100<<20), getBodyLimit("/api/v1/report/issue/decompress"))
+	require.Equal(t, int64(64<<20), getBodyLimit("/api/v1/videocore/screenshot"))
 }

@@ -2,11 +2,13 @@ package handlers
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"seanime/internal/util"
 	"strconv"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 )
@@ -104,9 +106,32 @@ func (h *Handler) HandleVideoCoreSaveScreenshot(c echo.Context) error {
 		return h.RespondWithError(c, fmt.Errorf("failed to open screenshot directory: %w", err))
 	}
 	defer func() { _ = root.Close() }()
-	if err := root.WriteFile(req.Filename, data, 0644); err != nil {
+	if err := writeScreenshot(root, req.Filename, data); err != nil {
 		return h.RespondWithError(c, fmt.Errorf("failed to write file: %w", err))
 	}
 
 	return h.RespondWithData(c, true)
+}
+
+// writeScreenshot never replaces a file: a name that is taken gets a number.
+func writeScreenshot(root *os.Root, filename string, data []byte) error {
+	ext := filepath.Ext(filename)
+	name := filename
+	for n := 2; ; n++ {
+		file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+		if err == nil {
+			_, err = file.Write(data)
+			if err = errors.Join(err, file.Close()); err != nil {
+				_ = root.Remove(name)
+			}
+			return err
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return err
+		}
+		if info, statErr := root.Lstat(name); statErr == nil && !info.Mode().IsRegular() {
+			return err
+		}
+		name = fmt.Sprintf("%s_%d%s", strings.TrimSuffix(filename, ext), n, ext)
+	}
 }

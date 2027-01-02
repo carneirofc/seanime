@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- 🐛 player: Screenshots taken in the web player are saved to the screenshot folder again. Without a folder the player asks for one and then saves the picture, and when saving fails it says why and keeps the picture. Frames up to 4K fit, two quick screenshots are both kept, an existing file is never replaced, and saving the settings page no longer clears the folder.
 - 🐛 search: The title and all filters are kept in the address, so they survive a reload and Back, and a link such as `/search?title=frieren` works.
 - 🐛 settings: The open tab is kept in the address and survives a reload.
 - 🐛 ui: A link to an anime or manga that does not exist or cannot be loaded says so, with Retry when loading failed, instead of showing a raw error or going to the home page. This includes `/medialinks` without an ID.

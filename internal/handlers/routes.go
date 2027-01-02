@@ -536,6 +536,7 @@ func InitRoutes(app *core.App, e *echo.Echo) {
 	// VideoCore
 	//
 	v1.GET("/videocore/insight/character/:malId", h.HandleVideoCoreInSightGetCharacterDetails)
+	v1.POST("/videocore/screenshot", h.HandleVideoCoreSaveScreenshot)
 
 	//
 	// Torrent stream
