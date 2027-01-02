@@ -4,7 +4,7 @@ import { SERVER_AUTH_TOKEN_STORAGE_KEY, serverAuthTokenAtom } from "@/app/(main)
 import { getClientId, getClientIdProof, setClientIdentity } from "@/lib/server/client-id"
 import { __clientPlatform__ } from "@/types/constants"
 import { useMutation, UseMutationOptions, useQuery, UseQueryOptions } from "@tanstack/react-query"
-import axios, { AxiosError } from "axios"
+import axios, { AxiosError, AxiosResponse } from "axios"
 import { useAtomValue } from "jotai"
 import { useEffect } from "react"
 import { toast } from "sonner"
@@ -136,7 +136,7 @@ export async function buildSeaQuery<T, D extends any = any>(
         headers["X-Seanime-Client-Platform"] = __clientPlatform__
     }
 
-    let res
+    let res: AxiosResponse<T>
     try {
         res = await axios<T>({
             url: getServerBaseUrl() + endpoint,
@@ -223,7 +223,7 @@ export function useServerMutation<R = void, V = void>(
                 return
             }
             console.log("Mutation error:", describeSeaError(error))
-            const errorMsg = _handleSeaError(error.response?.data)
+            const errorMsg = _handleSeaError(error)
             if (errorMsg.includes("feature disabled")) {
                 toast.warning("This feature is disabled")
                 return
@@ -288,7 +288,7 @@ export function useServerQuery<R, V = any>(
                 return
             }
             console.log("Server error:", describeSeaError(props.error))
-            const errorMsg = _handleSeaError(props.error?.response?.data)
+            const errorMsg = _handleSeaError(props.error)
             if (errorMsg.includes("feature disabled")) {
                 return
             }
@@ -303,12 +303,24 @@ export function useServerQuery<R, V = any>(
 
 //----------------------------------------------------------------------------------------------------------------------
 
-function _handleSeaError(data: any): string {
-    if (typeof data === "string") return "Server Error: " + data
+/**
+ * Names the request that failed, for a response without an error message (e.g. an unknown route, a proxy error).
+ * The query string is left out, it can hold credentials.
+ */
+function _describeFailedRequest(error: SeaError): string {
+    const method = error.config?.method?.toUpperCase() ?? "GET"
+    const path = error.config?.url?.replace(/^[a-z]+:\/\/[^/]+/i, "").split("?")[0] || "unknown address"
 
-    const err = data?.error as string
+    if (!error.response) return `No response from the server (${method} ${path})`
+    return `Request failed with status ${error.response.status} (${method} ${path})`
+}
 
-    if (!err) return "Unknown error"
+export function _handleSeaError(error: SeaError): string {
+    const err = getSeaErrorMessage(error.response?.data)
+
+    if (!err) return _describeFailedRequest(error)
+
+    if (typeof error.response?.data === "string") return "Server Error: " + err
 
     if (err.includes("Too many requests"))
         return "AniList: Too many requests, please wait a moment and try again."
