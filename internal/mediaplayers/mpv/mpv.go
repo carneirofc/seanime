@@ -71,6 +71,16 @@ func New(logger *zerolog.Logger, socketName string, appPath string, optionalArgs
 		cmdCancel()
 	}
 
+	// Stored on another operating system: the setting is kept, but the default of this one is used
+	if util.IsForeignPath(socketName) {
+		logger.Warn().Str("socket", socketName).Msg("mpv: The configured socket belongs to another operating system, using the default one")
+		socketName = ""
+	}
+	if util.IsForeignPath(appPath) {
+		logger.Warn().Str("path", appPath).Msg("mpv: The configured path belongs to another operating system, using \"mpv\"")
+		appPath = ""
+	}
+
 	autoSocket := shouldAutoSocket(socketName)
 	sn := socketName
 	if autoSocket {
