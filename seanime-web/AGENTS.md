@@ -135,6 +135,8 @@ Rules for the runtime schemas:
 
 - `pnpm run typecheck` (`tsgo`), `pnpm run test` (Vitest), `pnpm run lint` (Biome). CI scope for
   each is described in the root `AGENTS.md`; typecheck must stay at zero.
+- Tests run in Node without a DOM. `src/vitest-setup.ts` gives each test file an empty in-memory
+  `localStorage` and `sessionStorage`, the same on every Node version.
 - The Biome formatter is safe to run on files you touch but is not a gate.
 - House style: 4-space indent, double quotes, no semicolons. Match the surrounding code.
 - Dependencies follow their latest releases, with these holds:

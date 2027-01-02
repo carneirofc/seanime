@@ -13,5 +13,6 @@ export default defineConfig({
     },
     test: {
         include: ["src/**/*.{test,spec}.{ts,tsx}"],
+        setupFiles: ["./src/vitest-setup.ts"],
     },
 })
