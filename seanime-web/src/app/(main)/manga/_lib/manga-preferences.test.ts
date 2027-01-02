@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { fromMangaPreferences, getActiveMangaFilters, mangaEntryFiltersRecordSchema, toMangaPreferences } from "./manga-preferences"
+import {
+    fromMangaPreferences,
+    getActiveMangaFilters,
+    getDefaultMangaProvider,
+    mangaEntryFiltersRecordSchema,
+    toMangaPreferences,
+} from "./manga-preferences"
 
 describe("manga preferences", () => {
     it("preserves filters for inactive providers", () => {
@@ -56,6 +62,24 @@ describe("manga preferences", () => {
         expect(filters).toEqual({
             "1": { scanlators: ["Active Group"], language: "en", sourceProvider: "" },
         })
+    })
+})
+
+describe("getDefaultMangaProvider", () => {
+    const extensions = [{ id: "local-manga" }, { id: "one" }, { id: "two" }]
+
+    it("returns the chosen default", () => {
+        expect(getDefaultMangaProvider("two", extensions)).toEqual({ id: "two", loaded: true })
+    })
+
+    it("does not replace a chosen default that is not loaded", () => {
+        expect(getDefaultMangaProvider("gone", extensions)).toEqual({ id: "gone", loaded: false })
+    })
+
+    it("prefers an online source when no default is chosen", () => {
+        expect(getDefaultMangaProvider("", extensions)).toEqual({ id: "one", loaded: true })
+        expect(getDefaultMangaProvider(undefined, [{ id: "local-manga" }])).toEqual({ id: "local-manga", loaded: true })
+        expect(getDefaultMangaProvider("", [])).toEqual({ id: null, loaded: false })
     })
 })
 

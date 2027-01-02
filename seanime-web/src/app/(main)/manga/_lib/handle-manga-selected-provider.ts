@@ -18,7 +18,7 @@ import sortBy from "lodash/sortBy"
 import React from "react"
 import { toast } from "sonner"
 import { z } from "zod"
-import { getActiveMangaFilters, MangaEntryFilters, mangaEntryFiltersRecordSchema } from "./manga-preferences"
+import { getActiveMangaFilters, getDefaultMangaProvider, MangaEntryFilters, mangaEntryFiltersRecordSchema } from "./manga-preferences"
 
 export type { MangaEntryFilters } from "./manga-preferences"
 
@@ -77,21 +77,6 @@ export const __manga_entryFiltersAtom = atomWithValidatedStorage<Record<string, 
     {},
     { getOnInit: true },
 )
-
-/**
- * Returns the source of a series that has none yet: the default from the settings, or the first extension if no
- * default was chosen. A default that is not loaded is returned all the same, so that the chapter list names it.
- */
-export function getDefaultMangaProvider(
-    chosenDefault: string | undefined,
-    extensions: Pick<ExtensionRepo_MangaProviderExtensionItem, "id">[] | undefined,
-): { id: string | null, loaded: boolean } {
-    if (chosenDefault) {
-        return { id: chosenDefault, loaded: !!extensions?.some(n => n.id === chosenDefault) }
-    }
-    const firstExt = extensions?.find(n => n.id !== "local-manga") ?? extensions?.[0]
-    return { id: firstExt?.id ?? null, loaded: !!firstExt }
-}
 
 /**
  * Returns a record of all stored manga providers

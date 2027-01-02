@@ -80,6 +80,21 @@ export function fromMangaPreferences(preferences: Manga_MangaPreferences) {
     return { providers, filters }
 }
 
+/**
+ * Returns the source of a series that has none yet: the default from the settings, or the first extension if no
+ * default was chosen. A default that is not loaded is returned all the same, so that the chapter list names it.
+ */
+export function getDefaultMangaProvider(
+    chosenDefault: string | undefined,
+    extensions: Pick<ExtensionRepo_MangaProviderExtensionItem, "id">[] | undefined,
+): { id: string | null, loaded: boolean } {
+    if (chosenDefault) {
+        return { id: chosenDefault, loaded: !!extensions?.some(n => n.id === chosenDefault) }
+    }
+    const firstExt = extensions?.find(n => n.id !== "local-manga") ?? extensions?.[0]
+    return { id: firstExt?.id ?? null, loaded: !!firstExt }
+}
+
 export function getActiveMangaFilters(
     storedFilters: Record<string, MangaEntryFilters>,
     selectedProviders: Record<string, string>,
