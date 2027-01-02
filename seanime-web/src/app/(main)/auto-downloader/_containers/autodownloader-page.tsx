@@ -15,6 +15,8 @@ import { AutoDownloaderBatchRuleForm } from "@/app/(main)/auto-downloader/_conta
 import { AutoDownloaderProfiles } from "@/app/(main)/auto-downloader/_containers/autodownloader-profiles"
 import { AutodownloaderQueue } from "@/app/(main)/auto-downloader/_containers/autodownloader-queue"
 import { AutoDownloaderRuleForm } from "@/app/(main)/auto-downloader/_containers/autodownloader-rule-form"
+import { MissingProviderAlert } from "@/app/(main)/extensions/_components/missing-provider-alert"
+import { useMissingProvider } from "@/app/(main)/extensions/_lib/missing-provider"
 import { SettingsCard } from "@/app/(main)/settings/_components/settings-card"
 import { ConfirmationDialog, useConfirmationDialog } from "@/components/shared/confirmation-dialog"
 import { Alert } from "@/components/ui/alert"
@@ -62,6 +64,7 @@ export function AutoDownloaderPage() {
     const serverStatus = useServerStatus()
     const userMedia = useAtomValue(__anilist_userAnimeMediaAtom)
     const { data: extensions, isLoading: isLoadingExtensions } = useAnimeListTorrentProviderExtensions()
+    const missingProvider = useMissingProvider(serverStatus?.settings?.autoDownloader?.provider, extensions)
 
     const [tab, setTab] = React.useState("rules")
 
@@ -280,14 +283,25 @@ export function AutoDownloaderPage() {
 
                                         <Field.Combobox
                                             name="provider"
-                                            options={extensions?.toSorted((a, b) => a.id.localeCompare(b.id))?.map(ext => ({
-                                                label: ext.name,
-                                                textValue: ext.name,
-                                                value: ext.id,
-                                            })) ?? []}
+                                            options={[
+                                                ...(missingProvider ? [{
+                                                    label: `${missingProvider.name} (unavailable)`,
+                                                    textValue: missingProvider.name,
+                                                    value: missingProvider.id,
+                                                }] : []),
+                                                ...(extensions?.toSorted((a, b) => a.id.localeCompare(b.id))?.map(ext => ({
+                                                    label: ext.name,
+                                                    textValue: ext.name,
+                                                    value: ext.id,
+                                                })) ?? []),
+                                            ]}
                                             label="Default Provider"
                                             emptyMessage="No extensions found"
                                         />
+                                        <MissingProviderAlert missing={missingProvider}>
+                                            Choose another provider, or install or enable this one again. Until then, rules that do not name a
+                                            provider use another installed one, if there is one.
+                                        </MissingProviderAlert>
                                     </SettingsCard>
 
                                     <SettingsCard
