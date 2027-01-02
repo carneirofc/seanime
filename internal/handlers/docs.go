@@ -100,5 +100,5 @@ func (h *Handler) HandleGetDocs(c echo.Context) error {
 		cachedDocs = append(cachedDocs, group)
 	}
 
-	return h.RespondWithData(c, groups)
+	return h.RespondWithData(c, cachedDocs)
 }
