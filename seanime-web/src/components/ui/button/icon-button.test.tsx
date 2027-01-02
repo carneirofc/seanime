@@ -1,4 +1,4 @@
-import { IconButton } from "@/components/ui/button"
+import { Button, IconButton } from "@/components/ui/button"
 import { Tooltip } from "@/components/ui/tooltip"
 import { VerticalMenu } from "@/components/ui/vertical-menu"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -23,6 +23,14 @@ describe("IconButton", () => {
         )
         expect(html).toContain("aria-label=\"Refresh\"")
         expect(html).not.toContain("title=")
+    })
+})
+
+describe("Button", () => {
+    it("keeps its name when the text is hidden on small screens", () => {
+        const html = renderToStaticMarkup(<Button hideTextOnSmallScreen>Scan</Button>)
+        expect(html).toMatch(/<span class="[^"]*max-md:sr-only[^"]*">Scan</)
+        expect(html).not.toMatch(/<span class="(?:[^"]* )?hidden[ "]/)
     })
 })
 
