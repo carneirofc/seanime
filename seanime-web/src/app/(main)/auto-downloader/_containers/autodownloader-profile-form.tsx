@@ -156,6 +156,7 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
             <div className="space-y-2">
                 <label className="text-sm font-medium">Profile Name</label>
                 <TextInput
+                    aria-label="Profile Name"
                     value={formData.name}
                     onValueChange={(v) => setFormData(draft => {
                         draft.name = v
@@ -168,13 +169,14 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
 
             <div className="flex items-center gap-2">
                 <Switch
+                    id="profile-global"
                     value={formData.global}
                     onValueChange={(value) => setFormData(draft => {
                         draft.global = value
                         return
                     })}
                 />
-                <label className="text-sm">
+                <label htmlFor="profile-global" className="text-sm">
                     Global
                     <span className="text-(--muted) block text-xs">Apply this profile to all rules automatically</span>
                 </label>
@@ -193,6 +195,7 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
                 <div className="space-y-2">
                     <label className="text-sm font-medium">Minimum Score</label>
                     <TextInput
+                        aria-label="Minimum Score"
                         type="number"
                         value={formData.minimumScore}
                         onChange={(e) => setFormData(draft => {
@@ -207,6 +210,7 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Min Seeders</label>
                         <TextInput
+                            aria-label="Min Seeders"
                             type="number"
                             value={formData.minSeeders}
                             onChange={(e) => setFormData(draft => {
@@ -220,6 +224,7 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Min Size</label>
                         <TextInput
+                            aria-label="Min Size"
                             value={formData.minSize}
                             onChange={(e) => setFormData(draft => {
                                 draft.minSize = e.target.value
@@ -231,6 +236,7 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Max Size</label>
                         <TextInput
+                            aria-label="Max Size"
                             value={formData.maxSize}
                             onChange={(e) => setFormData(draft => {
                                 draft.maxSize = e.target.value
@@ -253,6 +259,7 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
                 <div className="space-y-2">
                     <label className="text-sm font-medium">Delay</label>
                     <NumberInput
+                        aria-label="Delay"
                         value={formData.delayMinutes}
                         onValueChange={(v) => setFormData(draft => {
                             draft.delayMinutes = v || 0
@@ -269,6 +276,7 @@ export function AutoDownloaderProfileForm(props: AutoDownloaderProfileFormProps)
                     <div className="space-y-2">
                         <label className="text-sm font-medium">Skip Delay Score</label>
                         <NumberInput
+                            aria-label="Skip Delay Score"
                             value={formData.skipDelayScore}
                             onValueChange={(v) => setFormData(draft => {
                                 draft.skipDelayScore = v || 0

@@ -620,6 +620,7 @@ function OptionField({ option, value, onChange }: OptionFieldProps) {
                 <div className="space-y-2">
                     <label className="text-sm font-medium text-white">{label}</label>
                     <TextInput
+                        aria-label={label}
                         value={value || ""}
                         onChange={(e) => onChange(e.target.value)}
                         placeholder={`Enter ${label.toLowerCase()}`}
@@ -632,6 +633,7 @@ function OptionField({ option, value, onChange }: OptionFieldProps) {
                 <div className="space-y-2">
                     <label className="text-sm font-medium text-white">{label}</label>
                     <NumberInput
+                        aria-label={label}
                         value={value || min || 0}
                         onValueChange={(valueAsNumber) => onChange(valueAsNumber)}
                         min={min}
@@ -646,6 +648,7 @@ function OptionField({ option, value, onChange }: OptionFieldProps) {
                 <div className="space-y-2">
                     <label className="text-sm font-medium text-white">{label}</label>
                     <Select
+                        aria-label={label}
                         value={value || ""}
                         onValueChange={onChange}
                         placeholder={`Select ${label.toLowerCase()}`}
