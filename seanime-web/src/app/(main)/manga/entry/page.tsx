@@ -1,5 +1,6 @@
 import { useGetMangaEntry, useGetMangaEntryDetails } from "@/api/hooks/manga.hooks"
 import { MediaEntryCharactersSection } from "@/app/(main)/_features/media/_components/media-entry-characters-section"
+import { MediaEntryError } from "@/app/(main)/_features/media/_components/media-entry-error"
 import { MediaEntryPageLoadingDisplay } from "@/app/(main)/_features/media/_components/media-entry-page-loading-display"
 import { PluginWebviewSlot } from "@/app/(main)/_features/plugin/webview/plugin-webviews"
 import { MangaRecommendations } from "@/app/(main)/manga/_components/manga-recommendations"
@@ -8,31 +9,22 @@ import { ChapterList } from "@/app/(main)/manga/_containers/chapter-list/chapter
 import { useHandleMangaDownloadData } from "@/app/(main)/manga/_lib/handle-manga-downloads"
 import { PageWrapper } from "@/components/shared/page-wrapper"
 import { usePathname } from "@/lib/navigation"
-import { useRouter, useSearchParams } from "@/lib/navigation"
+import { useSearchParams } from "@/lib/navigation"
+import { getMediaIdParam } from "@/lib/validation/media-id"
 import React from "react"
 
 
 export default function Page() {
-    const router = useRouter()
     const pathname = usePathname()
     const searchParams = useSearchParams()
-    const mediaId = pathname.startsWith("/manga/entry") ? searchParams.get("id") : null
-    const { data: mangaEntry, isLoading: mangaEntryLoading } = useGetMangaEntry(mediaId)
+    const mediaId = pathname.startsWith("/manga/entry") ? getMediaIdParam(searchParams) : null
+    const { data: mangaEntry, isLoading: mangaEntryLoading, error: mangaEntryError, refetch: refetchMangaEntry } = useGetMangaEntry(mediaId)
     const { data: mangaDetails, isLoading: mangaDetailsLoading } = useGetMangaEntryDetails(mediaId)
 
     /**
      * Fetch manga download data
      */
     const { downloadData, downloadDataLoading } = useHandleMangaDownloadData(mediaId)
-
-    React.useEffect(() => {
-        if (!pathname.startsWith("/manga/entry")) return
-        if (!mediaId) {
-            router.push("/")
-        } else if ((!mangaEntryLoading && !mangaEntry)) {
-            router.push("/")
-        }
-    }, [mangaEntry, pathname, mangaEntryLoading])
 
     React.useEffect(() => {
         try {
@@ -44,6 +36,10 @@ export default function Page() {
         }
     }, [mangaEntry])
 
+    // The location changes before the page unmounts
+    if (!mangaEntry && !mangaEntryLoading && pathname.startsWith("/manga/entry")) {
+        return <MediaEntryError type="manga" mediaId={mediaId} error={mangaEntryError} onRetry={refetchMangaEntry} />
+    }
     if (!mangaEntry || mangaEntryLoading) return <MediaEntryPageLoadingDisplay />
 
     return (

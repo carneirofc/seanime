@@ -3,6 +3,7 @@ import { useGetAnilistAnimeDetails } from "@/api/hooks/anilist.hooks"
 import { useGetAnimeEntry } from "@/api/hooks/anime_entries.hooks"
 import { useListAnimeEntryEpisodeTabExtensions } from "@/api/hooks/extensions.hooks"
 import { MediaEntryCharactersSection } from "@/app/(main)/_features/media/_components/media-entry-characters-section"
+import { MediaEntryError } from "@/app/(main)/_features/media/_components/media-entry-error"
 import { MediaEntryPageLoadingDisplay } from "@/app/(main)/_features/media/_components/media-entry-page-loading-display"
 import { usePluginAnimeEntryEpisodeTabs } from "@/app/(main)/_features/plugin/plugin-entry-episode-tabs"
 import {
@@ -28,7 +29,8 @@ import { PageWrapper } from "@/components/shared/page-wrapper"
 import { cn } from "@/components/ui/core/styling"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { StaticTabs } from "@/components/ui/tabs"
-import { usePathname, useRouter, useSearchParams } from "@/lib/navigation"
+import { usePathname, useSearchParams } from "@/lib/navigation"
+import { getMediaIdParam } from "@/lib/validation/media-id"
 import { atom, useAtomValue } from "jotai"
 import { useAtom, useSetAtom } from "jotai/react"
 import { AnimatePresence } from "motion/react"
@@ -114,12 +116,11 @@ export function useAnimeEntryPageView() {
 export function AnimeEntryPage() {
 
     const serverStatus = useServerStatus()
-    const router = useRouter()
     const pathname = usePathname()
     const searchParams = useSearchParams()
-    const mediaId = pathname.startsWith("/entry") ? searchParams.get("id") : null
+    const mediaId = pathname.startsWith("/entry") ? getMediaIdParam(searchParams) : null
     const tab = searchParams.get("tab")
-    const { data: animeEntry, isLoading: animeEntryLoading } = useGetAnimeEntry(mediaId)
+    const { data: animeEntry, isLoading: animeEntryLoading, error: animeEntryError, refetch: refetchAnimeEntry } = useGetAnimeEntry(mediaId)
     const { data: animeDetails, isLoading: animeDetailsLoading } = useGetAnilistAnimeDetails(mediaId)
     const { data: registeredEpisodeTabExtensions, isFetched: registeredEpisodeTabExtensionsFetched } = useListAnimeEntryEpisodeTabExtensions()
     const vc_fullscreen = useAtomValue(vc_isFullscreen)
@@ -235,14 +236,6 @@ export function AnimeEntryPage() {
         [currentView, animeEntry, serverStatus, registeredEpisodeTabExtensions, registeredEpisodeTabExtensionIds,
             pluginEpisodeTabs.renderedExtensionIds, pluginEpisodeTabs.selectedTab])
 
-    React.useEffect(() => {
-        if (!pathname.startsWith("/entry")) return
-
-        if (!mediaId || (!animeEntryLoading && !animeEntry)) {
-            router.push("/")
-        }
-    }, [animeEntry, animeEntryLoading, pathname, mediaId])
-
     // Reset view when unmounting
     useUnmount(() => {
         setView("library")
@@ -313,7 +306,11 @@ export function AnimeEntryPage() {
     }, [currentView, pluginEpisodeTabs.tabs, serverStatus])
 
     if (animeEntryLoading) return <MediaEntryPageLoadingDisplay />
-    if (!animeEntry) return null
+    if (!animeEntry) {
+        // The location changes before the page unmounts
+        if (!pathname.startsWith("/entry")) return null
+        return <MediaEntryError type="anime" mediaId={mediaId} error={animeEntryError} onRetry={refetchAnimeEntry} />
+    }
 
     const bottomSection = <>
         <PluginWebviewSlot slot="after-anime-entry-episode-list" />

@@ -19,8 +19,8 @@ export default function Page() {
     const searchParams = useSearchParams()
     React.useEffect(() => {
         const tab = searchParams.get("tab")
-        if (tab) {
-            setPage(tab as "installed" | "marketplace")
+        if (tab === "installed" || tab === "marketplace") {
+            setPage(tab)
         }
     }, [searchParams])
 
