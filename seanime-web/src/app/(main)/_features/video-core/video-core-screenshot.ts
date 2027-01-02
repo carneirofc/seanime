@@ -4,14 +4,15 @@ import { vc_anime4kManager } from "@/app/(main)/_features/video-core/video-core"
 import { vc_videoElement } from "@/app/(main)/_features/video-core/video-core-atoms"
 import { vc_showOverlayFeedback } from "@/app/(main)/_features/video-core/video-core-overlay-display"
 import { useServerStatus } from "@/app/(main)/_hooks/use-server-status"
+import { getErrorDetails } from "@/lib/helpers/error"
 import { upath } from "@/lib/helpers/upath"
 import { atom, useAtomValue, useSetAtom } from "jotai"
 import React from "react"
-import { toast } from "sonner"
 import { vc_anime4kOption } from "./video-core-anime-4k"
 
 export const vc_screenshotPromptOpenAtom = atom(false)
-export const vc_pendingScreenshotAtom = atom<{ blob: Blob; isAnime4K: boolean } | null>(null)
+/** Screenshots that wait for a folder, with the reason when they could not be saved to the current one. */
+export const vc_pendingScreenshotsAtom = atom<{ blob: Blob; isAnime4K: boolean; error?: string }[]>([])
 
 export function useVideoCoreScreenshot() {
 
@@ -25,9 +26,9 @@ export function useVideoCoreScreenshot() {
     const { mutateAsync: saveScreenshotMutation } = useVideoCoreSaveScreenshot()
 
     const setPromptOpen = useSetAtom(vc_screenshotPromptOpenAtom)
-    const setPendingScreenshot = useSetAtom(vc_pendingScreenshotAtom)
+    const setPendingScreenshots = useSetAtom(vc_pendingScreenshotsAtom)
 
-    const screenshotTimeout = React.useRef<NodeJS.Timeout | null>(null)
+    const lastScreenshot = React.useRef<Promise<void>>(Promise.resolve())
 
     const blobToBase64 = (blob: Blob): Promise<string> => {
         return new Promise((resolve, reject) => {
@@ -53,7 +54,7 @@ export function useVideoCoreScreenshot() {
         const screenshotDir = serverStatus?.settings?.mediaPlayer?.screenshotDir
 
         if (!screenshotDir || !upath.isAbsolute(screenshotDir)) {
-            setPendingScreenshot({ blob, isAnime4K })
+            setPendingScreenshots(current => [...current, { blob, isAnime4K }])
             setPromptOpen(true)
             return
         }
@@ -73,10 +74,9 @@ export function useVideoCoreScreenshot() {
         catch (error) {
             console.error("Failed to save screenshot:", error)
             showOverlayFeedback({ message: "Screenshot failed" })
-            toast.error("Failed to save screenshot to server")
 
             // Reprompt the screenshot dir when saving fails
-            setPendingScreenshot({ blob, isAnime4K })
+            setPendingScreenshots(current => [...current, { blob, isAnime4K, error: getErrorDetails(error) }])
             setPromptOpen(true)
         }
     }
@@ -90,7 +90,7 @@ export function useVideoCoreScreenshot() {
 
         return new Promise((resolve) => {
             libassRenderer.resize(true, canvas.width, canvas.height)
-            screenshotTimeout.current = setTimeout(() => {
+            setTimeout(() => {
                 ctx.drawImage(libassRenderer._canvas, 0, 0, canvas.width, canvas.height)
                 libassRenderer.resize(true, 0, 0)
                 resolve()
@@ -108,18 +108,16 @@ export function useVideoCoreScreenshot() {
     }
 
     async function createVideoCanvas(source: HTMLVideoElement): Promise<Blob | null> {
-        return new Promise(async (resolve) => {
-            const canvas = document.createElement("canvas")
-            const ctx = canvas.getContext("2d")
-            if (!ctx) return resolve(null)
+        const canvas = document.createElement("canvas")
+        const ctx = canvas.getContext("2d")
+        if (!ctx) return null
 
-            canvas.width = source.videoWidth
-            canvas.height = source.videoHeight
-            ctx.drawImage(source, 0, 0)
+        canvas.width = source.videoWidth
+        canvas.height = source.videoHeight
+        ctx.drawImage(source, 0, 0)
 
-            await addSubtitles(canvas)
-            resolve(await createBlob(canvas))
-        })
+        await addSubtitles(canvas)
+        return createBlob(canvas)
     }
 
     async function createEnhancedCanvas(anime4kBlob: Blob): Promise<Blob | null> {
@@ -143,11 +141,12 @@ export function useVideoCoreScreenshot() {
         })
     }
 
-    async function takeScreenshot() {
-        if (screenshotTimeout.current) {
-            clearTimeout(screenshotTimeout.current)
-        }
+    /** Takes one screenshot after the other, they share the video and the subtitle renderer. */
+    function takeScreenshot() {
+        lastScreenshot.current = lastScreenshot.current.then(captureScreenshot)
+    }
 
+    async function captureScreenshot() {
         if (!videoElement) return
 
         const isPaused = videoElement.paused
@@ -178,10 +177,11 @@ export function useVideoCoreScreenshot() {
                 blob = await createVideoCanvas(videoElement)
             }
 
-            if (blob) {
-                await saveScreenshot(blob, isAnime4K)
+            if (!blob) {
+                throw new Error("Failed to capture the video frame")
             }
 
+            await saveScreenshot(blob, isAnime4K)
         }
         catch (error) {
             console.error("Screenshot failed:", error)
