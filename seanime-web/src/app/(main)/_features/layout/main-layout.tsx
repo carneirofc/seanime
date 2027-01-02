@@ -134,7 +134,8 @@ function Loader() {
     }, [pathname])
 
     React.useEffect(() => {
-        if (!serverStatus?.isOffline && pathname.startsWith("/offline")) {
+        // The status is not stored yet on the first render after a reload
+        if (serverStatus && !serverStatus.isOffline && pathname.startsWith("/offline")) {
             router.push("/")
         }
     }, [serverStatus?.isOffline, pathname])
