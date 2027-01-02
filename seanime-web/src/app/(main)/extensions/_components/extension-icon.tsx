@@ -9,12 +9,15 @@ type ExtensionIconProps = {
 }
 
 /**
- * Extension icon, or the first letter of its name when it has none.
+ * Extension icon, or the first letter of its name when it has none or it fails to load.
  */
 export function ExtensionIcon({ icon, name, className }: ExtensionIconProps) {
+    const [failedIcon, setFailedIcon] = React.useState<string>()
+    const hasIcon = !!icon && icon !== failedIcon
+
     return (
-        <div className={cn("relative rounded-md size-12 flex-none overflow-hidden", icon ? "bg-gray-900" : "bg-gray-950", className)}>
-            {icon ? (
+        <div className={cn("relative rounded-md size-12 flex-none overflow-hidden", hasIcon ? "bg-gray-900" : "bg-gray-950", className)}>
+            {hasIcon ? (
                 <SeaImage
                     src={icon}
                     alt="extension icon"
@@ -23,6 +26,7 @@ export function ExtensionIcon({ icon, name, className }: ExtensionIconProps) {
                     quality={100}
                     className="object-cover"
                     isExternal
+                    onError={() => setFailedIcon(icon)}
                 />
             ) : (
                 <div className="w-full h-full flex items-center justify-center">

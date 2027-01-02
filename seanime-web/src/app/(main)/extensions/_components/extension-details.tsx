@@ -1,6 +1,6 @@
+import { ExtensionIcon } from "@/app/(main)/extensions/_components/extension-icon"
 import { Extension_Extension } from "@/api/generated/types"
 import { LANGUAGES_LIST } from "@/app/(main)/manga/_lib/language-map"
-import { SeaImage } from "@/components/shared/sea-image"
 import { SeaLink } from "@/components/shared/sea-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -25,23 +25,7 @@ export function ExtensionDetails(props: ExtensionDetailsProps) {
 
     return (
         <>
-            <div className="relative rounded-md size-12 bg-gray-900 overflow-hidden">
-                {!!extension.icon ? (
-                    <SeaImage
-                        src={extension.icon}
-                        alt="extension icon"
-                        crossOrigin="anonymous"
-                        fill
-                        quality={100}
-                        isExternal
-                        className="object-cover"
-                    />
-                ) : <div className="w-full h-full flex items-center justify-center">
-                    <p className="text-2xl font-bold">
-                        {(extension.name[0]).toUpperCase()}
-                    </p>
-                </div>}
-            </div>
+            <ExtensionIcon icon={extension.icon} name={extension.name} />
 
             <div className="space-y-2">
                 <div className="flex items-center flex-wrap">

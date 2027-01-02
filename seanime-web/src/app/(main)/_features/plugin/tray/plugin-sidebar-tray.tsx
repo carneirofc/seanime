@@ -10,9 +10,9 @@ import { DebugLogEntry } from "@/app/(main)/_features/plugin/tray/plugin-debug-w
 import { maxDebugLogs } from "@/app/(main)/_features/plugin/tray/plugin-debug-window.tsx"
 import { PluginDebugWindow } from "@/app/(main)/_features/plugin/tray/plugin-debug-window.tsx"
 import { PluginTray, TrayIcon } from "@/app/(main)/_features/plugin/tray/plugin-tray"
+import { PluginTrayIconImage } from "@/app/(main)/_features/plugin/tray/plugin-tray-icon-image"
 import { useWebsocketMessageListener } from "@/app/(main)/_hooks/handle-websockets"
 import { useServerDisabledFeatures } from "@/app/(main)/_hooks/use-server-status"
-import { SeaImage } from "@/components/shared/sea-image"
 import { Badge } from "@/components/ui/badge"
 import { IconButton } from "@/components/ui/button"
 import { cn } from "@/components/ui/core/styling"
@@ -25,7 +25,7 @@ import { useAtom } from "jotai/react"
 import { atom } from "jotai/vanilla"
 import React from "react"
 import { LuSquareTerminal } from "react-icons/lu"
-import { LuBlocks, LuCircleDashed, LuCircuitBoard, LuComponent, LuRefreshCw } from "react-icons/lu"
+import { LuBlocks, LuCircuitBoard, LuComponent, LuRefreshCw } from "react-icons/lu"
 import { TbPinned, TbPinnedFilled } from "react-icons/tb"
 import {
     usePluginListenDebugClearEvent,
@@ -161,19 +161,7 @@ const ExtensionList = ({
                                     }}
                                 >
                                     <div className="w-8 h-8 rounded-full flex items-center justify-center overflow-hidden relative flex-none">
-                                        {trayIcon.iconUrl ? <SeaImage
-                                            src={trayIcon.iconUrl}
-                                            alt="logo"
-                                            fill
-                                            className="p-1 w-full h-full object-contain"
-                                            data-plugin-tray-icon-image
-                                            isExternal
-                                        /> : <div
-                                            className="w-8 h-8 rounded-full flex items-center justify-center flex-none"
-                                            data-plugin-tray-icon-image-fallback
-                                        >
-                                            <LuCircleDashed className="text-2xl" />
-                                        </div>}
+                                        <PluginTrayIconImage iconUrl={trayIcon.iconUrl} />
                                     </div>
                                     <p className="text-sm font-medium line-clamp-1 tracking-wide min-w-0">{trayIcon.extensionName}</p>
                                     {!!trayIcon.badgeNumber && <Badge

@@ -1,6 +1,6 @@
 import { PluginProvider, registry, RenderPluginComponents } from "@/app/(main)/_features/plugin/components/registry"
+import { PluginTrayIconImage } from "@/app/(main)/_features/plugin/tray/plugin-tray-icon-image"
 import { useIsMainTabRef } from "@/app/websocket-provider"
-import { SeaImage } from "@/components/shared/sea-image"
 import { Badge } from "@/components/ui/badge"
 import { IconButton } from "@/components/ui/button"
 import { cn } from "@/components/ui/core/styling"
@@ -14,7 +14,6 @@ import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { useAtom, useAtomValue } from "jotai"
 import React from "react"
 import { BiX } from "react-icons/bi"
-import { LuCircleDashed } from "react-icons/lu"
 import {
     Plugin_Server_TrayIconEventPayload,
     usePluginListenTrayBadgeUpdatedEvent,
@@ -162,16 +161,7 @@ export function PluginTray(props: TrayPluginProps) {
                 onClick={handleClick}
             >
                 <div className="w-8 h-8 rounded-full flex items-center justify-center overflow-hidden relative" data-plugin-tray-icon-inner-container>
-                    {props.trayIcon.iconUrl ? <SeaImage
-                        src={props.trayIcon.iconUrl}
-                        alt="logo"
-                        fill
-                        className="p-1 w-full h-full object-contain"
-                        data-plugin-tray-icon-image
-                        isExternal
-                    /> : <div className="w-8 h-8 rounded-full flex items-center justify-center" data-plugin-tray-icon-image-fallback>
-                        <LuCircleDashed className="text-2xl" />
-                    </div>}
+                    <PluginTrayIconImage iconUrl={props.trayIcon.iconUrl} />
                 </div>
                 {!!badgeNumber && <Badge
                     intent={`${badgeIntent}-solid` as any}
