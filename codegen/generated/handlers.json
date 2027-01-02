@@ -14315,6 +14315,27 @@
     }
   },
   {
+    "name": "writeScreenshot",
+    "trimmedName": "writeScreenshot",
+    "comments": [
+      "writeScreenshot never replaces a file: a name that is taken gets a number.",
+      ""
+    ],
+    "filepath": "internal/handlers/videocore.go",
+    "filename": "videocore.go",
+    "api": {
+      "summary": "",
+      "descriptions": [],
+      "endpoint": "",
+      "methods": null,
+      "params": [],
+      "bodyFields": [],
+      "returns": "bool",
+      "returnGoType": "bool",
+      "returnTypescriptType": "boolean"
+    }
+  },
+  {
     "name": "webSocketEventHandler",
     "trimmedName": "webSocketEventHandler",
     "comments": [

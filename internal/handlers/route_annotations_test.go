@@ -27,7 +27,6 @@ var unregisteredRoutes = map[string]string{
 
 	"POST /api/v1/mal/list-entry/progress":         "removed upstream, nothing calls it",
 	"GET /api/v1/mpvcore/insight/character/:malId": "belongs to the player of the upstream desktop app",
-	"POST /api/v1/videocore/screenshot":            "left out of the upstream 3.9.1 merge; the web player calls it again and cannot save screenshots",
 
 	"POST /api/v1/library/collection":                  "the annotation has one method too many",
 	"GET /api/v1/manga/anilist/collection":             "registered as POST",

@@ -129,6 +129,10 @@ func shouldRateLimitMutation(req *http.Request) bool {
 	}
 }
 
+// maxScreenshotBodySize leaves room for a PNG of an incompressible 3840x2160 frame: 4 bytes per
+// pixel, a third more as base64, 44 MB in all.
+const maxScreenshotBodySize int64 = 64 << 20
+
 // getBodyLimit is the per-route request body ceiling enforced by
 // controlPlaneBodyLimitMiddleware, which routes.go installs on every request.
 func getBodyLimit(path string) int64 {
@@ -140,6 +144,8 @@ func getBodyLimit(path string) int64 {
 		return manga.MaxLocalMangaUploadSize + (1 << 20)
 	case path == "/api/v1/report/issue/decompress":
 		return 100 << 20
+	case path == "/api/v1/videocore/screenshot":
+		return maxScreenshotBodySize
 	case path == "/api/v1/library/local-files/import":
 		return 8 << 20
 	case path == "/api/v1/extensions/external/edit-payload":
