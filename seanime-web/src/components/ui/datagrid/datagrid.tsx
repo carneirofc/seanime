@@ -276,6 +276,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
                     {unselectedFilterableColumns.length !== filterableColumns.length && (
                         <Tooltip
                             trigger={<IconButton
+                                aria-label={translations["remove-filters"][lng]}
                                 icon={
                                     <svg
                                         xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
@@ -577,6 +578,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
 
                 <div className={cn(DataGridAnatomy.footerPaginationInputContainer(), footerPaginationInputContainerClass)}>
                     {(data.length > 0) && <NumberInput
+                        aria-label={translations["page"][lng]}
                         hideControls
                         value={table.getState().pagination.pageIndex + 1}
                         min={1}
@@ -592,6 +594,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
                         size="sm"
                     />}
                     <Select
+                        aria-label={translations["rows-per-page"][lng]}
                         value={String(table.getState().pagination.pageSize)}
                         onValueChange={v => {
                             table.setPageSize(Number(v))

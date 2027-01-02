@@ -448,6 +448,7 @@ function SortableTextItem(props: {
             className="flex items-center gap-2 bg-gray-900 p-2 rounded-lg"
         >
             <IconButton
+                aria-label="Drag to reorder"
                 {...attributes}
                 {...listeners}
                 icon={<BiMenu />}
@@ -462,6 +463,7 @@ function SortableTextItem(props: {
                 placeholder={props.placeholder}
             />
             <IconButton
+                aria-label="Remove"
                 icon={<BiTrash />}
                 size="sm"
                 intent="alert-basic"
@@ -495,6 +497,7 @@ function SortableItem(props: { id: string; value: string; onRemove: (id: string)
             className="flex items-center gap-2 bg-gray-900 p-2 rounded-lg"
         >
             <IconButton
+                aria-label="Drag to reorder"
                 {...attributes}
                 {...listeners}
                 icon={<BiMenu />}
@@ -504,6 +507,7 @@ function SortableItem(props: { id: string; value: string; onRemove: (id: string)
             />
             <span className="flex-1">{value}</span>
             <IconButton
+                aria-label={`Remove ${value}`}
                 icon={<BiTrash />}
                 size="sm"
                 intent="alert-basic"

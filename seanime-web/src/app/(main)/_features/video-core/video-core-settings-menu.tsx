@@ -334,6 +334,7 @@ export function VideoCoreSettingsMenu() {
             <VideoCoreMenu
                 name="settings"
                 trigger={<VideoCoreControlButtonIcon
+                    label="Settings"
                     icons={[
                         ["default", isMobile ? LuSettings : LuChevronUp],
                     ]}

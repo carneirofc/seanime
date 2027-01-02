@@ -66,6 +66,7 @@ const PlaylistManagerPopup: React.FC<PlaylistManagerPopupProps> = ({
             >
                 {children}
                 <IconButton
+                    aria-label="Close"
                     intent="white"
                     size="sm"
                     className="absolute top-2 right-2 sm:hidden rounded-full"

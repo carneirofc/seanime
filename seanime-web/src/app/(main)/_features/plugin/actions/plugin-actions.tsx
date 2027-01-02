@@ -493,6 +493,7 @@ export function PluginEpisodeGridItemMenuItems(props: {
         return <DropdownMenu
             trigger={
                 <IconButton
+                    aria-label="Plugin actions"
                     icon={<BiDotsHorizontal />}
                     intent="gray-basic"
                     size="xs"

@@ -350,6 +350,7 @@ const TorrentPreviewItem = memo((props: TorrentPreviewItemProps) => {
                 {link && <Tooltip
                     side="left"
                     trigger={<IconButton
+                        aria-label="Open in browser"
                         data-torrent-preview-item-open-in-browser-button
                         icon={<BiLinkExternal className="text-(--muted)" />}
                         intent="gray-basic"

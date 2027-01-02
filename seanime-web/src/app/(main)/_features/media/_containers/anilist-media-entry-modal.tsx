@@ -142,6 +142,7 @@ export const AnilistMediaEntryModal = (props: AnilistMediaEntryModalProps) => {
             {!hideButton && <>
                 {(!listData) && <Tooltip
                     trigger={<IconButton
+                        aria-label="Add to list"
                         data-anilist-media-entry-modal-add-button
                         intent="gray-subtle"
                         icon={<BiPlus />}
@@ -172,6 +173,7 @@ export const AnilistMediaEntryModal = (props: AnilistMediaEntryModalProps) => {
                 trigger={<span>
                     {!hideButton && <>
                         {!!listData && <IconButton
+                            aria-label="Edit list entry"
                             data-anilist-media-entry-modal-edit-button
                             intent="white-subtle"
                             icon={<TbEdit />}
@@ -343,6 +345,7 @@ function Content(props: AnilistMediaEntryModalProps & {
                             <DisclosureItem value="item-1" className="flex items-center gap-1">
                                 <DisclosureTrigger>
                                     <IconButton
+                                        aria-label="Delete entry"
                                         intent="alert-subtle"
                                         icon={<BiTrash />}
                                         rounded

@@ -64,6 +64,7 @@ export function MangaProviderDiagnosticsDrawer({ provider, mediaId }: MangaProvi
         <>
             <Tooltip trigger={
                 <IconButton
+                    aria-label="Provider diagnostics"
                     icon={<LuTerminal />}
                     intent={hasErrors ? "alert-subtle" : "gray-outline"}
                     size="sm"

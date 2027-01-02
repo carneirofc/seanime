@@ -106,7 +106,7 @@ export function MetaSection(props: { entry: Anime_Entry, details: AL_AnimeDetail
                                 <Tooltip
                                     trigger={<div>
                                         <SeaLink href={`/custom-sources?provider=${getCustomSourceExtensionId(entry.media)}`}>
-                                            <IconButton size="sm" intent="gray-link" className="px-0" icon={<BiExtension className="text-lg" />} />
+                                            <IconButton aria-label="Custom source" size="sm" intent="gray-link" className="px-0" icon={<BiExtension className="text-lg" />} />
                                         </SeaLink>
                                     </div>}
                                 >
@@ -115,13 +115,13 @@ export function MetaSection(props: { entry: Anime_Entry, details: AL_AnimeDetail
                             )}
 
                             {!isCustomSource(entry.mediaId) && <SeaLink href={`https://anilist.co/anime/${entry.mediaId}`} target="_blank">
-                                <IconButton size="sm" intent="gray-link" className="px-0" icon={<SiAnilist className="text-lg" />} />
+                                <IconButton aria-label="Open on AniList" size="sm" intent="gray-link" className="px-0" icon={<SiAnilist className="text-lg" />} />
                             </SeaLink>}
 
                             {isCustomSource(entry.mediaId) && !!getCustomSourceMediaSiteUrl(entry.media) && <Tooltip
                                 trigger={<div>
                                     <SeaLink href={getCustomSourceMediaSiteUrl(entry.media)!} target="_blank">
-                                        <IconButton size="sm" intent="gray-link" className="px-0" icon={<LuExternalLink className="text-lg" />} />
+                                        <IconButton aria-label="Open in website" size="sm" intent="gray-link" className="px-0" icon={<LuExternalLink className="text-lg" />} />
                                     </SeaLink>
                                 </div>}
                             >

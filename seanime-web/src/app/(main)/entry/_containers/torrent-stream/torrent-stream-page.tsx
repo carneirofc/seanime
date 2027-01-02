@@ -327,6 +327,7 @@ export function TorrentStreamPage(props: TorrentStreamPageProps) {
                                     <div className="flex items-center gap-2">
                                         <div className="flex flex-none items-center justify-center">
                                             <IconButton
+                                                aria-label="Remove previous selection"
                                                 intent="alert-glass"
                                                 icon={<BiX />}
                                                 size="xs"

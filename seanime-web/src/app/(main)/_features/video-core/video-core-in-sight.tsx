@@ -205,6 +205,7 @@ export function VideoCoreInSight() {
                         <p className="text-white/60">May contain spoilers.</p>
                     </div>
                     <IconButton
+                        aria-label="Close"
                         icon={<BiX />}
                         intent="white-subtle"
                         size="md"

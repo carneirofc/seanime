@@ -156,7 +156,7 @@ export default function Page() {
                 <div className="flex flex-col lg:flex-row gap-2 w-full justify-between">
                     <div className="flex gap-4 items-center relative w-full">
                         <SeaLink href={`/entry?id=${animeEntry?.mediaId}`}>
-                            <IconButton icon={<AiOutlineArrowLeft />} rounded intent="white-outline" size="md" />
+                            <IconButton aria-label="Back to entry" icon={<AiOutlineArrowLeft />} rounded intent="white-outline" size="md" />
                         </SeaLink>
                         <h3 className="max-w-full lg:max-w-[50%] text-ellipsis truncate">{animeEntry?.media?.title?.userPreferred}</h3>
                     </div>

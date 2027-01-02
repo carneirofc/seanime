@@ -122,6 +122,7 @@ const ExtensionList = ({
                         <Tooltip
                             side="right"
                             trigger={<IconButton
+                                aria-label="Tray Plugins"
                                 intent="gray-basic"
                                 size="sm"
                                 icon={<LuComponent className="size-5 text-(--muted)" />}
@@ -196,6 +197,7 @@ const ExtensionList = ({
                                     <Tooltip
                                         trigger={<div>
                                             {isPinned(trayIcon.extensionId) ? <IconButton
+                                                aria-label="Unpin"
                                                 intent="primary-basic"
                                                 size="sm"
                                                 icon={<TbPinnedFilled className="size-5" />}
@@ -207,6 +209,7 @@ const ExtensionList = ({
                                                 }}
                                                 disabled={isSettingPluginSettingsPinnedTrays}
                                             /> : <IconButton
+                                                aria-label="Pin"
                                                 intent="gray-basic"
                                                 size="sm"
                                                 icon={<TbPinned className="size-5 text-(--muted)" />}
@@ -234,6 +237,7 @@ const ExtensionList = ({
                          <p className="text-sm font-medium">{extension.id}</p>
                          <div>
                          <IconButton
+                         aria-label={`Reload ${extension.id}`}
                          intent="warning-basic"
                          size="sm"
                          icon={<LuRefreshCw className="size-5" />}
@@ -251,6 +255,7 @@ const ExtensionList = ({
                     side={place === "top" ? "bottom" : "right"}
                     trigger={<div>
                         <IconButton
+                            aria-label="Development extensions"
                             intent="warning-basic"
                             size="sm"
                             icon={<LuCircuitBoard className="size-4" />}
@@ -277,6 +282,7 @@ const ExtensionList = ({
                                     <Tooltip
                                         trigger={<div>
                                             <IconButton
+                                                aria-label="Debug logs"
                                                 intent={debugCounts[extension.id] ? "primary-basic" : "gray-basic"}
                                                 size="sm"
                                                 icon={<LuSquareTerminal className="size-5" />}
@@ -286,6 +292,7 @@ const ExtensionList = ({
                                         </div>}
                                     >Debug logs</Tooltip>
                                     <IconButton
+                                        aria-label={`Reload ${extension.id}`}
                                         intent="warning-basic"
                                         size="sm"
                                         icon={<LuRefreshCw className="size-5" />}
@@ -519,6 +526,7 @@ export function PluginSidebarTray({ place }: { place: "sidebar" | "top" }) {
                     side="bottom"
                     trigger={<div>
                         <IconButton
+                            aria-label="Tray Plugins"
                             intent="gray-basic"
                             size="sm"
                             icon={<LuBlocks className="size-5 text-(--muted)" />}

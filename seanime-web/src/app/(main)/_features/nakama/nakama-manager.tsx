@@ -358,7 +358,7 @@ export function NakamaManager() {
 
             <div className="absolute top-4 right-14">
                 <SeaLink href="/settings?tab=nakama" onClick={() => setIsModalOpen(false)}>
-                    <IconButton intent="gray-basic" size="sm" icon={<BiCog />} />
+                    <IconButton aria-label="Nakama settings" intent="gray-basic" size="sm" icon={<BiCog />} />
                 </SeaLink>
             </div>
 
@@ -427,6 +427,7 @@ export function NakamaManager() {
                                                         addonClass="font-bold tracking-wide text-sm pr-2"
                                                         rightAddon={<>
                                                             <IconButton
+                                                                aria-label="Copy room link"
                                                                 size="sm"
                                                                 intent="gray-basic"
                                                                 onClick={() => {
@@ -737,6 +738,7 @@ function WatchPartySessionView({ session, isHost, onLeave, isLeaving, isRoom }: 
                     {isHost && !session.isRelayMode && !isRoom && (
                         <Tooltip
                             trigger={<IconButton
+                                aria-label="Enable relay mode"
                                 size="sm"
                                 intent={!enablingRelayMode ? "primary-subtle" : "primary"}
                                 icon={<FaBroadcastTower />}

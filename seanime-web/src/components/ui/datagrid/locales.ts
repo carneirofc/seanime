@@ -23,6 +23,10 @@ export default {
         "fr": "Page",
         "en": "Page",
     },
+    "rows-per-page": {
+        "fr": "Lignes par page",
+        "en": "Rows per page",
+    },
     "rows-selected": {
         "fr": "lignes sélectionnées",
         "en": "rows selected",

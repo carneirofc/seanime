@@ -332,6 +332,7 @@ function MediastreamPage() {
                         mediastreamSettings={mediastreamSettings}
                     />
                     <IconButton
+                        aria-label={episodeViewMode === "list" ? "Switch to grid view" : "Switch to list view"}
                         size="sm"
                         intent={episodeViewMode === "list" ? "gray-basic" : "white-subtle"}
                         icon={<BsFillGrid3X3GapFill />}

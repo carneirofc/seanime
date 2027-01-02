@@ -1026,6 +1026,7 @@ function MetadataEditRule({ edit, index, onUpdate, onRemove }: MetadataEditRuleP
                 />
                 <div className="flex-1" />
                 <IconButton
+                    aria-label="Remove file"
                     icon={<BiTrash />}
                     intent="alert-subtle"
                     size="sm"

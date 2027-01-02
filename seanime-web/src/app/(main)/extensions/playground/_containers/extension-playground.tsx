@@ -795,6 +795,7 @@ export function ExtensionPlayground(props: ExtensionPlaygroundProps) {
                                                 <div className="flex items-center gap-2 justify-between mb-2">
                                                     <p className="font-semibold">Output</p>
                                                     <IconButton
+                                                        aria-label="Copy output"
                                                         intent="gray-subtle" size="sm" onClick={() => {
                                                         if (response?.value) {
                                                             copyToClipboard(response?.value || "")

@@ -40,6 +40,9 @@ const TooltipContent = React.memo(
 
 TooltipContent.displayName = "TooltipContent"
 
+/** True inside the trigger of a Tooltip, where a native `title` would show a second one. */
+export const TooltipTriggerContext = React.createContext(false)
+
 /* -------------------------------------------------------------------------------------------------
  * Tooltip
  * -----------------------------------------------------------------------------------------------*/
@@ -76,9 +79,11 @@ export const Tooltip = React.memo(
                     open={open}
                     onOpenChange={onOpenChange}
                 >
-                    <TooltipPrimitive.Trigger asChild>
-                        {trigger}
-                    </TooltipPrimitive.Trigger>
+                    <TooltipTriggerContext.Provider value={true}>
+                        <TooltipPrimitive.Trigger asChild>
+                            {trigger}
+                        </TooltipPrimitive.Trigger>
+                    </TooltipTriggerContext.Provider>
 
                     <TooltipContent
                         ref={ref}

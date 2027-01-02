@@ -562,6 +562,7 @@ export function LibraryExplorer() {
                                 Select{isSelectingPaths ? "ing" : ""}
                             </Button>
                             <IconButton
+                                aria-label="Refresh"
                                 icon={<LuFolderSync />}
                                 size="sm"
                                 intent="gray-subtle"
@@ -1249,6 +1250,7 @@ const VirtualizedTreeNode = memo(({
                             <Tooltip
                                 trigger={
                                     <IconButton
+                                        aria-label={isLocked ? (isDirectory ? "Unlock all files" : "Unlock") : (isDirectory ? "Lock all files" : "Lock")}
                                         icon={isLocked ? <VscVerified /> : <BiLockOpenAlt />}
                                         intent={isLocked ? "success-subtle" : "warning-subtle"}
                                         size={"xs"}
@@ -1263,6 +1265,7 @@ const VirtualizedTreeNode = memo(({
                         {((isDirectory && hasDirectoryChildren && matchedFileNodes?.length > 0)) && <Tooltip
                             trigger={
                                 <IconButton
+                                    aria-label={isLocked ? "Unlock all files" : "Lock all files"}
                                     icon={isLocked ? <VscVerified /> : <BiLockOpenAlt />}
                                     intent={isLocked ? "success-subtle" : "warning-subtle"}
                                     size={"xs"}

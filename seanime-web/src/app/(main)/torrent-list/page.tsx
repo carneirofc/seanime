@@ -300,6 +300,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, onTorrentAction, 
                     <>
                         {torrent.status !== "paused" && <Tooltip
                             trigger={<IconButton
+                                aria-label="Pause"
                                 icon={<BiPause />}
                                 size="sm"
                                 intent="gray-subtle"
@@ -316,6 +317,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, onTorrentAction, 
                         >Pause</Tooltip>}
                         {torrent.status !== "downloading" && <Tooltip
                             trigger={<IconButton
+                                aria-label="Resume"
                                 icon={<BiPlay />}
                                 size="sm"
                                 intent="white"
@@ -335,6 +337,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, onTorrentAction, 
                     </>
                 ) : <Tooltip
                     trigger={<IconButton
+                        aria-label="End"
                         icon={<BiStop />}
                         size="sm"
                         intent="gray-subtle"
@@ -366,6 +369,7 @@ const TorrentItem = React.memo(function TorrentItem({ torrent, onTorrentAction, 
                     {/*    disabled={isPending}*/}
                     {/*/>*/}
                     <IconButton
+                        aria-label="Delete torrent"
                         icon={<BiTrash />}
                         size="sm"
                         intent="alert-subtle"

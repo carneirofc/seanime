@@ -464,6 +464,7 @@ export function MediaEntryCardBody(props: MediaEntryCardBodyProps) {
                 warmEntryOnViewport={warmEntryOnViewport}
                 onClick={onClick}
                 className="w-full relative focus-visible:ring-2 ring-(--brand)"
+                aria-label={title}
                 data-media-entry-card-body-link
             >
                 <div

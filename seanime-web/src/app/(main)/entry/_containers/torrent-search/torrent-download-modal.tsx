@@ -236,6 +236,7 @@ export function TorrentDownloadModal({ onToggleTorrent, media, entry }: {
                                     </p>
                                 </div>
                                 <IconButton
+                                    aria-label="Remove torrent"
                                     icon={<BiX />}
                                     className="absolute right-2 top-2 rounded-full"
                                     size="xs"

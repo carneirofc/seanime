@@ -271,6 +271,7 @@ export function PluginTray(props: TrayPluginProps) {
                                     {props.trayIcon.extensionName}
                                 </p>
                                 <IconButton
+                                    aria-label="Close"
                                     icon={<BiX />}
                                     data-plugin-tray-vaul-close-button
                                     intent="gray-subtle"

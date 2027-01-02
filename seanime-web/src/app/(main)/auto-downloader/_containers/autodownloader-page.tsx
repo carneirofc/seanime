@@ -194,6 +194,7 @@ export function AutoDownloaderPage() {
                                         </Button>
                                         <DropdownMenu
                                             trigger={<IconButton
+                                                aria-label="More options"
                                                 className=""
                                                 intent="gray-basic"
                                                 icon={<BiDotsVerticalRounded className="text-lg" />}

@@ -164,6 +164,7 @@ function Content(props: { layout: "fixed" | "videocore" }) {
                     )}
                 </div>
                 <IconButton
+                    aria-label={minimized ? "Expand chat" : "Minimize chat"}
                     icon={minimized ? <BiChevronUp /> : <BiChevronDown />}
                     intent="gray-basic"
                     size="xs"
@@ -283,6 +284,7 @@ function ChatContent(props: {
                         autoComplete="off"
                     />
                     <IconButton
+                        aria-label="Send message"
                         icon={<IoSend />}
                         onClick={handleSendMessage}
                         disabled={!inputValue.trim() || isSending}

@@ -242,7 +242,7 @@ export const VerticalMenu = React.forwardRef<HTMLDivElement, VerticalMenuProps>(
                     data-current={item.isCurrent}
                     data-collapsed={collapsed}
                 />}
-                {!collapsed && <span>{item.name}</span>}
+                <span className={collapsed ? "sr-only" : undefined}>{item.name}</span>
                 {item.addon}
             </div>
         </ItemContentWrapper>

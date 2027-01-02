@@ -442,6 +442,7 @@ function SortableHomeItem({ item, onRemove, onEditOptions, isUpdating, index }: 
             <div className="flex items-center gap-1">
                 {homeItemConfig.options && (
                     <IconButton
+                        aria-label="Edit options"
                         intent="gray-subtle"
                         size="sm"
                         onClick={() => onEditOptions(item.id)}
@@ -456,6 +457,7 @@ function SortableHomeItem({ item, onRemove, onEditOptions, isUpdating, index }: 
                 )}
 
                 <IconButton
+                    aria-label="Remove item"
                     intent="gray-subtle"
                     size="sm"
                     onClick={() => onRemove(item.id)}

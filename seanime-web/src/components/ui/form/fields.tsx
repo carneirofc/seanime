@@ -445,6 +445,7 @@ const MultiDirectorySelectorField = React.memo(withControlledInput(forwardRef<HT
                         />
                     </div>
                     <IconButton
+                        aria-label="Remove"
                         rounded
                         size="sm"
                         intent="alert-subtle"
@@ -454,6 +455,7 @@ const MultiDirectorySelectorField = React.memo(withControlledInput(forwardRef<HT
                 </div>
             ))}
             <IconButton
+                aria-label="Add"
                 rounded
                 size="sm"
                 intent="gray-subtle"

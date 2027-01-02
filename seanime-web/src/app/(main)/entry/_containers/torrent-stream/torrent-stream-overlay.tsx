@@ -195,6 +195,7 @@ export function TorrentStreamOverlay({ isNativePlayerComponent, show }: {
 
                             {isNativePlayerComponent === "overlay" && <Tooltip
                                 trigger={<IconButton
+                                    aria-label="Stop stream"
                                     onClick={handleStopStream}
                                     loading={isPending}
                                     intent="alert-basic"
@@ -258,6 +259,7 @@ export function TorrentStreamOverlay({ isNativePlayerComponent, show }: {
 
                             <Tooltip
                                 trigger={<IconButton
+                                    aria-label="Stop stream"
                                     onClick={handleStopStream}
                                     loading={isPending}
                                     intent="alert-basic"

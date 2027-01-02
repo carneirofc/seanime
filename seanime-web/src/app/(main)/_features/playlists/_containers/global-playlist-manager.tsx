@@ -381,6 +381,7 @@ export function GlobalPlaylistManager() {
                 </div>
                 <div className="flex gap-2">
                     <IconButton
+                        aria-label="Previous episode"
                         icon={<MdSkipPrevious />}
                         intent="white-subtle"
                         className="rounded-full"
@@ -391,6 +392,7 @@ export function GlobalPlaylistManager() {
                     <Tooltip
                         className="z-99999" trigger={<span>
                         <IconButton
+                            aria-label="Reopen episode"
                             icon={<LuRefreshCw />}
                             intent="gray-basic"
                             className="rounded-full"
@@ -404,6 +406,7 @@ export function GlobalPlaylistManager() {
                     <Tooltip
                         className="z-99999" trigger={<span>
                         <IconButton
+                            aria-label="Stop playlist"
                             icon={<BiX />}
                             intent="alert-basic"
                             className="rounded-full"
@@ -415,6 +418,7 @@ export function GlobalPlaylistManager() {
                     </Tooltip>
                     <div className="flex flex-1"></div>
                     <IconButton
+                        aria-label="Next episode"
                         icon={<MdSkipNext />}
                         intent="white-subtle"
                         className="rounded-full"

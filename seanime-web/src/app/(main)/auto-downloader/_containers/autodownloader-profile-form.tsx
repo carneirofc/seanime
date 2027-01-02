@@ -390,6 +390,7 @@ function ReleaseGroupsSortableField() {
                                         className="flex-1"
                                     />
                                     <IconButton
+                                        aria-label="Remove"
                                         icon={<BiTrash />}
                                         intent="alert-basic"
                                         size="sm"
@@ -500,6 +501,7 @@ function ResolutionsSortableField() {
                                         className="flex-1"
                                     />
                                     <IconButton
+                                        aria-label="Remove"
                                         icon={<BiTrash />}
                                         intent="alert-basic"
                                         onClick={() => handleRemove(item.id)}
@@ -667,6 +669,7 @@ function ConditionItem(props: ConditionItemProps) {
                             label="Regex"
                         />
                         <IconButton
+                            aria-label="Remove condition"
                             icon={<BiTrash />}
                             intent="alert-basic"
                             onClick={onRemove}
@@ -697,6 +700,7 @@ function SortableItem({ id, children }: { id: string, children: React.ReactNode 
     return (
         <div ref={setNodeRef} style={style} className="flex items-center gap-2 bg-gray-900 p-2 rounded-lg">
             <IconButton
+                aria-label="Drag to reorder"
                 {...attributes}
                 {...listeners}
                 icon={<BiMenu />}

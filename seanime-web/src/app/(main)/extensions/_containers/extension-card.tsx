@@ -83,6 +83,7 @@ export function ExtensionCard(props: ExtensionCardProps) {
                                     <Tooltip
                                         side="top"
                                         trigger={<IconButton
+                                            aria-label="Preferences"
                                             size="sm"
                                             intent={userConfigError ? "warning" : "gray-basic"}
                                             icon={<LuSettings2 />}
@@ -107,6 +108,7 @@ export function ExtensionCard(props: ExtensionCardProps) {
                         <div>
                             <Tooltip
                                 trigger={<IconButton
+                                    aria-label="Info"
                                     size="sm"
                                     intent={!updateData ? "gray-basic" : "gray-subtle"}
                                     icon={<LuEllipsisVertical />}
@@ -122,6 +124,7 @@ export function ExtensionCard(props: ExtensionCardProps) {
                             <Tooltip
                                 side="left"
                                 trigger={<IconButton
+                                    aria-label="Documentation"
                                     size="sm"
                                     intent="gray-basic"
                                     icon={<LuBook />}
@@ -136,6 +139,7 @@ export function ExtensionCard(props: ExtensionCardProps) {
                             <div>
                                 <Tooltip
                                     trigger={<IconButton
+                                        aria-label="Code"
                                         size="sm"
                                         intent="gray-basic"
                                         icon={<LuCode />}
@@ -375,6 +379,7 @@ function ExtensionSettingsContent(props: Omit<ExtensionSettingsProps, "children"
                                     <div>
                                         <Tooltip
                                             side="right" trigger={<IconButton
+                                            aria-label="Reload"
                                             size="sm"
                                             intent="gray-basic"
                                             icon={<LuRefreshCcw />}

@@ -317,6 +317,7 @@ export function ChapterList(props: ChapterListProps) {
                                 allowOutsideInteraction
                                 trigger={
                                     <IconButton
+                                        aria-label="Download chapter"
                                         intent="gray-basic"
                                         size="sm"
                                         disabled={providerChoices.length === 0}
@@ -347,6 +348,7 @@ export function ChapterList(props: ChapterListProps) {
                                 })}
                             </DropdownMenu>
                         ) : ((!isChapterLocal(row.original) && !isChapterDownloaded(row.original) && !isChapterQueued(row.original)) && <IconButton
+                            aria-label="Download chapter"
                             intent="gray-basic"
                             size="sm"
                             disabled={isSendingDownloadRequest}
@@ -359,6 +361,7 @@ export function ChapterList(props: ChapterListProps) {
                         {row.original.url && (
                             <a href={row.original.url} target="_blank" rel="noopener noreferrer">
                                 <IconButton
+                                    aria-label="Open in browser"
                                     intent="gray-basic"
                                     size="sm"
                                     icon={<LuExternalLink className="text-lg" />}
@@ -367,6 +370,7 @@ export function ChapterList(props: ChapterListProps) {
                             </a>
                         )}
                         <IconButton
+                            aria-label="Read chapter"
                             intent="gray-subtle"
                             size="md"
                             onClick={() => setSelectedChapter({

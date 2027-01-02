@@ -106,7 +106,7 @@ export function AutoDownloaderRuleItem(props: AutoDownloaderRuleItemProps) {
                     </div>
 
                     <div>
-                        <IconButton intent="white-basic" icon={<BiChevronRight />} size="sm" />
+                        <IconButton aria-label="Edit rule" intent="white-basic" icon={<BiChevronRight />} size="sm" />
                     </div>
                 </div>
             </div>

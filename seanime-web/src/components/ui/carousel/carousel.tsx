@@ -389,7 +389,7 @@ CarouselItem.displayName = "CarouselItem"
  * CarouselPrevious
  * -----------------------------------------------------------------------------------------------*/
 
-export type CarouselButtonProps = React.ComponentProps<typeof IconButton> & { chevronIconClass?: string }
+export type CarouselButtonProps = Omit<React.ComponentProps<typeof IconButton>, "aria-label"> & { "aria-label"?: string, chevronIconClass?: string }
 
 export const CarouselPrevious = React.forwardRef<HTMLButtonElement, CarouselButtonProps>((props, ref) => {
     const { className, chevronIconClass, intent = "gray-outline", ...rest } = props
@@ -397,6 +397,7 @@ export const CarouselPrevious = React.forwardRef<HTMLButtonElement, CarouselButt
 
     return (
         <IconButton
+            aria-label="Previous slide"
             ref={ref}
             intent={intent}
             className={CarouselAnatomy.button({ orientation, placement: "previous" })}
@@ -430,6 +431,7 @@ export const CarouselNext = React.forwardRef<HTMLButtonElement, CarouselButtonPr
 
     return (
         <IconButton
+            aria-label="Next slide"
             ref={ref}
             intent={intent}
             className={CarouselAnatomy.button({ orientation, placement: "next" })}

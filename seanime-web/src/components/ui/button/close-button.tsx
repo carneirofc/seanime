@@ -6,8 +6,9 @@ import { cn } from "../core/styling"
  * CloseButton
  * -----------------------------------------------------------------------------------------------*/
 
-export type CloseButtonProps = Omit<IconButtonProps, "icon"> & {
+export type CloseButtonProps = Omit<IconButtonProps, "icon" | "aria-label"> & {
     icon?: React.ReactNode
+    "aria-label"?: string
 }
 
 export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>((props, ref) => {
@@ -20,6 +21,7 @@ export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>
 
     return (
         <IconButton
+            aria-label="Close"
             type="button"
             intent="gray-basic"
             size="sm"

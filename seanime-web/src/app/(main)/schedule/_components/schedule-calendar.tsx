@@ -156,6 +156,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
                     data-schedule-calendar-header
                 >
                     <IconButton
+                        aria-label="Previous month"
                         icon={<AiOutlineArrowLeft />}
                         onClick={goToPreviousMonth}
                         rounded
@@ -177,6 +178,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
                         </time>
                     </h1>
                     <IconButton
+                        aria-label="Next month"
                         icon={<AiOutlineArrowRight />}
                         onClick={goToNextMonth}
                         rounded
@@ -186,7 +188,7 @@ export function ScheduleCalendar(props: ScheduleCalendarProps) {
                     />
 
                     <Popover
-                        trigger={<IconButton icon={<BiCog />} intent="gray-basic" size="sm" data-schedule-calendar-header-button-settings />}
+                        trigger={<IconButton aria-label="Calendar settings" icon={<BiCog />} intent="gray-basic" size="sm" data-schedule-calendar-header-button-settings />}
                         className="w-[300px] lg:w-[400px] space-y-2"
                         data-schedule-calendar-header-settings-popover
                     >

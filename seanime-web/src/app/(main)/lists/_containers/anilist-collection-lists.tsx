@@ -189,6 +189,7 @@ const SearchInput = () => {
     return (
         <div className="w-full">
             <TextInput
+                aria-label="Search"
                 leftIcon={<FiSearch />}
                 value={input}
                 onValueChange={v => {
@@ -227,6 +228,7 @@ export function SearchOptions({
             <div className="flex flex-col lg:flex-row gap-4" data-anilist-collection-lists-search-options-container>
                 <Select
                     // label="Sorting"
+                    aria-label="List"
                     className="w-full"
                     fieldClass="lg:w-[200px]"
                     options={[
@@ -246,6 +248,7 @@ export function SearchOptions({
                 <div className="flex gap-4 items-center w-full" data-anilist-collection-lists-search-options-actions>
                     <SearchInput />
                     <IconButton
+                        aria-label="Clear filters"
                         icon={<BiTrash />} intent={highlightTrash ? "alert" : "gray-subtle"} className="flex-none" onClick={() => {
                         setParams(prev => ({
                             ...prev,

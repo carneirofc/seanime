@@ -62,6 +62,7 @@ export function FileSelectorModal(props: FileSelectorModalProps) {
         >
             <div className="flex gap-2 items-center">
                 <IconButton
+                    aria-label="Parent directory"
                     onClick={() => data?.basePath && setInput(data.basePath)}
                     intent="gray-basic"
                     rounded

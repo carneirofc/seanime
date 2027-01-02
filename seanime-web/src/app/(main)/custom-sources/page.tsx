@@ -126,6 +126,7 @@ export default function Page() {
 
                     <div className="flex gap-2">
                         <Select
+                            aria-label="Source"
                             leftAddon={<MdDataSaverOn className={cn("text-indigo-300 font-bold text-xl")} />}
                             placeholder="Select a source" className="w-full"
                             options={customSources?.map(s => ({
@@ -144,6 +145,7 @@ export default function Page() {
                             fieldClass="w-[400px]"
                         />
                         <Select
+                            aria-label="Type"
                             className="w-full"
                             options={[
                                 ...((supportsAnime || !supportsManga) ? [{ label: "Anime", value: "anime" }] : []),
@@ -307,6 +309,7 @@ function CustomSourceResults({
                 </h4>
                 <div className="flex items-center gap-4">
                     <Select
+                        aria-label="Results per page"
                         value={String(params.perPage)}
                         onValueChange={v => setParams(draft => {
                             draft.perPage = Number(v)

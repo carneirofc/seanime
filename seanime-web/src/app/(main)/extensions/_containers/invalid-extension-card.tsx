@@ -48,6 +48,7 @@ export function InvalidExtensionCard(props: InvalidExtensionCardProps) {
             <div className="absolute top-3 right-3 grid grid-cols-2 gap-1 p-1 rounded-md bg-gray-900 z-2">
                 <Modal
                     trigger={<IconButton
+                        aria-label="Error details"
                         size="sm"
                         intent="alert-basic"
                         icon={<BiInfoCircle />}
@@ -75,6 +76,7 @@ export function InvalidExtensionCard(props: InvalidExtensionCardProps) {
                     <>
                         <ExtensionSettings extension={extension?.extension} isInstalled={isInstalled}>
                             <IconButton
+                                aria-label="Settings"
                                 size="sm"
                                 intent="gray-basic"
                                 icon={<BiCog />}
@@ -85,6 +87,7 @@ export function InvalidExtensionCard(props: InvalidExtensionCardProps) {
 
                 <ExtensionCodeModal extension={extension.extension}>
                     <IconButton
+                        aria-label="Code"
                         size="sm"
                         intent="gray-basic"
                         icon={<FaCode />}
@@ -92,6 +95,7 @@ export function InvalidExtensionCard(props: InvalidExtensionCardProps) {
                 </ExtensionCodeModal>
 
                 <IconButton
+                    aria-label="Reload"
                     size="sm"
                     intent="gray-basic"
                     icon={<LuRefreshCcw />}
@@ -278,6 +282,7 @@ export function UnauthorizedExtensionPluginCard(props: UnauthorizedExtensionPlug
                     <>
                         <ExtensionSettings extension={extension?.extension} isInstalled={isInstalled}>
                             <IconButton
+                                aria-label="Settings"
                                 size="sm"
                                 intent="gray-basic"
                                 icon={<BiCog />}

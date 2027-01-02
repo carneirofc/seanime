@@ -64,6 +64,7 @@ export function TextArrayField<T extends string | number>(props: TextArrayFieldP
                             />
                         )}
                         <CloseButton
+                            aria-label="Remove"
                             size="sm"
                             intent="alert-subtle"
                             onClick={() => remove(index)}
@@ -75,6 +76,7 @@ export function TextArrayField<T extends string | number>(props: TextArrayFieldP
                 </React.Fragment>
             ))}
             <IconButton
+                aria-label="Add"
                 intent="success-subtle"
                 className="rounded-full"
                 onClick={() => append(props.type === "number" ? 1 : "")}

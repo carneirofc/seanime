@@ -383,6 +383,7 @@ export function VideoCoreMobileControlBar(props: {
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 type VideoCoreControlButtonProps = {
+    label: string
     icons: [string, React.ElementType][]
     state: string
     className?: string
@@ -393,7 +394,7 @@ type VideoCoreControlButtonProps = {
 }
 
 export function VideoCoreControlButtonIcon(props: VideoCoreControlButtonProps) {
-    const { icons, state, className, iconClass, onClick, onWheel, children } = props
+    const { label, icons, state, className, iconClass, onClick, onWheel, children } = props
 
     const isMiniPlayer = useAtomValue(vc_miniPlayer)
     const isMobile = useAtomValue(vc_isMobile)
@@ -401,6 +402,8 @@ export function VideoCoreControlButtonIcon(props: VideoCoreControlButtonProps) {
     return (
         <button
             role="button"
+            aria-label={label}
+            title={label}
             data-vc-element="control-button"
             data-vc-state={state}
             style={{}}
@@ -453,6 +456,7 @@ export function VideoCorePlayButton() {
 
     return (
         <VideoCoreControlButtonIcon
+            label={paused ? "Play" : "Pause"}
             icons={[
                 ["playing", RiPauseLargeLine],
                 ["paused", RiPlayLargeLine],
@@ -536,6 +540,7 @@ export function VideoCoreVolumeButton() {
             )}
         >
             <VideoCoreControlButtonIcon
+                label={muted ? "Unmute" : "Mute"}
                 icons={[
                     ["low", LuVolume],
                     ["mid", LuVolume1],
@@ -613,6 +618,7 @@ export function VideoCoreNextButton({ onClick }: { onClick: () => void }) {
 
     return (
         <VideoCoreControlButtonIcon
+            label="Next episode"
             icons={[
                 ["default", LuChevronRight],
             ]}
@@ -629,6 +635,7 @@ export function VideoCorePreviousButton({ onClick }: { onClick: () => void }) {
 
     return (
         <VideoCoreControlButtonIcon
+            label="Previous episode"
             icons={[
                 ["default", LuChevronLeft],
             ]}
@@ -677,6 +684,7 @@ export function VideoCorePipButton() {
 
     return (
         <VideoCoreControlButtonIcon
+            label={isPip ? "Exit picture-in-picture" : "Picture-in-picture"}
             icons={[
                 ["default", TbPictureInPicture],
                 ["pip", TbPictureInPictureOff],
@@ -696,6 +704,7 @@ export function VideoCoreFullscreenButton() {
 
     return (
         <VideoCoreControlButtonIcon
+            label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
             icons={[
                 ["default", RxEnterFullScreen],
                 ["fullscreen", RxExitFullScreen],

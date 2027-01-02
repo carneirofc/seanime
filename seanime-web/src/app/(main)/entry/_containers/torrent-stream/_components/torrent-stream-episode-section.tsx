@@ -159,6 +159,7 @@ export function TorrentStreamEpisodeSection(props: TorrentStreamEpisodeSectionPr
                                 {!!onPlayExternallyEpisodeClick ? <DropdownMenu
                                     trigger={
                                         <IconButton
+                                            aria-label="More options"
                                             icon={<BiDotsHorizontal />}
                                             intent="gray-basic"
                                             size="xs"
