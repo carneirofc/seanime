@@ -1,4 +1,5 @@
 import { websocketConnectedAtom } from "@/app/websocket-provider.tsx"
+import { useRouterState } from "@tanstack/react-router"
 import { useAtom } from "jotai"
 import React from "react"
 import { ImSpinner2 } from "react-icons/im"
@@ -6,7 +7,9 @@ import { ImSpinner2 } from "react-icons/im"
 export default function Template({ children }: { children: React.ReactNode }) {
     const [isConnected] = useAtom(websocketConnectedAtom)
     const pathname = typeof window !== "undefined" ? window.location.pathname : "/"
-    const showSpinner = pathname !== "/issue-report" && pathname !== "/scan-log-viewer" && pathname !== "/public/auth"
+    // Only the root route matches an unknown address. Nothing connects there, as that waits for the server status.
+    const isNotFoundPage = useRouterState({ select: state => state.matches.length === 1 })
+    const showSpinner = !isNotFoundPage && pathname !== "/issue-report" && pathname !== "/scan-log-viewer" && pathname !== "/public/auth"
 
     return (
         <>
