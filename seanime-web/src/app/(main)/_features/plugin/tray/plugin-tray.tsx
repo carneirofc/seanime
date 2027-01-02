@@ -153,8 +153,8 @@ export function PluginTray(props: TrayPluginProps) {
 
     const tooltipText = props.trayIcon.extensionName
 
-    const TrayIcon = () => {
-        return (
+    // An element, not a component: a component defined here would remount the icon on every render
+    const trayIconElement = (
             <div
                 data-plugin-tray-icon
                 className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-800 cursor-pointer transition-all relative select-none"
@@ -172,8 +172,7 @@ export function PluginTray(props: TrayPluginProps) {
                     {badgeNumber}
                 </Badge>}
             </div>
-        )
-    }
+    )
 
     const designatedWidthPx = getPixelsFromLength(props.trayIcon.width || "30rem")
     const popoverWidth = (props.width && props.width < 1024)
@@ -185,12 +184,12 @@ export function PluginTray(props: TrayPluginProps) {
             {!!tooltipText ? <Tooltip
                 side="right"
                 trigger={<div data-plugin-tray-icon-tooltip-trigger>
-                    <TrayIcon />
+                    {trayIconElement}
                 </div>}
                 data-plugin-tray-icon-tooltip
             >
                 {tooltipText}
-            </Tooltip> : <TrayIcon />}
+            </Tooltip> : trayIconElement}
         </div>
     }
 
@@ -231,12 +230,12 @@ export function PluginTray(props: TrayPluginProps) {
                     {!!tooltipText ? <Tooltip
                         side={props.place === "sidebar" ? "right" : "bottom"}
                         trigger={<div data-plugin-tray-icon-tooltip-trigger>
-                            <TrayIcon />
+                            {trayIconElement}
                         </div>}
                         data-plugin-tray-icon-tooltip
                     >
                         {tooltipText}
-                    </Tooltip> : <TrayIcon />}
+                    </Tooltip> : trayIconElement}
                 </div>
                 <Vaul
                     open={open && openedTrayPlugin === props.trayIcon.extensionId}
@@ -298,12 +297,12 @@ export function PluginTray(props: TrayPluginProps) {
                         {!!tooltipText ? <Tooltip
                             side={props.place === "sidebar" ? "right" : "bottom"}
                             trigger={<div data-plugin-tray-icon-tooltip-trigger>
-                                <TrayIcon />
+                                {trayIconElement}
                             </div>}
                             data-plugin-tray-icon-tooltip
                         >
                             {tooltipText}
-                        </Tooltip> : <TrayIcon />}
+                        </Tooltip> : trayIconElement}
                     </div>
                 </PopoverPrimitive.Trigger>
                 <PopoverPrimitive.Portal>

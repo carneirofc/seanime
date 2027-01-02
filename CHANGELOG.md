@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - 💄 web: Tabs, dropdowns and accordions show the pointer cursor.
 - 💄 web: On phones the settings tabs are one scrolling row, the Auto Downloader tabs fit on one row, the Custom sources and Torrent list headers no longer run off or squeeze, and help texts no longer break inside words.
 - 🐛 extensions: An extension icon that fails to load is replaced by the first letter of its name, and by a neutral icon in the plugin tray.
+- 🐛 plugins: The icon of a tray plugin is no longer recreated each time its tray updates, which also retried an icon that had failed to load.
 - 🐛 settings: The Local Anime Library settings show the disk usage of the library folders again instead of an "Unknown error" popup. It needs the `filesystem` capability.
 - 🐛 extensions: The settings say which default torrent, auto downloader or manga provider is missing, and whether it is uninstalled, disabled or broken, instead of showing an empty field. Torrent searches use the first main provider meanwhile, no longer a random one, and the log names both.
 - 🐛 manga: Opening the library while an extension is disabled no longer replaces the saved source of its series. Online streaming keeps its chosen provider too.
