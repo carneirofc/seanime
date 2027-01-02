@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
 
 const searchSchema = z.object({
-    tab: z.enum(["installed", "marketplace"]).optional(),
+    tab: z.enum(["installed", "marketplace"]).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_main/extensions/")({

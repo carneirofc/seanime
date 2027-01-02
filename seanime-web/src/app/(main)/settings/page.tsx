@@ -37,7 +37,8 @@ import { Field, Form } from "@/components/ui/form"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useRouter, useSearchParams } from "@/lib/navigation"
+import { useRouter } from "@/lib/navigation"
+import { useSearchParamSync } from "@/lib/search-param-sync"
 import { DEFAULT_TORRENT_CLIENT, DEFAULT_TORRENT_PROVIDER, settingsSchema, TORRENT_PROVIDER } from "@/lib/server/settings"
 import { THEME_DEFAULT_VALUES } from "@/lib/theme/theme-hooks"
 import { useQueryClient } from "@tanstack/react-query"
@@ -88,8 +89,6 @@ export default function Page() {
     const router = useRouter()
     const queryClient = useQueryClient()
 
-    const searchParams = useSearchParams()
-
     const { mutateAsync: saveSettings, data, isPending } = useSaveSettings()
 
     const [tab, setTab] = useAtom(__settings_tabAtom)
@@ -137,20 +136,13 @@ export default function Page() {
         }
     }, [tab])
 
-    React.useEffect(() => {
-        const initialTab = searchParams.get("tab")
-        if (initialTab) {
-            setTab(initialTab)
-            setTimeout(() => {
-                // Remove search param
-                if (searchParams.has("tab")) {
-                    const newParams = new URLSearchParams(searchParams)
-                    newParams.delete("tab")
-                    router.replace(`?${newParams.toString()}`, { scroll: false })
-                }
-            }, 500)
-        }
-    }, [searchParams])
+    useSearchParamSync({
+        pathname: "/settings",
+        state: tab,
+        setState: setTab,
+        fromSearch: search => search.tab ? String(search.tab) : null,
+        toSearch: tab => ({ tab }),
+    })
 
     if (!status?.settings) return <LoadingSpinner />
 
