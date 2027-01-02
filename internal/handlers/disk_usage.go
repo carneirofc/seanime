@@ -28,6 +28,10 @@ type LibraryDiskUsageResponse struct {
 //	@route /api/v1/library/disk-usage [GET]
 //	@returns handlers.LibraryDiskUsageResponse
 func (h *Handler) HandleGetLibraryDiskUsage(c echo.Context) error {
+	if err := h.guardStrictLocalOnlyAction(c); err != nil {
+		return err
+	}
+
 	result := LibraryDiskUsageResponse{Paths: []DiskUsageInfo{}}
 
 	if h.App.Settings == nil {
