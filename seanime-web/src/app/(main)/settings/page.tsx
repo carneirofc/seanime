@@ -416,7 +416,7 @@ export default function Page() {
                                         vcTranslateModel: data.vcTranslateModel || "",
                                         mpvPrismLogging: false,
                                         mpvPrismEnabled: false,
-                                        screenshotDir: "",
+                                        screenshotDir: status?.settings?.mediaPlayer?.screenshotDir ?? "",
                                     },
                                     torrent: {
                                         defaultTorrentClient: data.defaultTorrentClient,
