@@ -501,6 +501,7 @@ function MediaFieldItem(props: MediaFieldItemProps) {
 
 
 function sanitizeDirectoryName(input: string): string {
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are not allowed in directory names
     const disallowedChars = /[<>:"/\\|?*\x00-\x1F.!`]/g // Pattern for disallowed characters
     // Replace disallowed characters with an underscore
     const sanitized = input.replace(disallowedChars, " ")

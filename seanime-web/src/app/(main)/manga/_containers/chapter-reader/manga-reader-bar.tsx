@@ -205,6 +205,7 @@ export function MangaReaderBar(props: MangaReaderBarProps) {
                 <div data-manga-reader-bar-inner-container className="flex max-w-full items-center">
                     {pageContainer.pages?.map((_, index) => (
                         <div
+                            // biome-ignore lint/suspicious/noArrayIndexKey: each segment stands for a page position
                             key={index}
                             data-manga-reader-bar-pagination
                             className={cn(

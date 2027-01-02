@@ -185,7 +185,7 @@ export const SimpleDropzone = React.forwardRef<HTMLInputElement, SimpleDropzoneP
     }, [files])
 
     React.useEffect(() => () => {
-        files.forEach((file: any) => URL.revokeObjectURL(file.preview))
+        files.forEach((file: any) => { URL.revokeObjectURL(file.preview) })
     }, [files])
 
     const {

@@ -574,6 +574,7 @@ export const CarouselDotButtons = (props: { className?: string, flag?: any }) =>
         >
             {scrollSnaps.map((_, index) => (
                 <DotButton
+                    // biome-ignore lint/suspicious/noArrayIndexKey: each dot stands for a slide position
                     key={index}
                     onClick={() => onDotButtonClick(index)}
                     className={cn(

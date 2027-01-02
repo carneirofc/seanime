@@ -265,6 +265,7 @@ export const VerticalMenu = React.forwardRef<HTMLDivElement, VerticalMenuProps>(
             >
                 {items.map((item, idx) => {
                     return (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: item names are not guaranteed to be unique
                         <React.Fragment key={item.name + idx}>
                             {!item.subContent ?
                                 item.href ? (

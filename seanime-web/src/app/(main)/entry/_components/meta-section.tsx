@@ -59,8 +59,6 @@ export function MetaSection(props: { entry: Anime_Entry, details: AL_AnimeDetail
     const ts = useThemeSettings()
     const nakamaStatus = useNakamaStatus()
 
-    if (!entry.media) return null
-
     const { hasTorrentProvider } = useHasTorrentProvider()
     const { hasDebridService } = useHasDebridService()
     const { currentView, setView, isLibraryView } = useAnimeEntryPageView()
@@ -70,6 +68,8 @@ export function MetaSection(props: { entry: Anime_Entry, details: AL_AnimeDetail
         currentView,
         setView,
     })
+
+    if (!entry.media) return null
 
     return (
         <MediaPageHeader

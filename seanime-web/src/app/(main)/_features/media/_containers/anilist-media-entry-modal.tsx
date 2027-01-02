@@ -69,7 +69,7 @@ function IsomorphicPopover(props: PopoverProps & ModalProps & { media?: AL_BaseA
         >
             <SeaImage
                 data-anilist-media-entry-modal-banner-image
-                src={getImageUrl(media?.bannerImage!)}
+                src={getImageUrl(media.bannerImage)}
                 alt="banner"
                 fill
                 quality={80}
@@ -275,7 +275,7 @@ function Content(props: AnilistMediaEntryModalProps & {
                             name="progress"
                             min={0}
                             max={type === "anime" ? (!!(media as AL_BaseAnime)?.nextAiringEpisode?.episode
-                                ? (media as AL_BaseAnime)?.nextAiringEpisode?.episode! - 1
+                                ? (media as AL_BaseAnime).nextAiringEpisode!.episode - 1
                                 : ((media as AL_BaseAnime)?.episodes
                                     ? (media as AL_BaseAnime).episodes
                                     : undefined)) : (media as AL_BaseManga)?.chapters}
@@ -359,7 +359,7 @@ function Content(props: AnilistMediaEntryModalProps & {
                                         size="md"
                                         loading={isDeleting}
                                         onClick={() => deleteEntry({
-                                            mediaId: media?.id!,
+                                            mediaId: media?.id,
                                             type: type,
                                         })}
                                     >Confirm</Button>

@@ -193,6 +193,7 @@ export function PluginTray(props: TrayPluginProps) {
         </div>
     }
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: withContent cannot change while mounted, reloading a plugin removes its icon first
     React.useEffect(() => {
         if (open) {
             setOpenedTrayPlugin(props.trayIcon.extensionId)
@@ -202,12 +203,14 @@ export function PluginTray(props: TrayPluginProps) {
         }
     }, [props.trayIcon.isDrawer, open])
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: withContent cannot change while mounted, reloading a plugin removes its icon first
     React.useLayoutEffect(() => {
         if (openedTrayPlugin !== props.trayIcon.extensionId) {
             setOpen(false)
         }
     }, [openedTrayPlugin])
 
+    // biome-ignore lint/correctness/useHookAtTopLevel: withContent cannot change while mounted, reloading a plugin removes its icon first
     const { isMobile } = useIsMobile()
 
 

@@ -148,7 +148,7 @@ function Content() {
         <>
             <div className="flex items-center w-full">
                 <div>
-                    <h2>{getServiceName(serverStatus?.debridSettings?.provider!)}</h2>
+                    <h2>{getServiceName(serverStatus?.debridSettings?.provider ?? "")}</h2>
                     <p className="text-(--muted)">
                         See your debrid service torrents
                     </p>
@@ -163,8 +163,8 @@ function Content() {
                             toast.info("Refreshed")
                         }}
                     >Refresh</Button>
-                    {!!getDashboardLink(serverStatus?.debridSettings?.provider!) && (
-                        <SeaLink href={getDashboardLink(serverStatus?.debridSettings?.provider!)} target="_blank">
+                    {!!getDashboardLink(serverStatus?.debridSettings?.provider ?? "") && (
+                        <SeaLink href={getDashboardLink(serverStatus?.debridSettings?.provider ?? "")} target="_blank">
                             <Button
                                 intent="primary-subtle"
                                 rightIcon={<BiLinkExternal className="text-xl" />}

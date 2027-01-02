@@ -167,6 +167,7 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
         enableGlobalFilter,
         validationSchema,
         onRowValidationError,
+        // biome-ignore lint/correctness/useHookAtTopLevel: a grid gets tableApi on every render (DataGridWithApi) or never
     } = (tableApi ?? useDataGrid<T>({ ...rest })) as DataGridApi<T>
 
     const isInLoadingState = isLoading || (!enableOptimisticUpdates && isDataMutating)
@@ -496,8 +497,8 @@ export function DataGrid<T extends Record<string, any>>(props: DataGridProps<T>)
                 )}
 
                 {/*Skeleton*/}
-                {(isInLoadingState && displayedRows.length === 0) && [...Array(5).keys()].map((i, idx) => (
-                    <Skeleton key={idx} className="rounded-none h-12" />
+                {(isInLoadingState && displayedRows.length === 0) && [...Array(5).keys()].map(i => (
+                    <Skeleton key={i} className="rounded-none h-12" />
                 ))}
 
                 {/*No rows*/}

@@ -1905,7 +1905,7 @@ function FloatingButtons(props: { part: "video" | "loading", onTerminateStream: 
     const fullscreenManager = useAtomValue(vc_fullscreenManager)
 
     if (fullscreen && part === "video") return null
-    const Content = () => (
+    const content = (
         <>
             {fullscreen ? (
                 <>
@@ -1988,10 +1988,10 @@ function FloatingButtons(props: { part: "video" | "loading", onTerminateStream: 
                     isMiniPlayer && "top-0",
                 )}
             >
-                <Content />
+                {content}
             </div>
         )
     }
 
-    return <Content />
+    return content
 }

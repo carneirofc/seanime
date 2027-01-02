@@ -78,7 +78,7 @@ export function AutoDownloaderRuleItem(props: AutoDownloaderRuleItemProps) {
                             />
                             {!!(rule.providers?.length || profiles?.some(p => p.global && !!p.providers?.length)) &&
                                 <span className="text-sm tracking-wide font-semibold">{extensions?.filter(p => [...(rule.providers ?? []),
-                                        ...(profiles?.filter(p => p.global)?.flatMap(p => p.providers))].includes(p.id))
+                                        ...(profiles.filter(p => p.global).flatMap(p => p.providers))].includes(p.id))
                                     ?.map(p => p.name)
                                     ?.join(", ")}</span>}
                             {!!rule.releaseGroups?.length && <span>{rule.releaseGroups.join(", ")}</span>}

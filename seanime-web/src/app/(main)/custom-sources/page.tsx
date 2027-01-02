@@ -335,6 +335,7 @@ function CustomSourceResults({
             <MediaCardLazyGrid itemCount={media.length}>
                 {media.map((item: any, index: number) => (
                     <MediaEntryCard
+                        // biome-ignore lint/suspicious/noArrayIndexKey: an extension may return the same media twice
                         key={`${item.id}-${index}`}
                         media={item}
                         type={params.type}
@@ -353,6 +354,7 @@ function CustomSourceResults({
                         />
                         {getVisiblePages().map((page, index) => (
                             page === "ellipsis" ? (
+                                // biome-ignore lint/suspicious/noArrayIndexKey: an ellipsis has no identity other than its position
                                 <PaginationEllipsis key={`ellipsis-${index}`} />
                             ) : (
                                 <PaginationItem

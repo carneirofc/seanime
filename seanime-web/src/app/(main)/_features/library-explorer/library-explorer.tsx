@@ -301,7 +301,7 @@ export function LibraryExplorer() {
                 if (pathsToCollapse.length > 0) {
                     setExpandedNodes(prev => {
                         const newSet = new Set(prev)
-                        pathsToCollapse.forEach(path => newSet.delete(path))
+                        pathsToCollapse.forEach(path => { newSet.delete(path) })
                         return newSet
                     })
                 }
@@ -349,9 +349,9 @@ export function LibraryExplorer() {
                 // For directories, add or remove all file paths within it
                 const filePaths = libraryExplorer_collectFilePaths(node)
                 if (checked) {
-                    filePaths.forEach(path => newPaths.add(path))
+                    filePaths.forEach(path => { newPaths.add(path) })
                 } else {
-                    filePaths.forEach(path => newPaths.delete(path))
+                    filePaths.forEach(path => { newPaths.delete(path) })
                 }
             }
 
@@ -460,7 +460,7 @@ export function LibraryExplorer() {
                                     <Alert
                                         intent="warning"
                                         className="text-sm py-1 px-3 cursor-pointer"
-                                        description={`${unmatchedFiles.length} unmatched file${unmatchedFiles.length != 1 ? "s" : ""}`}
+                                        description={`${unmatchedFiles.length} unmatched file${unmatchedFiles.length !== 1 ? "s" : ""}`}
                                         onClick={() => {
                                             setSelectedFilter("UNMATCHED")
                                         }}
@@ -470,7 +470,7 @@ export function LibraryExplorer() {
                                     <Alert
                                         intent="warning"
                                         className="text-sm py-1 px-3 cursor-pointer"
-                                        description={`${unknownMediaFiles.length} file${unknownMediaFiles.length != 1 ? "s" : ""} with hidden media`}
+                                        description={`${unknownMediaFiles.length} file${unknownMediaFiles.length !== 1 ? "s" : ""} with hidden media`}
                                         onClick={() => {
                                             setSelectedFilter("UNKNOWN_MEDIA")
                                         }}
@@ -614,13 +614,7 @@ export function LibraryExplorer() {
                             )}
                             style={{ height: "100%" }}
                             components={{
-                                Footer: () => (
-                                    <div className="p-2">
-                                        <p className="text-xs text-gray-400 text-center py-2">
-                                            End
-                                        </p>
-                                    </div>
-                                ),
+                                Footer: LibraryExplorerListFooter,
                             }}
                         />
                     </div>
@@ -656,6 +650,16 @@ export function LibraryExplorer() {
                 fileNodes={fileNodes}
             />
         </>
+    )
+}
+
+function LibraryExplorerListFooter() {
+    return (
+        <div className="p-2">
+            <p className="text-xs text-gray-400 text-center py-2">
+                End
+            </p>
+        </div>
     )
 }
 
@@ -711,7 +715,7 @@ export function LibraryExplorerBulkActions(props: LibraryExplorerBulkActionsProp
                         intent={shouldShowUnmatchFiles ? "warning-link" : "success-link"}
                         onClick={handleMatchOrUnmatch}
                     >
-                        {shouldShowUnmatchFiles ? "Unmatch" : "Match"} {selectedPathFileNodes.length} file{selectedPathFileNodes.length != 1
+                        {shouldShowUnmatchFiles ? "Unmatch" : "Match"} {selectedPathFileNodes.length} file{selectedPathFileNodes.length !== 1
                         ? "s"
                         : ""}
                     </Button>
@@ -721,7 +725,7 @@ export function LibraryExplorerBulkActions(props: LibraryExplorerBulkActionsProp
                         intent={"gray-link"}
                         onClick={handleToggleIgnore}
                     >
-                        {shouldShowIgnoreFiles ? "Ignore" : "Un-ignore"} {selectedPathFileNodes.length} file{selectedPathFileNodes.length != 1
+                        {shouldShowIgnoreFiles ? "Ignore" : "Un-ignore"} {selectedPathFileNodes.length} file{selectedPathFileNodes.length !== 1
                         ? "s"
                         : ""}
                     </Button>}
@@ -731,7 +735,7 @@ export function LibraryExplorerBulkActions(props: LibraryExplorerBulkActionsProp
                         intent="alert-subtle"
                         onClick={() => setDeleteModalOpen(true)}
                     >
-                        Delete {selectedPathFileNodes.length} file{selectedPathFileNodes.length != 1 ? "s" : ""}
+                        Delete {selectedPathFileNodes.length} file{selectedPathFileNodes.length !== 1 ? "s" : ""}
                     </Button>
                 </>
             )}
@@ -1353,7 +1357,7 @@ const VirtualizedTreeNode = memo(({
 })
 
 
-function LibraryInfoPanel({}: { localFiles: Record<string, Anime_LocalFile> | undefined }) {
+function LibraryInfoPanel(_props: { localFiles: Record<string, Anime_LocalFile> | undefined }) {
     const selectedNode = useAtomValue(libraryExplorer_selectedNodeAtom)
 
     const userMedia = useAtomValue(__anilist_userAnimeMediaAtom)
@@ -1480,7 +1484,7 @@ function LibraryInfoPanel({}: { localFiles: Record<string, Anime_LocalFile> | un
                         <div className="flex flex-col">
                             <dt className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Contents</dt>
                             <dd className="text-sm text-gray-200 font-medium">
-                                {directoryCount} folder{directoryCount != 1 ? "s" : ""}, {fileCount} file{fileCount != 1 ? "s" : ""}
+                                {directoryCount} folder{directoryCount !== 1 ? "s" : ""}, {fileCount} file{fileCount !== 1 ? "s" : ""}
                             </dd>
                         </div>
                     )}

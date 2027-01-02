@@ -659,7 +659,7 @@ function OptionField({ option, value, onChange }: OptionFieldProps) {
                 </div>
             )
 
-        case "multi-select":
+        case "multi-select": {
             const selectedValues = Array.isArray(value) ? value : []
             return (
                 <div className="space-y-2">
@@ -689,6 +689,7 @@ function OptionField({ option, value, onChange }: OptionFieldProps) {
                     {/*)}*/}
                 </div>
             )
+        }
 
         default:
             return (

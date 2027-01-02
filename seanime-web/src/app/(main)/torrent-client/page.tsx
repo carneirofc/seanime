@@ -291,7 +291,7 @@ function Dashboard() {
 
     const perform = React.useCallback((payload: TorrentClientAction_Variables) => action.mutate(payload), [action])
     const performSelected = React.useCallback((actionName: string, value?: boolean) => {
-        selectedTorrents.forEach(torrent => perform({ hash: torrent.hash, action: actionName, dir: torrent.contentPath, value }))
+        selectedTorrents.forEach(torrent => { perform({ hash: torrent.hash, action: actionName, dir: torrent.contentPath, value }) })
     }, [perform, selectedTorrents])
 
     const removeDialog = useConfirmationDialog({
@@ -721,6 +721,7 @@ function Dashboard() {
                                 />
                                 {getVisiblePages(currentPage, totalPages).map((page, index) => (
                                     page === "ellipsis" ? (
+                                        // biome-ignore lint/suspicious/noArrayIndexKey: an ellipsis has no identity other than its position
                                         <PaginationEllipsis key={`ellipsis-${index}`} />
                                     ) : (
                                         <PaginationItem
@@ -1016,6 +1017,7 @@ function Inspector(props: {
             <TabsContent value="peers" className="p-0">
                 <Table><TableHeader><TableRow><TableHead>Address</TableHead><TableHead>Client</TableHead></TableRow></TableHeader><TableBody>{details?.peers?.map(
                     (peer, index) =>
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the address of a peer can be empty
                         <TableRow key={`${peer.address}-${index}`}><TableCell>{peer.address || "Unknown"}</TableCell><TableCell>{peer.client || "Unknown"}</TableCell></TableRow>)}</TableBody></Table>
                 {!details?.peers?.length && <div className="p-8 text-center text-(--muted)">No connected peers.</div>}
             </TabsContent>

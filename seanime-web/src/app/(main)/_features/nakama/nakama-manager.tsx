@@ -315,8 +315,7 @@ export function NakamaManager() {
         onMessage: ({ type, payload }: { type: VideoCore_ServerEvent, payload: unknown }) => {
             switch (type) {
                 case "start-onlinestream-watch-party":
-                    const data = payload as VideoCore_OnlinestreamParams
-                    startOnlineStreamWatchParty(data)
+                    startOnlineStreamWatchParty(payload as VideoCore_OnlinestreamParams)
             }
         },
     })
@@ -498,6 +497,7 @@ export function NakamaManager() {
                                     {!nakamaStatus?.connectedPeers?.length &&
                                         <p className="text-center text-sm text-(--muted)">No connected peers</p>}
                                     {nakamaStatus?.connectedPeers?.map((peer, index) => (
+                                        // biome-ignore lint/suspicious/noArrayIndexKey: two peers can have the same username
                                         <div key={index} className="flex items-center justify-between py-1">
                                             <span className="font-medium">{peer}</span>
                                         </div>

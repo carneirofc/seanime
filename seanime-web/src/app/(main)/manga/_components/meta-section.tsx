@@ -34,7 +34,7 @@ export function MetaSection(props: { entry: Manga_Entry | undefined, details: AL
     const ts = useThemeSettings()
 
     if (!entry?.media) return null
-    const Details = () => (
+    const detailsContent = (
         <>
             <div
                 className={cn(
@@ -105,12 +105,12 @@ export function MetaSection(props: { entry: Manga_Entry | undefined, details: AL
                         </Tooltip>}
                     </div>}
                 >
-                    {ts.mediaPageBannerInfoBoxSize === ThemeMediaPageInfoBoxSize.Fluid && <Details />}
+                    {ts.mediaPageBannerInfoBoxSize === ThemeMediaPageInfoBoxSize.Fluid && detailsContent}
                 </MediaPageHeaderEntryDetails>
 
                 <PluginWebviewSlot slot="after-media-entry-details" />
 
-                {ts.mediaPageBannerInfoBoxSize !== ThemeMediaPageInfoBoxSize.Fluid && <Details />}
+                {ts.mediaPageBannerInfoBoxSize !== ThemeMediaPageInfoBoxSize.Fluid && detailsContent}
 
 
                 <div className="w-full flex flex-wrap gap-2 items-center" data-manga-meta-section-buttons-row>

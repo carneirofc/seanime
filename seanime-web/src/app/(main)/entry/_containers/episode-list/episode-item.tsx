@@ -325,6 +325,7 @@ export function EpisodeItemInfoModalButton({ episode }: { episode: Anime_Episode
                         <a
                             href={"https://anidb.net/episode/" + episode.episodeMetadata?.anidbId + "#layout-footer"}
                             target="_blank"
+                            rel="noopener"
                             className="hover:underline text-(--muted)"
                         >Open on AniDB
                         </a>
