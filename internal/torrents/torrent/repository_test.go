@@ -1,6 +1,7 @@
 package torrent
 
 import (
+	"bytes"
 	"context"
 	"seanime/internal/api/anilist"
 	"seanime/internal/api/metadata"
@@ -92,6 +93,39 @@ func TestRepositoryProviderSelection(t *testing.T) {
 	})
 	require.Len(t, filtered, 1)
 	require.Equal(t, "special", filtered[0].GetID())
+}
+
+func TestMissingDefaultProviderIsReplacedPredictably(t *testing.T) {
+	newProvider := func(kind hibiketorrent.AnimeProviderType) *stubAnimeProvider {
+		return newStubAnimeProvider(hibiketorrent.AnimeProviderSettings{Type: kind})
+	}
+	var logs bytes.Buffer
+	logger := zerolog.New(&logs)
+	// The IDs come from a map: several candidates show that the order does not decide
+	repo := newTorrentRepositoryForTests(map[string]*stubAnimeProvider{
+		"a-special": newProvider(hibiketorrent.AnimeProviderTypeSpecial),
+		"b-main":    newProvider(hibiketorrent.AnimeProviderTypeMain),
+		"c-main":    newProvider(hibiketorrent.AnimeProviderTypeMain),
+		"d-main":    newProvider(hibiketorrent.AnimeProviderTypeMain),
+	}, testmocks.NewFakeMetadataProviderBuilder().Build())
+	repo.logger = &logger
+
+	repo.SetSettings(&RepositorySettings{DefaultAnimeProvider: "uninstalled"})
+	for range 20 {
+		ext, ok := repo.GetDefaultAnimeProviderExtension()
+		require.True(t, ok)
+		require.Equal(t, "b-main", ext.GetID())
+	}
+	require.Contains(t, logs.String(), `"level":"warn","provider":"uninstalled","replacement":"b-main"`)
+	require.Equal(t, "uninstalled", repo.settings.DefaultAnimeProvider)
+
+	// No choice was made, so nothing is missing
+	logs.Reset()
+	repo.SetSettings(&RepositorySettings{})
+	ext, ok := repo.GetDefaultAnimeProviderExtension()
+	require.True(t, ok)
+	require.Equal(t, "b-main", ext.GetID())
+	require.NotContains(t, logs.String(), `"level":"warn"`)
 }
 
 func TestRepositoryProviderSelectionWithoutProviders(t *testing.T) {

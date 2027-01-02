@@ -18,7 +18,7 @@ export function useHandleMangaChapters(
     /**
      * 1. Fetch the provider extensions
      */
-    const { providerExtensions, providerOptions, providerExtensionsLoading } = useHandleMangaProviderExtensions(mediaId)
+    const { providerExtensions, providerOptions, providerExtensionsLoading } = useHandleMangaProviderExtensions()
 
     /**
      * 2. Get the selected provider for this entry
@@ -41,7 +41,10 @@ export function useHandleMangaChapters(
         mediaId: Number(mediaId),
     })
 
-    const sourceMatchRequired = !!mediaId && !!selectedProvider && !mappingLoading && !existingMapping?.mangaId
+    // The chapter list says that the source is missing, nothing can be matched or fetched with it
+    const sourceAvailable = providerExtensionsLoading || !!selectedExtension
+
+    const sourceMatchRequired = !!mediaId && !!selectedProvider && sourceAvailable && !mappingLoading && !existingMapping?.mangaId
 
     const sourceMatchCandidates: HibikeManga_SearchResult[] = []
     const sourceMatchCandidatesLoading = false
@@ -56,7 +59,7 @@ export function useHandleMangaChapters(
     } = useGetMangaEntryChapters({
         mediaId: Number(mediaId),
         provider: selectedProvider || undefined,
-    }, !!existingMapping?.mangaId)
+    }, sourceAvailable && !!existingMapping?.mangaId)
 
     // Extract the detailed error message from the server response
     const chapterContainerErrorMessage = React.useMemo(() => {

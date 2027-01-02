@@ -7,6 +7,7 @@ import {
 } from "@/api/generated/types"
 import { useEmptyMangaEntryCache, useGetMangaSourceRefresh, useStartMangaSourceRefresh } from "@/api/hooks/manga.hooks"
 import { SeaCommandInjectableItem, useSeaCommandInject } from "@/app/(main)/_features/sea-command/use-inject"
+import { useMissingProvider, withMissingProviderOption } from "@/app/(main)/extensions/_lib/missing-provider"
 import { ChapterListBulkActions } from "@/app/(main)/manga/_containers/chapter-list/_components/chapter-list-bulk-actions"
 import { DownloadedChapterList, manga_downloadedChapterContainerAtom } from "@/app/(main)/manga/_containers/chapter-list/downloaded-chapter-list"
 import { MangaManualMappingModal } from "@/app/(main)/manga/_containers/chapter-list/manga-manual-mapping-modal"
@@ -87,6 +88,7 @@ export function ChapterList(props: ChapterListProps) {
         sourceMatchCandidatesErrorMessage,
         sourceMatchCandidatesLoading,
     } = useHandleMangaChapters(mediaId)
+    const missingProvider = useMissingProvider(selectedProvider, providerExtensions)
 
     const [isManualMatchOpen, setIsManualMatchOpen] = React.useState(false)
     const autoMatchPromptKeyRef = React.useRef<string | null>(null)
@@ -546,7 +548,7 @@ export function ChapterList(props: ChapterListProps) {
             <div data-chapter-list-header-container className="flex flex-wrap gap-2 items-center">
                 <Select
                     fieldClass="w-fit"
-                    options={providerOptions}
+                    options={withMissingProviderOption(providerOptions, missingProvider)}
                     value={selectedProvider || ""}
                     onValueChange={v => setSelectedProvider({
                         mId: mediaId,
@@ -610,7 +612,7 @@ export function ChapterList(props: ChapterListProps) {
                     intent="warning-basic"
                     title={selectedProvider ? "Saved source unavailable" : "No manga source available"}
                     description={selectedProvider
-                        ? `The saved source “${selectedProvider}” is not currently installed. Install it again or choose another source to continue.`
+                        ? `The source “${missingProvider?.name || selectedProvider}” is ${missingProvider?.reason || "not available"}. Install or enable it again, or choose another source to continue.`
                         : "Install or select a manga source to load chapters."}
                 />
             )}

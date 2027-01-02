@@ -2,9 +2,13 @@ package mpv
 
 import (
 	"errors"
+	"runtime"
 	"seanime/internal/mediaplayers/mpvipc"
 	"seanime/internal/util"
 	"testing"
+
+	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNewUsesGeneratedSocketForLegacyDefault(t *testing.T) {
@@ -94,4 +98,21 @@ func TestFormatLaunchExitErrorFallsBackToWaitError(t *testing.T) {
 	if err.Error() != waitErr.Error() {
 		t.Fatalf("expected fallback wait error, got %q", err.Error())
 	}
+}
+
+func TestNewReplacesWindowsSettingsElsewhere(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("these values are valid on Windows")
+	}
+	logger := zerolog.Nop()
+
+	m := New(&logger, `\\.\pipe\mpv_ipc`, `C:\Program Files\mpv\mpv.exe`)
+	require.True(t, m.autoSocket)
+	require.Contains(t, m.SocketName, "mpv_socket_")
+	require.Equal(t, "mpv", m.GetExecutablePath())
+
+	m = New(&logger, "/run/user/1000/mpv.sock", "/opt/mpv/bin/mpv")
+	require.False(t, m.autoSocket)
+	require.Equal(t, "/run/user/1000/mpv.sock", m.SocketName)
+	require.Equal(t, "/opt/mpv/bin/mpv", m.GetExecutablePath())
 }

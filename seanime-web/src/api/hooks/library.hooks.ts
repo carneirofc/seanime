@@ -19,5 +19,7 @@ export function useGetLibraryDiskUsage() {
         method: "GET",
         queryKey: ["library-disk-usage"],
         enabled: true,
+        // The server refuses this without the filesystem capability; the settings then just leave the card out
+        muteError: true,
     })
 }

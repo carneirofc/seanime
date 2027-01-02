@@ -11,6 +11,8 @@ import { CustomLibraryBanner } from "@/app/(main)/_features/anime-library/_conta
 import { __issueReport_overlayOpenAtom } from "@/app/(main)/_features/issue-report/issue-report"
 import { updateModalOpenAtom as webUpdateModalOpenAtom } from "@/app/(main)/_features/update/update-modal"
 import { useServerDisabledFeatures, useServerStatus, useSetServerStatus } from "@/app/(main)/_hooks/use-server-status"
+import { MissingProviderAlert } from "@/app/(main)/extensions/_components/missing-provider-alert"
+import { useMissingProvider, withMissingProviderOption } from "@/app/(main)/extensions/_lib/missing-provider"
 import { ExternalPlayerLinkSettings, MediaplayerSettings } from "@/app/(main)/settings/_components/mediaplayer-settings"
 import { PlaybackSettings } from "@/app/(main)/settings/_components/playback-settings"
 import { __settings_tabAtom } from "@/app/(main)/settings/_components/settings-page.atoms"
@@ -94,6 +96,7 @@ export default function Page() {
     const formRef = React.useRef<UseFormReturn<any>>(null)
 
     const { data: torrentProviderExtensions } = useAnimeListTorrentProviderExtensions()
+    const missingTorrentProvider = useMissingProvider(status?.settings?.library?.torrentProvider, torrentProviderExtensions)
 
     const { data: torrentstreamSettings } = useGetTorrentstreamSettings()
 
@@ -736,14 +739,18 @@ export default function Page() {
                                                 label="Default Provider"
                                                 help="Used by the search engine. Select 'None' if you don't need torrent support."
                                                 leftIcon={<RiFolderDownloadFill className="text-orange-500" />}
-                                                options={[
+                                                options={withMissingProviderOption([
                                                     ...(torrentProviderExtensions?.filter(ext => ext?.settings?.type === "main")?.map(ext => ({
                                                         label: ext.name,
                                                         value: ext.id,
                                                     })) ?? []).sort((a, b) => a?.label?.localeCompare(b?.label) ?? 0),
                                                     { label: "None", value: TORRENT_PROVIDER.NONE },
-                                                ]}
+                                                ], missingTorrentProvider)}
                                             />
+                                            <MissingProviderAlert missing={missingTorrentProvider}>
+                                                Choose another provider, or install or enable this one again. Until then, searches use another
+                                                installed provider, if there is one, and episode availability is not checked.
+                                            </MissingProviderAlert>
                                             <Field.Switch
                                                 data-settings-show-torrent-availability
                                                 side="right"
@@ -752,7 +759,7 @@ export default function Page() {
                                                 help="Adds a badge to recent episodes missing from your library, and to Continue Watching when using torrent or Debrid streaming."
                                                 disabled={torrentProviderMissing}
                                             />
-                                            {torrentProviderMissing && <Alert
+                                            {torrentProviderMissing && !missingTorrentProvider && <Alert
                                                 intent="warning"
                                                 description="Choose a torrent provider to check episode availability."
                                             />}

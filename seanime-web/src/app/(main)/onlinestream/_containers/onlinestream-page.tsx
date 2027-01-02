@@ -30,6 +30,7 @@ import {
 } from "@/app/(main)/_features/video-core/video-core-inline-helpers"
 import { vc_useLibassRendererAtom, VideoCore_VideoPlaybackInfo, VideoCore_VideoSource } from "@/app/(main)/_features/video-core/video-core.atoms"
 import { useServerHMACAuth } from "@/app/(main)/_hooks/use-server-status"
+import { MissingProviderAlert } from "@/app/(main)/extensions/_components/missing-provider-alert"
 import { OnlinestreamManualMappingModal } from "@/app/(main)/onlinestream/_containers/onlinestream-manual-matching"
 import { useNakamaOnlineStreamWatchParty } from "@/app/(main)/onlinestream/_lib/handle-onlinestream"
 import { useHandleOnlinestreamProviderExtensions } from "@/app/(main)/onlinestream/_lib/handle-onlinestream-providers"
@@ -40,7 +41,6 @@ import {
     __onlinestream_dubbedPreferenceByMediaAtom,
     __onlinestream_qualityAtom,
     __onlinestream_selectedEpisodeNumberAtom,
-    __onlinestream_selectedProviderAtom,
     __onlinestream_selectedServerAtom,
     __onlinestream_subtitlePreferenceByMediaAtom,
     OnlinestreamAudioTrackPreference,
@@ -318,7 +318,9 @@ export function OnlinestreamPage({ animeEntry, animeEntryLoading, hideBackButton
     const searchParams = useSearchParams()
     const urlMediaId = searchParams.get("id")
     const urlEpNumber = searchParams.get("episode")
+    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: undefined only while the entry loads
     const media = animeEntry?.media!
+    // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: undefined only while the entry loads
     const mediaId = media?.id!
     const progress = animeEntry?.listData?.progress ?? 0
 
@@ -331,7 +333,13 @@ export function OnlinestreamPage({ animeEntry, animeEntryLoading, hideBackButton
     const [server, setServer] = React.useState(preferredServer)
     const [quality, setQuality] = useAtom(__onlinestream_qualityAtom)
     const [dubbedPreferenceByMedia, setDubbedPreferenceByMedia] = useAtom(__onlinestream_dubbedPreferenceByMediaAtom)
-    const [preferredProvider, setPreferredProvider] = useAtom(__onlinestream_selectedProviderAtom)
+    const {
+        preferredProvider,
+        setPreferredProvider,
+        missingProvider,
+        providerExtensions,
+        providerExtensionOptions,
+    } = useHandleOnlinestreamProviderExtensions()
     const [provider, setProvider] = React.useState(preferredProvider)
     const [, setSubtitlePreferenceByMedia] = useAtom(__onlinestream_subtitlePreferenceByMediaAtom)
     const isLoadingFromWatchPartyRef = React.useRef(false)
@@ -382,8 +390,6 @@ export function OnlinestreamPage({ animeEntry, animeEntryLoading, hideBackButton
 
     const { mutate: emptyCache, isPending: isEmptyingCache } = useOnlineStreamEmptyCache()
 
-    // get extensions
-    const { providerExtensions, providerExtensionOptions } = useHandleOnlinestreamProviderExtensions()
     const extension = React.useMemo(() => providerExtensions.find(p => p.id === provider), [providerExtensions, provider])
     const sourceDubbed = !!extension?.supportsDub && dubbed
 
@@ -874,6 +880,15 @@ export function OnlinestreamPage({ animeEntry, animeEntryLoading, hideBackButton
                 media={media}
                 url={url}
             />
+            <MissingProviderAlert missing={missingProvider}>
+                {extension ? <>
+                    {extension.name} is used instead. Choose a provider below, or <Button
+                        className="py-0 px-0 h-auto"
+                        intent="white-link"
+                        onClick={() => setPreferredProvider(extension.id)}
+                    >keep using {extension.name}</Button>.
+                </> : "Install or enable a provider to stream episodes."}
+            </MissingProviderAlert>
             <VideoCoreInlineLayout
                 mediaId={mediaId ? Number(mediaId) : undefined}
                 currentEpisodeNumber={currentEpisodeNumber}
@@ -1006,6 +1021,7 @@ export function OnlinestreamPage({ animeEntry, animeEntryLoading, hideBackButton
                                 {episodes?.filter(Boolean)?.sort((a, b) => a!.number - b!.number)?.map((episode, idx) => {
                                     return (
                                         <EpisodeGridItem
+                                            // biome-ignore lint/suspicious/noArrayIndexKey: providers may return an episode number twice
                                             key={idx + (episode.title || "") + episode.number}
                                             id={`episode-${String(episode.number)}`}
                                             onClick={() => setSelectedEpisodeNumber(episode.number)}
